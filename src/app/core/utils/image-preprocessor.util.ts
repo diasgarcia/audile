@@ -71,8 +71,10 @@ export async function preprocessarImagemParaOcr(
 
     const maiorDim = Math.max(largura, altura);
     let escala = 1;
-    if (largura < 1000 || altura < 600) {
-      escala = Math.max(1, Math.min(2, MAX_DIM / maiorDim));
+    if (maiorDim > MAX_DIM) {
+      escala = MAX_DIM / maiorDim;
+    } else if (largura < 1000 || altura < 600) {
+      escala = Math.min(2, MAX_DIM / maiorDim);
     }
 
     const targetW = Math.round(largura * escala);

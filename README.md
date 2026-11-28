@@ -8,7 +8,7 @@ Bloco de notas minimalista em modo escuro para leitura em voz alta (TTS) de text
 
 - **Limpeza automática de OCR ao colar (`Ctrl + V`):** junta palavras quebradas por hífen (`-\n`), corrige ligaduras comuns (`ﬁ`, `ﬂ`), remove números de página isolados, corrige espaços antes de pontuação, preserva quebras de parágrafo naturais e elimina espaços duplicados.
 - **Colagem contínua de vários trechos:** ao colar novos prints em sequência, separa automaticamente por parágrafo.
-- **OCR direto de imagem sob demanda (`tesseract.js`):** ao colar ou arrastar a imagem de um print (`Win + Shift + S`), a imagem passa por ampliação suave, ajuste de contraste, margem branca e inversão automática para modo escuro antes da leitura em português. Ao colar apenas texto, o módulo de OCR nem sequer é baixado.
+- **OCR direto de imagem sob demanda (`tesseract.js`):** ao colar, arrastar ou enviar uma imagem, ela passa por redimensionamento automático (ampliação em prints pequenos e redução para até `2400px` em fotos de câmera), ajuste de contraste, margem branca e inversão automática para modo escuro antes da leitura em português. Ao colar apenas texto, o módulo de OCR nem sequer é baixado.
 - **Limpador automático de memória (25 minutos):** após 25 minutos sem uso de OCR, o Web Worker do Tesseract é encerrado automaticamente (`worker.terminate()`) para liberar memória RAM, mantendo o modelo em cache do navegador.
 - **Leitura fluida no Microsoft Edge:** interface limpa com `aria-hidden="true"` e zero nós de texto nos botões da barra, evitando que a voz neural (**Microsoft Francisca**) narre elementos da UI.
 - **Player embutido com velocidade (`1x` a `2x`):** dock flutuante para reproduzir, pausar, parar e ajustar a velocidade via Web Speech API — priorizando automaticamente a voz da **Francisca** quando disponível.
@@ -17,10 +17,11 @@ Bloco de notas minimalista em modo escuro para leitura em voz alta (TTS) de text
 ## Como usar
 
 1. Abra a página no **Microsoft Edge** (Desktop, Android ou iOS) para usar a voz neural **Francisca**, ou em qualquer outro navegador.
-2. Capture o texto via OCR (`Win + Shift + S` no Windows 11) ou tire um print da tela.
+2. Capture o texto via OCR (`Win + Shift + S` no Windows 11), tire um print ou fotografe a página de um livro físico.
 3. Envie o conteúdo para o editor:
    - **Texto ou print copiado (Desktop):** cole com `Ctrl + V` (ou botão **Colar**).
-   - **Print no celular (Android/iOS):** toque no botão de **Imagem/Galeria** no dock para escolher o print direto ou cole pelo teclado se o dispositivo suportar.
+   - **Print ou foto no iOS / PC:** toque no botão de **Imagem** no dock (no iOS o menu nativo já oferece *Fototeca* e *Tirar Foto*).
+   - **Android:** use o botão de **Imagem** para prints da galeria ou o botão dedicado de **Câmera** no dock para fotografar a página do livro direto.
 4. Inicie a leitura:
    - **Player da página:** clique em **Ler agora** no dock do canto inferior direito (e ajuste a velocidade entre `1x` e `2x`).
    - **Leitor nativo do Edge (Desktop):** `Ctrl + Shift + U` (ou botão direito > *Ler em voz alta*).

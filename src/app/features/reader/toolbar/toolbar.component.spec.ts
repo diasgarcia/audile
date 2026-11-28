@@ -13,6 +13,7 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('speechSuportado', true);
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1.25);
+    fixture.componentRef.setInput('mostrarCamera', false);
 
     fixture.detectChanges();
     const toolbar = fixture.nativeElement.querySelector('.toolbar') as HTMLElement;
@@ -51,6 +52,7 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('speechSuportado', true);
     fixture.componentRef.setInput('estadoLeitura', 'playing');
     fixture.componentRef.setInput('velocidade', 1);
+    fixture.componentRef.setInput('mostrarCamera', false);
     fixture.detectChanges();
 
     const btnPlay = fixture.nativeElement.querySelector('#btn-play') as HTMLButtonElement;
@@ -89,6 +91,7 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('speechSuportado', false);
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
+    fixture.componentRef.setInput('mostrarCamera', false);
 
     fixture.detectChanges();
 
@@ -112,6 +115,7 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('speechSuportado', true);
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
+    fixture.componentRef.setInput('mostrarCamera', false);
     fixture.detectChanges();
 
     const btnImage = fixture.nativeElement.querySelector('#btn-image') as HTMLButtonElement;
@@ -121,6 +125,7 @@ describe('ToolbarComponent', () => {
 
     btnImage.click();
     expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('#btn-camera')).toBeNull();
 
     Object.defineProperty(inputImage, 'files', {
       configurable: true,
@@ -135,5 +140,41 @@ describe('ToolbarComponent', () => {
     });
     inputImage.dispatchEvent(new Event('change'));
     expect(imagens).toEqual([arquivo]);
+  });
+
+  it('deve exibir botão de câmera quando mostrarCamera for true sem nós de texto no DOM', () => {
+    TestBed.configureTestingModule({
+      imports: [ToolbarComponent],
+      providers: [provideZonelessChangeDetection()]
+    });
+    const fixture = TestBed.createComponent(ToolbarComponent);
+    const comp = fixture.componentInstance;
+    const imagens: File[] = [];
+    comp.imagemSelecionada.subscribe((arquivo) => imagens.push(arquivo));
+    fixture.componentRef.setInput('speechSuportado', true);
+    fixture.componentRef.setInput('estadoLeitura', 'idle');
+    fixture.componentRef.setInput('velocidade', 1);
+    fixture.componentRef.setInput('mostrarCamera', true);
+    fixture.detectChanges();
+
+    const btnCamera = fixture.nativeElement.querySelector('#btn-camera') as HTMLButtonElement;
+    const inputCamera = fixture.nativeElement.querySelector('#input-camera') as HTMLInputElement;
+    const clickSpy = vi.spyOn(inputCamera, 'click');
+    const foto = new File(['jpg'], 'livro.jpg', { type: 'image/jpeg' });
+
+    const clone = btnCamera.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('svg').forEach((svg) => svg.remove());
+    expect(clone.textContent?.trim()).toBe('');
+    expect(inputCamera.getAttribute('capture')).toBe('environment');
+
+    btnCamera.click();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    Object.defineProperty(inputCamera, 'files', {
+      configurable: true,
+      value: { item: () => foto }
+    });
+    inputCamera.dispatchEvent(new Event('change'));
+    expect(imagens).toEqual([foto]);
   });
 });

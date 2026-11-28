@@ -92,6 +92,21 @@ describe('image-preprocessor.util', () => {
     expect(data[0]).toBe(211); // (200 - 128) * 1.15 + 128 = 210.8 -> 211
   });
 
+  it('deve reduzir fotos grandes acima de 2400px mantendo a proporção', async () => {
+    const { doc, canvas } = criarDocumentoComCanvasMock(null, false);
+    const win = {
+      createImageBitmap: vi.fn(async () => ({ width: 4000, height: 3000, close: vi.fn() })),
+      URL
+    } as unknown as Window;
+    const blob = new Blob(['foto'], { type: 'image/jpeg' });
+
+    const resultado = await preprocessarImagemParaOcr(blob, doc, win);
+
+    expect(resultado.canvas).toBe(canvas);
+    expect(canvas.width).toBe(2440);
+    expect(canvas.height).toBe(1840);
+  });
+
   it('deve usar fallback de Image + ObjectURL quando createImageBitmap falhar ou não existir', async () => {
     const { doc, canvas } = criarDocumentoComCanvasMock(null, false);
     const imgEl = {

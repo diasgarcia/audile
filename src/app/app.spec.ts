@@ -14,6 +14,7 @@ function criarSetupApp(opcoes?: {
   velocidadeSalva?: ReadingSpeed;
   clipboard?: Partial<Clipboard>;
   ehTouch?: boolean;
+  userAgent?: string;
 }) {
   const storageMock = {
     carregarTexto: vi.fn(() => opcoes?.textoSalvo ?? ''),
@@ -67,6 +68,7 @@ function criarSetupApp(opcoes?: {
     matchMedia:
       opcoes?.ehTouch === undefined ? undefined : vi.fn(() => ({ matches: opcoes.ehTouch })),
     navigator: {
+      userAgent: opcoes?.userAgent ?? '',
       clipboard: opcoes?.clipboard
     }
   } as unknown as Window;
@@ -311,10 +313,18 @@ describe('AppComponent', () => {
     );
 
     TestBed.resetTestingModule();
-    const setupTouch = criarSetupApp({ ehTouch: true });
+    const setupTouch = criarSetupApp({
+      ehTouch: true,
+      userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36'
+    });
     const btnPasteTouch = setupTouch.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
+    const btnCamera = setupTouch.fixture.nativeElement.querySelector('#btn-camera') as HTMLButtonElement;
     const inputImage = setupTouch.fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
+    const inputCamera = setupTouch.fixture.nativeElement.querySelector('#input-camera') as HTMLInputElement;
     const arquivoPrint = new File(['img'], 'print-mobile.png', { type: 'image/png' });
+    const fotoLivro = new File(['jpg'], 'livro.jpg', { type: 'image/jpeg' });
+
+    expect(btnCamera).not.toBeNull();
 
     btnPasteTouch.click();
     await vi.waitFor(() =>
@@ -332,5 +342,12 @@ describe('AppComponent', () => {
     await vi.waitFor(() =>
       expect(setupTouch.statusMock.mostrar).toHaveBeenCalledWith('Texto extraído da imagem', 2000)
     );
+
+    Object.defineProperty(inputCamera, 'files', {
+      configurable: true,
+      value: { item: () => fotoLivro }
+    });
+    inputCamera.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(setupTouch.ocrMock.extrairTexto).toHaveBeenCalledTimes(2));
   });
 });
