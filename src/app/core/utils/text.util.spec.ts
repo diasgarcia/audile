@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import {
+  calcularEstatisticas,
+  dividirEmFrases,
+  ehVelocidadeValida,
+  tratarTexto
+} from './text.util';
+
+describe('text.util', () => {
+  describe('ehVelocidadeValida', () => {
+    it('deve aceitar velocidades permitidas e rejeitar valores inválidos', () => {
+      const validas = [1, 1.25, 1.5, 1.75, 2];
+      const invalidas = [0, 0.5, 1.1, 3, Number.NaN];
+
+      const resultadosValidos = validas.map((v) => ehVelocidadeValida(v));
+      const resultadosInvalidos = invalidas.map((v) => ehVelocidadeValida(v));
+
+      expect(resultadosValidos.every(Boolean)).toBe(true);
+      expect(resultadosInvalidos.every((r) => !r)).toBe(true);
+    });
+  });
+
+  describe('tratarTexto', () => {
+    it('deve retornar string vazia quando entrada for vazia', () => {
+      const entrada = '';
+
+      const resultado = tratarTexto(entrada);
+
+      expect(resultado).toBe('');
+    });
+
+    it('deve juntar palavras hifenizadas, remover número de página isolado e preservar parágrafos', () => {
+      const bruto =
+        'Primeira linha com pa-\nlavra quebrada.\r\nSegunda linha do segundo parágrafo.\r\n42\r\nTerceira\nlinha junta.';
+
+      const resultado = tratarTexto(bruto);
+
+      expect(resultado).toBe(
+        'Primeira linha com palavra quebrada.\n\nSegunda linha do segundo parágrafo.\n\nTerceira linha junta.'
+      );
+    });
+
+    it('deve substituir ligaduras comuns, remover hífen suave e normalizar espaços', () => {
+      const bruto = 'O ﬁlme ﬂuiu com ﬀ, ﬃ e ﬄ\u00ADsem hífen\u00A0suave.\u0000';
+
+      const resultado = tratarTexto(bruto);
+
+      expect(resultado).toBe('O filme fluiu com ff, ffi e fflsem hífen suave.');
+    });
+
+    it('deve remover espaços sobrando antes de pontuação e dentro de parênteses/colchetes', () => {
+      const bruto = 'Texto com espaço , antes da vírgula ; e ( parênteses ) [ colchetes ] !';
+
+      const resultado = tratarTexto(bruto);
+
+      expect(resultado).toBe('Texto com espaço, antes da vírgula; e (parênteses) [colchetes]!');
+    });
+
+    it('deve preservar número isolado quando não houver texto multilinha com letras', () => {
+      const apenasNumero = '42';
+      const multilinhaSemLetras = '10\n20';
+
+      const resNumero = tratarTexto(apenasNumero);
+      const resMultilinha = tratarTexto(multilinhaSemLetras);
+
+      expect(resNumero).toBe('42');
+      expect(resMultilinha).toBe('10 20');
+    });
+  });
+
+  describe('calcularEstatisticas', () => {
+    it('deve retornar estatísticas zeradas para texto vazio ou apenas espaços', () => {
+      const entrada = '   \n\t  ';
+
+      const stats = calcularEstatisticas(entrada);
+
+      expect(stats).toEqual({
+        palavras: 0,
+        totalSegundos: 0,
+        textoFormatado: ''
+      });
+    });
+
+    it('deve usar singular para 1 palavra e calcular tempo conforme a velocidade', () => {
+      const umaPalavra = 'Olá';
+      const bloco165Palavras = 'palavra '.repeat(165).trim();
+
+      const statsUma = calcularEstatisticas(umaPalavra);
+      const stats1x = calcularEstatisticas(bloco165Palavras, 1);
+      const stats2x = calcularEstatisticas(bloco165Palavras, 2);
+      const statsVelocidadeInvalida = calcularEstatisticas(bloco165Palavras, 0);
+
+      expect(statsUma).toEqual({
+        palavras: 1,
+        totalSegundos: 0,
+        textoFormatado: '1 palavra • ~0s'
+      });
+      expect(stats1x).toEqual({
+        palavras: 165,
+        totalSegundos: 60,
+        textoFormatado: '165 palavras • ~1m 0s'
+      });
+      expect(stats2x).toEqual({
+        palavras: 165,
+        totalSegundos: 30,
+        textoFormatado: '165 palavras • ~30s'
+      });
+      expect(statsVelocidadeInvalida).toEqual(stats1x);
+    });
+  });
+
+  describe('dividirEmFrases', () => {
+    it('deve retornar lista vazia para texto em branco', () => {
+      const entrada = '   ';
+
+      const frases = dividirEmFrases(entrada);
+
+      expect(frases).toEqual([]);
+    });
+
+    it('deve dividir por parágrafos, pontuações e respeitar limite máximo quebrando por vírgula ou espaço', () => {
+      const texto = [
+        'Primeira frase. Segunda frase!',
+        '...',
+        'Trecho inicial curto, seguido de continuação bem longa para testar a quebra por vírgula e depois por espaço sem perder conteúdo.',
+        'palavra_gigante_sem_espaco_para_forcar_corte_direto_no_limite_maximo'
+      ].join('\n\n');
+
+      const frases = dividirEmFrases(texto, 35);
+
+      expect(frases[0]).toBe('Primeira frase.');
+      expect(frases[1]).toBe('Segunda frase!');
+      expect(frases[2]).toBe('...');
+      expect(frases.some((f) => f === 'Trecho inicial curto,')).toBe(true);
+      expect(frases.every((f) => f.length <= 35)).toBe(true);
+    });
+  });
+});
