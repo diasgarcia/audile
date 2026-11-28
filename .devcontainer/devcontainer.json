@@ -1,0 +1,25 @@
+{
+  "name": "audile",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:22",
+  "forwardPorts": [4200],
+  "portsAttributes": {
+    "4200": {
+      "label": "Angular",
+      "onAutoForward": "notify"
+    }
+  },
+  "containerEnv": {
+    "NODE_OPTIONS": "--dns-result-order=ipv4first"
+  },
+  "mounts": [
+    "source=audile-node_modules,target=${containerWorkspaceFolder}/node_modules,type=volume",
+    "source=audile-angular-cache,target=${containerWorkspaceFolder}/.angular,type=volume"
+  ],
+  "customizations": {
+    "vscode": {
+      "extensions": ["angular.ng-template"]
+    }
+  },
+  "postCreateCommand": "sudo chown -R node:node node_modules .angular && npm install -g @angular/cli@21 && npm ci",
+  "remoteUser": "node"
+}

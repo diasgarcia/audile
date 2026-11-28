@@ -1,0 +1,19 @@
+{
+  "name": "Audile",
+  "short_name": "Audile",
+  "description": "Bloco de notas minimalista em modo escuro para leitura em voz alta de textos e prints.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#181818",
+  "theme_color": "#181818",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
