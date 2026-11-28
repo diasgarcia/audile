@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { preprocessarImagemParaOcr } from './image-preprocessor.util';
+import { nivelarIluminacao, preprocessarImagemParaOcr } from './image-preprocessor.util';
 
 interface MockCanvasSetup {
   readonly doc: Document;
@@ -40,6 +40,83 @@ function criarDocumentoComCanvasMock(
 }
 
 describe('image-preprocessor.util', () => {
+  it('deve retornar null em nivelarIluminacao para imagens pequenas, uniformes ou muito escuras', () => {
+    const pixelsPequenos = new Uint8Array(12).fill(150);
+    const pixelsUniformes = new Uint8Array(16).fill(180);
+    const pixelsEscuros = new Uint8Array(16);
+    for (let y = 0; y < 4; y += 1) {
+      for (let x = 0; x < 4; x += 1) {
+        pixelsEscuros[y * 4 + x] = x < 2 ? 10 : 120;
+      }
+    }
+
+    const pequenaLargura = nivelarIluminacao(pixelsPequenos, 3, 4);
+    const pequenaAltura = nivelarIluminacao(pixelsPequenos, 4, 3);
+    const uniforme = nivelarIluminacao(pixelsUniformes, 4, 4);
+    const escura = nivelarIluminacao(pixelsEscuros, 4, 4);
+
+    expect(pequenaLargura).toBeNull();
+    expect(pequenaAltura).toBeNull();
+    expect(uniforme).toBeNull();
+    expect(escura).toBeNull();
+  });
+
+  it('deve nivelar gradiente de sombra preservando tinta, meio-tom e papel em ambos os lados', () => {
+    const largura = 32;
+    const altura = 32;
+    const pixels = new Uint8Array(largura * altura);
+    for (let y = 0; y < altura; y += 1) {
+      for (let x = 0; x < largura; x += 1) {
+        pixels[y * largura + x] = x < 16 ? 90 : 180;
+      }
+    }
+    pixels[1 * largura + 1] = 20;
+    pixels[1 * largura + 25] = 40;
+    pixels[5 * largura + 23] = 130;
+
+    const nivelada = nivelarIluminacao(pixels, largura, altura);
+
+    expect(nivelada).not.toBeNull();
+    expect(nivelada![0]).toBe(255);
+    expect(nivelada![20]).toBe(255);
+    expect(nivelada![1 * largura + 1]).toBe(0);
+    expect(nivelada![1 * largura + 25]).toBe(0);
+    expect(nivelada![5 * largura + 23]).toBeGreaterThan(100);
+    expect(nivelada![5 * largura + 23]).toBeLessThan(220);
+  });
+
+  it('deve aplicar nivelamento de iluminação em preprocessarImagemParaOcr quando houver sombra', async () => {
+    const targetW = 32;
+    const targetH = 32;
+    const rgba = new Array<number>(targetW * targetH * 4);
+    for (let y = 0; y < targetH; y += 1) {
+      for (let x = 0; x < targetW; x += 1) {
+        const lum = x < 16 ? 90 : 180;
+        const idx = (y * targetW + x) * 4;
+        rgba[idx] = lum;
+        rgba[idx + 1] = lum;
+        rgba[idx + 2] = lum;
+        rgba[idx + 3] = 255;
+      }
+    }
+    const tintaIdx = (1 * targetW + 1) * 4;
+    rgba[tintaIdx] = 20;
+    rgba[tintaIdx + 1] = 20;
+    rgba[tintaIdx + 2] = 20;
+    const { doc, data } = criarDocumentoComCanvasMock(rgba);
+    const win = {
+      createImageBitmap: vi.fn(async () => ({ width: 16, height: 16, close: vi.fn() })),
+      URL
+    } as unknown as Window;
+    const blob = new Blob(['img'], { type: 'image/png' });
+
+    await preprocessarImagemParaOcr(blob, doc, win);
+
+    expect(data[0]).toBe(255);
+    expect(data[20 * 4]).toBe(255);
+    expect(data[tintaIdx]).toBe(0);
+  });
+
   it('deve ampliar imagem pequena via createImageBitmap sem inverter tons e liberar o canvas', async () => {
     const { doc, canvas, data } = criarDocumentoComCanvasMock([
       10, 10, 10, 255, // escuro permanece escuro
