@@ -1,0 +1,184 @@
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild
+} from '@angular/core';
+import { VELOCIDADES_LEITURA } from './core/models/reading.model';
+import { OcrService } from './core/services/ocr.service';
+import { SpeechService } from './core/services/speech.service';
+import { StatusService } from './core/services/status.service';
+import { StorageService } from './core/services/storage.service';
+import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
+import { calcularEstatisticas, tratarTexto } from './core/utils/text.util';
+import { EditorComponent } from './features/reader/editor/editor.component';
+import { StatusBarComponent } from './features/reader/status-bar/status-bar.component';
+import { ToolbarComponent } from './features/reader/toolbar/toolbar.component';
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [EditorComponent, StatusBarComponent, ToolbarComponent],
+  templateUrl: './app.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:paste)': 'aoColarDocumento($event)',
+    '(document:keydown)': 'aoPressionarTecla($event)'
+  }
+})
+export class AppComponent implements AfterViewInit {
+  private readonly win = inject(WINDOW_TOKEN);
+  private readonly storage = inject(StorageService);
+  protected readonly status = inject(StatusService);
+  protected readonly speech = inject(SpeechService);
+  private readonly ocr = inject(OcrService);
+
+  private readonly editor = viewChild.required<EditorComponent>('editor');
+  protected readonly texto = signal('');
+  protected readonly estatisticas = computed(
+    () => calcularEstatisticas(this.texto(), this.speech.velocidade()).textoFormatado
+  );
+
+  ngAfterViewInit(): void {
+    const velocidadeSalva = this.storage.carregarVelocidade();
+    this.speech.definirVelocidade(velocidadeSalva);
+
+    const textoSalvo = this.storage.carregarTexto();
+    if (textoSalvo) {
+      this.texto.set(textoSalvo);
+      this.editor().definirTexto(textoSalvo);
+    }
+
+    this.editor().focar();
+  }
+
+  protected aoAlterarTexto(novoTexto: string): void {
+    this.texto.set(novoTexto);
+    this.storage.salvarTexto(novoTexto);
+  }
+
+  protected aoAlternarLeitura(): void {
+    if (this.speech.estado() === 'idle') {
+      const atual = this.texto().trim();
+      if (!atual) {
+        this.status.mostrar('Cole um texto antes de reproduzir', 2000);
+        return;
+      }
+      this.speech.iniciar(atual, (msg) => this.status.mostrar(msg, 3000));
+    } else {
+      this.speech.pausarOuRetomar();
+    }
+  }
+
+  protected aoAlternarVelocidade(): void {
+    const idx = VELOCIDADES_LEITURA.indexOf(this.speech.velocidade());
+    const proxima = VELOCIDADES_LEITURA[(idx + 1) % VELOCIDADES_LEITURA.length]!;
+    this.speech.definirVelocidade(proxima);
+    this.storage.salvarVelocidade(proxima);
+  }
+
+  protected limparTudo(): void {
+    this.speech.parar();
+    this.editor().limpar();
+  }
+
+  protected aoSoltarImagem(arquivo: File): void {
+    void this.processarImagemOcr(arquivo);
+  }
+
+  protected aoPressionarTecla(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      this.limparTudo();
+    }
+  }
+
+  protected aoColarDocumento(event: ClipboardEvent): void {
+    const clipboard = event.clipboardData;
+    if (!clipboard) return;
+
+    const textoBruto = clipboard.getData('text/plain');
+    if (textoBruto.trim()) {
+      event.preventDefault();
+      const limpo = tratarTexto(textoBruto);
+      if (limpo) {
+        this.editor().inserirTexto(limpo);
+      }
+      return;
+    }
+
+    const items = Array.from(clipboard.items);
+    const itemImagem = items.find((item) => item.type.startsWith('image/'));
+    if (itemImagem) {
+      event.preventDefault();
+      const arquivo = itemImagem.getAsFile();
+      if (arquivo) {
+        void this.processarImagemOcr(arquivo);
+      }
+    }
+  }
+
+  protected async colarViaBotao(): Promise<void> {
+    const clipboard = this.win.navigator.clipboard;
+
+    if (clipboard && typeof clipboard.read === 'function') {
+      try {
+        const items = await clipboard.read();
+        for (const item of items) {
+          if (item.types.includes('text/plain')) {
+            const blob = await item.getType('text/plain');
+            const bruto = await blob.text();
+            const limpo = tratarTexto(bruto);
+            if (limpo) {
+              this.editor().inserirTexto(limpo);
+              return;
+            }
+          }
+          const tipoImagem = item.types.find((tipo) => tipo.startsWith('image/'));
+          if (tipoImagem) {
+            const blob = await item.getType(tipoImagem);
+            await this.processarImagemOcr(blob);
+            return;
+          }
+        }
+      } catch {
+        // Fallback para readText abaixo ou aviso de atalho.
+      }
+    }
+
+    if (clipboard && typeof clipboard.readText === 'function') {
+      try {
+        const bruto = await clipboard.readText();
+        const limpo = tratarTexto(bruto);
+        if (limpo) {
+          this.editor().inserirTexto(limpo);
+          return;
+        }
+      } catch {
+        // Permissão negada ou indisponível.
+      }
+    }
+
+    this.editor().focar();
+    this.status.mostrar('Use Ctrl + V para colar', 2500);
+  }
+
+  private async processarImagemOcr(blob: Blob): Promise<void> {
+    try {
+      const bruto = await this.ocr.extrairTexto(blob, (msg) => this.status.mostrar(msg));
+      const limpo = tratarTexto(bruto);
+      if (limpo) {
+        this.editor().inserirTexto(limpo);
+        this.status.mostrar('Texto extraído da imagem', 2000);
+      } else {
+        this.status.mostrar('Nenhum texto encontrado na imagem', 2500);
+      }
+    } catch (erro: unknown) {
+      const msg =
+        erro instanceof Error && erro.message ? erro.message : 'Erro ao ler a imagem.';
+      this.status.mostrar(msg, 3500);
+    }
+  }
+}

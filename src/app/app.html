@@ -1,0 +1,21 @@
+<app-editor
+  #editor
+  (textoAlterado)="aoAlterarTexto($event)"
+  (imagemSolta)="aoSoltarImagem($event)"
+/>
+
+<app-status-bar
+  [mensagemStatus]="status.mensagem()"
+  [textoEstatisticas]="estatisticas()"
+/>
+
+<app-toolbar
+  [speechSuportado]="speech.suportado"
+  [estadoLeitura]="speech.estado()"
+  [velocidade]="speech.velocidade()"
+  (alternarLeitura)="aoAlternarLeitura()"
+  (pararLeitura)="speech.parar()"
+  (alternarVelocidade)="aoAlternarVelocidade()"
+  (colar)="colarViaBotao()"
+  (limpar)="limparTudo()"
+/>
