@@ -1,80 +1,67 @@
-# Audile
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.svg" />
+    <img src="docs/assets/logo-dark.svg" alt="audile" height="54" />
+  </picture>
 
-> *audīre* (ouvir) + *legere* (ler)
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-8957e5?style=flat-square&labelColor=242428" alt="license GPL-3.0" /></a>
+    <a href="docs/arquitetura.md"><img src="https://img.shields.io/badge/angular-21%20LTS-dd0031?style=flat-square&labelColor=242428" alt="angular 21 LTS" /></a>
+    <a href="public/manifest.webmanifest"><img src="https://img.shields.io/badge/offline-PWA-3fb950?style=flat-square&labelColor=242428" alt="offline PWA" /></a>
+  </p>
 
-Bloco de notas minimalista em modo escuro para leitura em voz alta (TTS) de textos e prints via OCR (como livros digitais e PDFs protegidos), desenvolvido com **Angular 21 LTS (TypeScript estrito, standalone components, signals e SCSS)**, 100% estático e publicado via GitHub Actions no **GitHub Pages**.
+  <p>
+    Leitura em voz alta e OCR minimalista<br />
+    que rodam direto no seu navegador.
+  </p>
 
-## O que faz
+  <p>
+    <a href="https://diasgarcia.github.io/audile/">Abrir app</a> ·
+    <a href="docs/arquitetura.md">Arquitetura</a> ·
+    <a href="docs/pipeline-ocr.md">Pipeline OCR</a> ·
+    <a href="docs/leitura-e-ui.md">Leitura &amp; UI</a>
+  </p>
+</div>
 
-- **Limpeza automática de OCR ao colar (`Ctrl + V`):** junta palavras quebradas por hífen (`-\n`), corrige ligaduras comuns (`ﬁ`, `ﬂ`), remove números de página isolados, corrige espaços antes de pontuação, preserva quebras de parágrafo naturais e elimina espaços duplicados.
-- **Colagem contínua de vários trechos:** ao colar novos prints em sequência, separa automaticamente por parágrafo.
-- **OCR direto de imagem sob demanda (`tesseract.js`):** ao colar, arrastar ou enviar uma imagem, ela passa por redimensionamento automático (ampliação em prints pequenos e redução para até `2400px` em fotos de câmera), nivelamento automático de iluminação contra sombras em fotos de páginas físicas, alinhamento suave de curvatura e inclinação por faixas horizontais, ajuste de contraste e margem branca antes da leitura no idioma selecionado. Ao colar apenas texto, o módulo de OCR nem sequer é baixado.
-- **Limpador automático de memória (25 minutos):** após 25 minutos sem uso de OCR, o Web Worker do Tesseract é encerrado automaticamente (`worker.terminate()`) para liberar memória RAM, mantendo o modelo em cache do navegador.
-- **Leitura fluida no Microsoft Edge:** interface limpa com `aria-hidden="true"` e zero nós de texto nos botões da barra, evitando que a voz neural (**Microsoft Francisca**) narre elementos da UI.
-- **Player embutido com velocidade (`1x` a `2x`) e idiomas:** dock flutuante para reproduzir, pausar, parar, ajustar a velocidade e escolher o idioma pelo ícone de globo (`Português`, `English`, `Español`, `Français`, `Deutsch`, `Italiano`), trocando simultaneamente o modelo do OCR, a voz do player e o idioma da página para o leitor do Edge.
-- **Salvamento local e PWA:** persiste o texto, a velocidade e o idioma no `localStorage` e pode ser instalado como app (PWA) no desktop ou celular.
+<br />
 
-## Como usar
+Cole trechos de PDFs e e-books, jogue um print ou fotografe a página de um livro. O audile limpa hifenizações e quebras de coluna, corrige sombras e curvatura em fotos e prepara tudo para você ouvir direto no navegador — sem backend e sem enviar seus arquivos para nenhum servidor.
 
-1. Abra a página no **Microsoft Edge** (Desktop, Android ou iOS) para usar a voz neural **Francisca**, ou em qualquer outro navegador.
-2. Capture o texto via OCR (`Win + Shift + S` no Windows 11), tire um print ou fotografe a página de um livro físico.
-3. Envie o conteúdo para o editor:
-   - **Texto ou print copiado (Desktop):** cole com `Ctrl + V` (ou botão **Colar**).
-   - **Print ou foto no iOS / PC:** toque no botão de **Imagem** no dock (no iOS o menu nativo já oferece *Fototeca* e *Tirar Foto*).
-   - **Android:** use o botão de **Imagem** para prints da galeria ou o botão dedicado de **Câmera** no dock para fotografar a página do livro direto.
-4. Inicie a leitura:
-   - **Player da página:** clique em **Ler agora** no dock do canto inferior direito (e ajuste a velocidade entre `1x` e `2x`).
-   - **Leitor nativo do Edge (Desktop):** `Ctrl + Shift + U` (ou botão direito > *Ler em voz alta*).
-   - **Leitor nativo do Edge (Celular):** Menu (`≡` ou `...`) > *Ler em voz alta*.
-5. Pressione `Esc` ou clique na **Lixeira** para limpar e colar o próximo trecho.
+![Demonstração do audile](docs/assets/demo.gif)
 
-## Desenvolvimento e testes
+## O que resolve
 
-Projeto configurado com DevContainer em `.devcontainer/devcontainer.json`.
+- **Limpeza automática ao colar:** junta palavras hifenizadas, corrige ligaduras (`ﬁ`, `ﬂ`), remove números de página isolados e preserva parágrafos naturais ao colar de PDFs, e-books ou OCR.
+- **OCR local sob demanda (`tesseract.js`):** carrega o motor de OCR só quando você cola, arrasta ou envia uma imagem, mantendo texto puro instantâneo.
+- **Tratamento automático de fotos reais:** redimensiona até `2400px`, nivela sombras de páginas físicas (*flat-field*) e corrige inclinação/curvatura progressiva por faixas antes de enviar ao Tesseract.
+- **Leitura fluida e sem ruído de UI:** player embutido via Web Speech API (`1x` a `2x`) e interface isolada com `aria-hidden="true"` sem nós de texto nos botões para o leitor nativo do Edge (*Microsoft Francisca*) narrar só o conteúdo.
+- **Multilíngue sincronizado e PWA:** alterna simultaneamente OCR, voz do player e `lang` da página entre `PT`, `EN`, `ES`, `FR`, `DE` e `IT`, com persistência local no `localStorage`.
+
+## Uso rápido
+
+| Ação | Atalho / Controle | Comportamento |
+| --- | --- | --- |
+| Colar texto ou print | `Ctrl + V` ou `⋮ → Colar` | Trata ruídos de texto ou extrai texto da imagem |
+| Ler print, foto ou câmera | Arrastar no editor ou `⋮ → Imagem / Câmera` | Pré-processa localmente e anexa como novo parágrafo |
+| Reproduzir / Pausar | `▶` / `⏸` | Inicia ou pausa o player embutido |
+| Velocidade | `1x` .. `2x` | Ajusta o ritmo e reinicia a frase atual na nova taxa |
+| Idioma | `⋮ → 🌐` | Expande a grade no próprio card e troca OCR + TTS + `lang` |
+| Limpar editor | `Esc` ou `⋮ → Lixeira` | Para a fala e zera o conteúdo |
+| Ler em voz alta (Edge) | `Ctrl + Shift + U` | Usa a voz neural nativa do Edge direto no texto |
+
+## Desenvolvimento
 
 ```bash
 npm install
-npm start          # Servidor local em http://localhost:4200
-npm run test:ci    # Testes unitários (padrão AAA) + 100% de cobertura obrigatória
-npm run build:pages # Build estático com --base-href /audile/
+npm start            # Servidor local em http://localhost:4200
+npm run test:ci      # Testes Vitest com 100% de cobertura obrigatória
+npm run build:pages  # Build estático em dist/audile/browser
 ```
 
-## Deploy no GitHub Pages
+## Documentação
 
-O workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) executa `npm run test:ci` (exigindo 100% de cobertura) e publica `dist/audile/browser` no GitHub Pages a cada push na `main`. No repositório do GitHub, basta manter **Settings → Pages → Source: GitHub Actions**.
-
-## Estrutura do projeto
-
-```text
-.
-├── .devcontainer/
-│   └── devcontainer.json
-├── .github/workflows/
-│   └── deploy.yml
-├── public/
-│   ├── icons/icon.svg
-│   ├── manifest.webmanifest
-│   └── sw.js
-└── src/
-    ├── index.html
-    ├── main.ts
-    ├── styles.scss
-    └── app/
-        ├── app.config.ts
-        ├── app.{ts,html,spec.ts}
-        ├── core/
-        │   ├── models/reading.model.ts
-        │   ├── tokens/browser.tokens.{ts,spec.ts}
-        │   ├── utils/
-        │   │   ├── text.util.{ts,spec.ts}
-        │   │   └── image-preprocessor.util.{ts,spec.ts}
-        │   └── services/
-        │       ├── ocr.service.{ts,spec.ts}
-        │       ├── speech.service.{ts,spec.ts}
-        │       ├── status.service.{ts,spec.ts}
-        │       └── storage.service.{ts,spec.ts}
-        └── features/reader/
-            ├── editor/editor.component.{ts,html,scss,spec.ts}
-            ├── status-bar/status-bar.component.{ts,html,scss,spec.ts}
-            └── toolbar/toolbar.component.{ts,html,scss,spec.ts}
-```
+- [Arquitetura](docs/arquitetura.md) — estrutura modular, estado com Signals, abstrações de DOM/browser e PWA.
+- [Pipeline de OCR e Pré-processamento](docs/pipeline-ocr.md) — carregamento sob demanda, grade *flat-field*, alinhamento por faixas e gerenciamento de memória.
+- [Leitura (TTS), Limpeza de Texto e UI](docs/leitura-e-ui.md) — higienização ao colar, estimativa de tempo por caracteres/pausas, seleção de vozes e sanfona sem texto no DOM.
+- [Testes, Cobertura e Deploy](docs/testes-e-deploy.md) — Vitest com threshold de 100% por arquivo, DevContainer e publicação no GitHub Pages.

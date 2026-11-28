@@ -1,6 +1,6 @@
 {
-  "name": "Audile",
-  "short_name": "Audile",
+  "name": "audile",
+  "short_name": "audile",
   "description": "Bloco de notas minimalista em modo escuro para leitura em voz alta de textos e prints.",
   "lang": "pt-BR",
   "start_url": "./",

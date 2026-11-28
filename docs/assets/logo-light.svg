@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 64" role="img" aria-label="audile">
+  
+  <g transform="translate(8 8) scale(0.09375)">
+    <rect width="512" height="512" rx="76" fill="#161618" />
+    <rect x="10" y="10" width="492" height="492" rx="66" fill="none" stroke="#28282e" stroke-width="4" />
+    <path d="M96 96 H244 L304 156 V416 H96 Z" fill="#1e1e22" stroke="#f0f0f0" stroke-width="22" stroke-linejoin="miter" />
+    <path d="M244 96 V156 H304" fill="none" stroke="#f0f0f0" stroke-width="18" stroke-linejoin="miter" />
+    <rect x="140" y="196" width="84" height="20" fill="#f0f0f0" />
+    <rect x="140" y="246" width="124" height="20" fill="#7aa2f7" />
+    <rect x="140" y="296" width="104" height="20" fill="#f0f0f0" />
+    <rect x="140" y="346" width="64" height="20" fill="#52525b" />
+    <path d="M346 218 A56 56 0 0 1 346 294" fill="none" stroke="#7aa2f7" stroke-width="24" stroke-linecap="butt" />
+    <path d="M378 182 A104 104 0 0 1 378 330" fill="none" stroke="#7aa2f7" stroke-width="24" stroke-linecap="butt" />
+  </g>
+
+  
+  <g fill="#161618" fill-rule="evenodd">
+    
+    <path d="M74 24 H92 V46 H76 L72 42 V36 L75 33 H87 V29 H74 Z M77 37.5 V41.5 H87 V37.5 Z" />
+    
+    <path d="M99 24 H104 V41 H114 V24 H119 V46 H103 L99 42 Z" />
+    
+    <path d="M141 14 H146 V46 H130 L126 42 V28 L130 24 H141 Z M131 29 V41 H141 V29 Z" />
+    
+    <rect x="154" y="24" width="5" height="22" />
+    <rect x="154" y="14" width="5" height="5" fill="#7aa2f7" />
+    
+    <rect x="167" y="14" width="5" height="32" />
+    
+    <path d="M183 24 H195 L199 28 V37.5 H184 V41 H198 V46 H183 L179 42 V28 Z M184 29 V33 H194 V29 Z" />
+  </g>
+</svg>
