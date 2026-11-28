@@ -1,7 +1,12 @@
 import { inject, Injectable, OnDestroy, signal } from '@angular/core';
-import { ReadingSpeed, SpeechState } from '../models/reading.model';
+import {
+  IDIOMA_PADRAO,
+  ReadingLanguageCode,
+  ReadingSpeed,
+  SpeechState
+} from '../models/reading.model';
 import { SPEECH_SYNTHESIS_TOKEN, WINDOW_TOKEN } from '../tokens/browser.tokens';
-import { dividirEmFrases } from '../utils/text.util';
+import { dividirEmFrases, obterConfigIdioma } from '../utils/text.util';
 
 type WindowComUtterance = Window & {
   readonly SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance;
@@ -14,6 +19,7 @@ export class SpeechService implements OnDestroy {
 
   private readonly _estado = signal<SpeechState>('idle');
   private readonly _velocidade = signal<ReadingSpeed>(1);
+  private readonly _idioma = signal<ReadingLanguageCode>(IDIOMA_PADRAO);
 
   private filasFrases: string[] = [];
   private indiceAtual = 0;
@@ -31,6 +37,7 @@ export class SpeechService implements OnDestroy {
 
   readonly estado = this._estado.asReadonly();
   readonly velocidade = this._velocidade.asReadonly();
+  readonly idioma = this._idioma.asReadonly();
   private readonly UtteranceCtor = this.win.SpeechSynthesisUtterance;
   readonly suportado = Boolean(this.synth && typeof this.UtteranceCtor === 'function');
 
@@ -89,6 +96,21 @@ export class SpeechService implements OnDestroy {
     return novaVelocidade;
   }
 
+  definirIdioma(novoIdioma: ReadingLanguageCode): ReadingLanguageCode {
+    this._idioma.set(novoIdioma);
+
+    if (this.suportado && this.synth) {
+      this.atualizarVoz();
+      if (this._estado() === 'playing') {
+        this.sessaoId += 1;
+        this.synth.cancel();
+        this.falarProxima(this.sessaoId);
+      }
+    }
+
+    return novoIdioma;
+  }
+
   parar(): void {
     this.sessaoId += 1;
     this.filasFrases = [];
@@ -106,15 +128,27 @@ export class SpeechService implements OnDestroy {
   }
 
   private atualizarVoz(): SpeechSynthesisVoice | null {
+    const config = obterConfigIdioma(this._idioma());
     const vozes = this.synth!.getVoices();
-    const ehPtBr = (v: SpeechSynthesisVoice): boolean => /^pt[-_]br$/i.test(v.lang);
-    const ehPt = (v: SpeechSynthesisVoice): boolean => /^pt\b/i.test(v.lang);
+    const codigoNormalizado = config.codigo.toLowerCase();
+    const ehExato = (v: SpeechSynthesisVoice): boolean =>
+      v.lang.replace('_', '-').toLowerCase() === codigoNormalizado;
+    const ehPrefixo = (v: SpeechSynthesisVoice): boolean =>
+      new RegExp(`^${config.prefixoBcp47}\\b`, 'i').test(v.lang);
+    const ehPreferida = (v: SpeechSynthesisVoice): boolean => {
+      const nome = v.name.toLowerCase();
+      return config.vozesPreferidas.some((preferida) => nome.includes(preferida));
+    };
+    const ehNeural = (v: SpeechSynthesisVoice): boolean =>
+      /natural|online|neural|google/i.test(v.name);
 
     this.vozSelecionada =
-      vozes.find((v) => ehPtBr(v) && /francisca/i.test(v.name)) ??
-      vozes.find((v) => ehPtBr(v) && /natural|online|neural|google/i.test(v.name)) ??
-      vozes.find((v) => ehPtBr(v)) ??
-      vozes.find((v) => ehPt(v)) ??
+      vozes.find((v) => ehExato(v) && ehPreferida(v)) ??
+      vozes.find((v) => ehPrefixo(v) && ehPreferida(v)) ??
+      vozes.find((v) => ehExato(v) && ehNeural(v)) ??
+      vozes.find((v) => ehPrefixo(v) && ehNeural(v)) ??
+      vozes.find((v) => ehExato(v)) ??
+      vozes.find((v) => ehPrefixo(v)) ??
       null;
 
     return this.vozSelecionada;
@@ -137,7 +171,7 @@ export class SpeechService implements OnDestroy {
       utterance.voice = voz;
       utterance.lang = voz.lang;
     } else {
-      utterance.lang = 'pt-BR';
+      utterance.lang = obterConfigIdioma(this._idioma()).codigo;
     }
     utterance.rate = this._velocidade();
 

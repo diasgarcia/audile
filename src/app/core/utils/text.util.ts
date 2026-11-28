@@ -1,4 +1,11 @@
-import { ReadingSpeed, TextStats, VELOCIDADES_LEITURA } from '../models/reading.model';
+import {
+  IDIOMAS_LEITURA,
+  ReadingLanguage,
+  ReadingLanguageCode,
+  ReadingSpeed,
+  TextStats,
+  VELOCIDADES_LEITURA
+} from '../models/reading.model';
 
 const LIGADURAS: Readonly<Record<string, string>> = {
   'ﬁ': 'fi',
@@ -10,6 +17,14 @@ const LIGADURAS: Readonly<Record<string, string>> = {
 
 export function ehVelocidadeValida(valor: number): valor is ReadingSpeed {
   return (VELOCIDADES_LEITURA as readonly number[]).includes(valor);
+}
+
+export function ehIdiomaValido(valor: string): valor is ReadingLanguageCode {
+  return IDIOMAS_LEITURA.some((item) => item.codigo === valor);
+}
+
+export function obterConfigIdioma(codigo: ReadingLanguageCode): ReadingLanguage {
+  return IDIOMAS_LEITURA.find((item) => item.codigo === codigo)!;
 }
 
 /**

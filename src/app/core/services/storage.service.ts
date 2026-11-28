@@ -1,10 +1,11 @@
 import { inject, Injectable } from '@angular/core';
-import { ReadingSpeed } from '../models/reading.model';
+import { IDIOMA_PADRAO, ReadingLanguageCode, ReadingSpeed } from '../models/reading.model';
 import { LOCAL_STORAGE_TOKEN } from '../tokens/browser.tokens';
-import { ehVelocidadeValida } from '../utils/text.util';
+import { ehIdiomaValido, ehVelocidadeValida } from '../utils/text.util';
 
 const STORAGE_TEXT_KEY = 'audile:texto';
 const STORAGE_SPEED_KEY = 'audile:velocidade';
+const STORAGE_LANG_KEY = 'audile:idioma';
 
 @Injectable({ providedIn: 'root' })
 export class StorageService {
@@ -46,6 +47,25 @@ export class StorageService {
     if (!this.storage) return;
     try {
       this.storage.setItem(STORAGE_SPEED_KEY, String(velocidade));
+    } catch {
+      // Ignora falhas de storage em modo privado restrito.
+    }
+  }
+
+  carregarIdioma(): ReadingLanguageCode {
+    if (!this.storage) return IDIOMA_PADRAO;
+    try {
+      const salvo = this.storage.getItem(STORAGE_LANG_KEY) ?? '';
+      return ehIdiomaValido(salvo) ? salvo : IDIOMA_PADRAO;
+    } catch {
+      return IDIOMA_PADRAO;
+    }
+  }
+
+  salvarIdioma(idioma: ReadingLanguageCode): void {
+    if (!this.storage) return;
+    try {
+      this.storage.setItem(STORAGE_LANG_KEY, idioma);
     } catch {
       // Ignora falhas de storage em modo privado restrito.
     }
