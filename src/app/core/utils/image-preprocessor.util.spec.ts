@@ -40,10 +40,10 @@ function criarDocumentoComCanvasMock(
 }
 
 describe('image-preprocessor.util', () => {
-  it('deve ampliar imagem pequena via createImageBitmap, inverter modo escuro e liberar o canvas', async () => {
+  it('deve ampliar imagem pequena via createImageBitmap sem inverter tons e liberar o canvas', async () => {
     const { doc, canvas, data } = criarDocumentoComCanvasMock([
-      10, 10, 10, 255, // escuro -> vira claro após inversão
-      245, 245, 245, 255, // claro -> vira escuro após inversão
+      10, 10, 10, 255, // escuro permanece escuro
+      245, 245, 245, 255, // claro permanece claro
       120, 120, 120, 255,
       20, 20, 20, 255
     ]);
@@ -60,8 +60,8 @@ describe('image-preprocessor.util', () => {
     expect(canvas.width).toBe(44); // 2 * 2 + 20 * 2
     expect(canvas.height).toBe(42); // 1 * 2 + 20 * 2
     expect(closeSpy).toHaveBeenCalledTimes(1);
-    expect(data[0]).toBe(255); // fundo escuro invertido e clareado
-    expect(data[4]).toBe(0); // letra clara invertida para preto
+    expect(data[0]).toBe(0);
+    expect(data[4]).toBe(255);
 
     resultado.liberar();
     expect(canvas.width).toBe(0);
