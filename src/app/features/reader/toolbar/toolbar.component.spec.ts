@@ -5,7 +5,7 @@ import { ReadingLanguageCode } from '../../../core/models/reading.model';
 import { ToolbarComponent } from './toolbar.component';
 
 describe('ToolbarComponent', () => {
-  it('deve renderizar todos os botões sem nós de texto no DOM e com aria-hidden na barra', () => {
+  it('deve renderizar controles principais e drawers recolhidos sem nós de texto no DOM', () => {
     TestBed.configureTestingModule({
       imports: [ToolbarComponent],
       providers: [provideZonelessChangeDetection()]
@@ -19,10 +19,16 @@ describe('ToolbarComponent', () => {
 
     fixture.detectChanges();
     const toolbar = fixture.nativeElement.querySelector('.toolbar') as HTMLElement;
+    const drawer = toolbar.querySelector('.toolbar-drawer') as HTMLElement;
+    const langDrawer = toolbar.querySelector('.lang-drawer') as HTMLElement;
+    const moreToggle = toolbar.querySelector('.more-toggle') as HTMLElement;
     const botoes = Array.from(toolbar.querySelectorAll('button'));
 
     expect(toolbar.getAttribute('aria-hidden')).toBe('true');
-    expect(botoes).toHaveLength(6); // play, speed, lang, paste, image, clear
+    expect(drawer.classList.contains('is-open')).toBe(false);
+    expect(langDrawer.classList.contains('is-open')).toBe(false);
+    expect(moreToggle.classList.contains('is-collapsed')).toBe(false);
+    expect(botoes).toHaveLength(13); // 6 idiomas + play, speed, lang, paste, image, clear, more
     for (const botao of botoes) {
       const clone = botao.cloneNode(true) as HTMLElement;
       clone.querySelectorAll('svg').forEach((svg) => svg.remove());
@@ -30,10 +36,14 @@ describe('ToolbarComponent', () => {
     }
     expect(toolbar.querySelector('#btn-speed')?.getAttribute('data-label')).toBe('1.25x');
     expect(toolbar.querySelector('#btn-lang')?.getAttribute('data-tooltip')).toBe('Idioma (PT)');
+    expect(toolbar.querySelector('#btn-more')?.getAttribute('data-tooltip')).toBe('Mais opções');
+    expect(toolbar.querySelector('#btn-more')?.getAttribute('tabindex')).toBeNull();
     expect(toolbar.querySelector('#btn-play')?.getAttribute('data-tooltip')).toBe('Ler agora');
+    expect(toolbar.querySelector('#btn-paste')?.getAttribute('tabindex')).toBe('-1');
+    expect(toolbar.querySelector('.lang-option')?.getAttribute('tabindex')).toBe('-1');
   });
 
-  it('deve alternar ícone/tooltip para playing e paused e emitir todos os eventos', () => {
+  it('deve expandir sanfona ocultando botão de menu e recolher ao acionar botões', () => {
     TestBed.configureTestingModule({
       imports: [ToolbarComponent],
       providers: [provideZonelessChangeDetection()]
@@ -62,18 +72,37 @@ describe('ToolbarComponent', () => {
     const btnPlay = fixture.nativeElement.querySelector('#btn-play') as HTMLButtonElement;
     const btnStop = fixture.nativeElement.querySelector('#btn-stop') as HTMLButtonElement;
     const btnSpeed = fixture.nativeElement.querySelector('#btn-speed') as HTMLButtonElement;
+    const btnMore = fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement;
     const btnPaste = fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
     const btnClear = fixture.nativeElement.querySelector('#btn-clear') as HTMLButtonElement;
+    const drawer = fixture.nativeElement.querySelector('.toolbar-drawer') as HTMLElement;
+    const moreToggle = fixture.nativeElement.querySelector('.more-toggle') as HTMLElement;
 
     btnPlay.click();
     btnStop.click();
     btnSpeed.click();
+
+    btnMore.click();
+    fixture.detectChanges();
+    expect(drawer.classList.contains('is-open')).toBe(true);
+    expect(moreToggle.classList.contains('is-collapsed')).toBe(true);
+    expect(btnMore.getAttribute('tabindex')).toBe('-1');
+    expect(btnPaste.getAttribute('tabindex')).toBeNull();
+
     btnPaste.click();
+    fixture.detectChanges();
+    expect(drawer.classList.contains('is-open')).toBe(false);
+    expect(moreToggle.classList.contains('is-collapsed')).toBe(false);
+
+    btnMore.click();
+    fixture.detectChanges();
     btnClear.click();
+    fixture.detectChanges();
 
     expect(btnPlay.getAttribute('data-tooltip')).toBe('Pausar');
     expect(btnPlay.classList.contains('is-active')).toBe(true);
     expect(btnStop).not.toBeNull();
+    expect(drawer.classList.contains('is-open')).toBe(false);
     expect(onPlay).toHaveBeenCalledTimes(1);
     expect(onStop).toHaveBeenCalledTimes(1);
     expect(onSpeed).toHaveBeenCalledTimes(1);
@@ -86,7 +115,7 @@ describe('ToolbarComponent', () => {
     expect(btnPlay.getAttribute('data-tooltip')).toBe('Retomar');
   });
 
-  it('deve ocultar controles de leitura quando speechSuportado for false e manter globo visível', () => {
+  it('deve ocultar controles de leitura quando speechSuportado for false e manter sanfona acessível', () => {
     TestBed.configureTestingModule({
       imports: [ToolbarComponent],
       providers: [provideZonelessChangeDetection()]
@@ -103,6 +132,7 @@ describe('ToolbarComponent', () => {
     expect(fixture.nativeElement.querySelector('#btn-play')).toBeNull();
     expect(fixture.nativeElement.querySelector('#btn-stop')).toBeNull();
     expect(fixture.nativeElement.querySelector('#btn-speed')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#btn-more')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('#btn-lang')?.getAttribute('data-tooltip')).toBe(
       'Idioma (EN)'
     );
@@ -111,7 +141,7 @@ describe('ToolbarComponent', () => {
     expect(fixture.nativeElement.querySelector('#btn-clear')).not.toBeNull();
   });
 
-  it('deve abrir menu de idiomas sem nós de texto, fechar ao clicar fora e emitir idiomaAlterado', () => {
+  it('deve expandir idiomas na própria barra em sanfona vertical, fechar ao clicar fora e emitir idiomaAlterado', () => {
     TestBed.configureTestingModule({
       imports: [ToolbarComponent],
       providers: [provideZonelessChangeDetection()]
@@ -129,41 +159,61 @@ describe('ToolbarComponent', () => {
     fixture.detectChanges();
 
     try {
+      const btnMore = fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement;
       const btnLang = fixture.nativeElement.querySelector('#btn-lang') as HTMLButtonElement;
-
-      document.body.click();
-      expect(fixture.nativeElement.querySelector('.lang-menu')).toBeNull();
-
-      btnLang.click();
-      fixture.detectChanges();
+      const drawer = fixture.nativeElement.querySelector('.toolbar-drawer') as HTMLElement;
+      const langDrawer = fixture.nativeElement.querySelector('.lang-drawer') as HTMLElement;
       const opcoes = Array.from(
         fixture.nativeElement.querySelectorAll('.lang-option')
       ) as HTMLButtonElement[];
+
+      document.body.click();
+      expect(drawer.classList.contains('is-open')).toBe(false);
+      expect(langDrawer.classList.contains('is-open')).toBe(false);
+
+      btnMore.click();
+      fixture.detectChanges();
+      btnLang.click();
+      fixture.detectChanges();
+
+      expect(langDrawer.classList.contains('is-open')).toBe(true);
       expect(opcoes).toHaveLength(6);
+      expect(opcoes[0]?.getAttribute('data-code')).toBe('PT');
+      expect(opcoes[0]?.getAttribute('data-name')).toBe('Português');
+      expect(opcoes[0]?.getAttribute('tabindex')).toBeNull();
       for (const opcao of opcoes) {
         expect(opcao.textContent?.trim()).toBe('');
       }
 
-      document.body.click();
+      btnLang.click();
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.lang-menu')).toBeNull();
+      expect(langDrawer.classList.contains('is-open')).toBe(false);
 
       btnLang.click();
       fixture.detectChanges();
-      const opcoesAbertas = Array.from(
-        fixture.nativeElement.querySelectorAll('.lang-option')
-      ) as HTMLButtonElement[];
-      opcoesAbertas[1]!.click();
+      expect(langDrawer.classList.contains('is-open')).toBe(true);
+
+      document.body.click();
+      fixture.detectChanges();
+      expect(langDrawer.classList.contains('is-open')).toBe(false);
+      expect(drawer.classList.contains('is-open')).toBe(false);
+
+      btnMore.click();
+      fixture.detectChanges();
+      btnLang.click();
+      fixture.detectChanges();
+      opcoes[1]!.click();
       fixture.detectChanges();
 
       expect(idiomasSelecionados).toEqual(['en-US']);
-      expect(fixture.nativeElement.querySelector('.lang-menu')).toBeNull();
+      expect(langDrawer.classList.contains('is-open')).toBe(false);
+      expect(drawer.classList.contains('is-open')).toBe(false);
     } finally {
       fixture.nativeElement.remove();
     }
   });
 
-  it('deve abrir seletor ao clicar no botão de imagem e emitir imagemSelecionada', () => {
+  it('deve abrir seletor ao clicar no botão de imagem e recolher sanfona emitindo imagemSelecionada', () => {
     TestBed.configureTestingModule({
       imports: [ToolbarComponent],
       providers: [provideZonelessChangeDetection()]
@@ -179,14 +229,20 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('mostrarCamera', false);
     fixture.detectChanges();
 
+    (fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement).click();
+    fixture.detectChanges();
     const btnImage = fixture.nativeElement.querySelector('#btn-image') as HTMLButtonElement;
     const inputImage = fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
+    const drawer = fixture.nativeElement.querySelector('.toolbar-drawer') as HTMLElement;
     const clickSpy = vi.spyOn(inputImage, 'click');
     const arquivo = new File(['png'], 'print.png', { type: 'image/png' });
 
-    btnImage.click();
-    expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.querySelector('#btn-camera')).toBeNull();
+
+    btnImage.click();
+    fixture.detectChanges();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(drawer.classList.contains('is-open')).toBe(false);
 
     Object.defineProperty(inputImage, 'files', {
       configurable: true,
@@ -203,7 +259,7 @@ describe('ToolbarComponent', () => {
     expect(imagens).toEqual([arquivo]);
   });
 
-  it('deve exibir botão de câmera quando mostrarCamera for true sem nós de texto no DOM', () => {
+  it('deve exibir botão de câmera na sanfona quando mostrarCamera for true sem nós de texto no DOM', () => {
     TestBed.configureTestingModule({
       imports: [ToolbarComponent],
       providers: [provideZonelessChangeDetection()]
@@ -219,8 +275,11 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('mostrarCamera', true);
     fixture.detectChanges();
 
+    (fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement).click();
+    fixture.detectChanges();
     const btnCamera = fixture.nativeElement.querySelector('#btn-camera') as HTMLButtonElement;
     const inputCamera = fixture.nativeElement.querySelector('#input-camera') as HTMLInputElement;
+    const drawer = fixture.nativeElement.querySelector('.toolbar-drawer') as HTMLElement;
     const clickSpy = vi.spyOn(inputCamera, 'click');
     const foto = new File(['jpg'], 'livro.jpg', { type: 'image/jpeg' });
 
@@ -230,7 +289,9 @@ describe('ToolbarComponent', () => {
     expect(inputCamera.getAttribute('capture')).toBe('environment');
 
     btnCamera.click();
+    fixture.detectChanges();
     expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(drawer.classList.contains('is-open')).toBe(false);
 
     Object.defineProperty(inputCamera, 'files', {
       configurable: true,

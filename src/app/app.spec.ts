@@ -116,6 +116,11 @@ function criarSetupApp(opcoes?: {
   };
 }
 
+function abrirMenu(fixture: { nativeElement: HTMLElement; detectChanges(): void }): void {
+  (fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement).click();
+  fixture.detectChanges();
+}
+
 describe('AppComponent', () => {
   it('deve restaurar texto, velocidade e idioma salvos na inicialização e controlar leitura e idioma', async () => {
     const { fixture, speechMock, storageMock, statusMock, ocrMock, winMock, dispararErroSpeech } =
@@ -126,8 +131,6 @@ describe('AppComponent', () => {
       });
     const btnPlay = fixture.nativeElement.querySelector('#btn-play') as HTMLButtonElement;
     const btnSpeed = fixture.nativeElement.querySelector('#btn-speed') as HTMLButtonElement;
-    const btnLang = fixture.nativeElement.querySelector('#btn-lang') as HTMLButtonElement;
-    const btnClear = fixture.nativeElement.querySelector('#btn-clear') as HTMLButtonElement;
     const inputImage = fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
 
     expect(speechMock.definirVelocidade).toHaveBeenCalledWith(1.5);
@@ -154,6 +157,8 @@ describe('AppComponent', () => {
     btnSpeed.click(); // 2 -> 1
     expect(storageMock.salvarVelocidade).toHaveBeenLastCalledWith(1);
 
+    abrirMenu(fixture);
+    const btnLang = fixture.nativeElement.querySelector('#btn-lang') as HTMLButtonElement;
     btnLang.click();
     fixture.detectChanges();
     const opcoes = Array.from(
@@ -180,6 +185,8 @@ describe('AppComponent', () => {
       )
     );
 
+    abrirMenu(fixture);
+    const btnClear = fixture.nativeElement.querySelector('#btn-clear') as HTMLButtonElement;
     btnClear.click();
     fixture.detectChanges();
     expect(speechMock.parar).toHaveBeenCalled();
@@ -288,6 +295,7 @@ describe('AppComponent', () => {
       } as unknown as ClipboardItem
     ]);
     const setupTexto = criarSetupApp({ clipboard: { read: readTexto } });
+    abrirMenu(setupTexto.fixture);
     const btnPasteTexto = setupTexto.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
 
     btnPasteTexto.click();
@@ -303,6 +311,7 @@ describe('AppComponent', () => {
       } as unknown as ClipboardItem
     ]);
     const setupImagem = criarSetupApp({ clipboard: { read: readImagem } });
+    abrirMenu(setupImagem.fixture);
     const btnPasteImg = setupImagem.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
 
     btnPasteImg.click();
@@ -319,6 +328,7 @@ describe('AppComponent', () => {
         readText: vi.fn(async () => 'Fallback readText.')
       }
     });
+    abrirMenu(setupReadText.fixture);
     const btnPasteFallback = setupReadText.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
 
     btnPasteFallback.click();
@@ -340,6 +350,7 @@ describe('AppComponent', () => {
         })
       }
     });
+    abrirMenu(setupNegado.fixture);
     const btnPasteNegado = setupNegado.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
 
     btnPasteNegado.click();
@@ -354,6 +365,7 @@ describe('AppComponent', () => {
         readText: vi.fn(async () => '   ')
       }
     });
+    abrirMenu(setupSemRead.fixture);
     const btnPasteSemRead = setupSemRead.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
 
     btnPasteSemRead.click();
@@ -366,6 +378,7 @@ describe('AppComponent', () => {
       ehTouch: true,
       userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36'
     });
+    abrirMenu(setupTouch.fixture);
     const btnPasteTouch = setupTouch.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
     const btnCamera = setupTouch.fixture.nativeElement.querySelector('#btn-camera') as HTMLButtonElement;
     const inputImage = setupTouch.fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;

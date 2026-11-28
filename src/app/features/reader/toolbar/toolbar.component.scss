@@ -3,8 +3,9 @@
   bottom: 16px;
   right: 16px;
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
   padding: 5px;
   border-radius: 14px;
   background: var(--surface-dock);
@@ -12,6 +13,12 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(12px);
   z-index: 10;
+
+  &-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
 
   &-divider {
     width: 1px;
@@ -100,6 +107,7 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
     }
 
+    &.btn-more[data-tooltip]::after,
     &.btn-danger[data-tooltip]::after {
       left: auto;
       right: 0;
@@ -112,42 +120,141 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    &.btn-more[data-tooltip]:hover::after,
+    &.btn-more[data-tooltip]:focus-visible::after,
     &.btn-danger[data-tooltip]:hover::after,
     &.btn-danger[data-tooltip]:focus-visible::after {
       transform: translateY(0);
     }
   }
 
-  .lang-picker {
-    position: relative;
-    display: flex;
-    align-items: center;
+  .lang-drawer {
+    width: 0;
+    min-width: 100%;
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.16s ease,
+      visibility 0s linear 0.22s;
+
+    &.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      pointer-events: auto;
+      visibility: visible;
+      transition:
+        grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.18s ease,
+        visibility 0s linear 0s;
+    }
   }
 
-  .lang-menu {
-    position: absolute;
-    bottom: calc(100% + 10px);
-    left: 50%;
-    transform: translateX(-50%);
-    min-width: 148px;
-    padding: 5px;
-    border-radius: 12px;
-    background: var(--surface-dock);
-    border: 1px solid var(--border-dock);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
-    backdrop-filter: blur(12px);
+  .lang-drawer-inner {
+    min-height: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
+  }
+
+  .lang-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
     gap: 2px;
-    z-index: 15;
+    padding: 1px 0 6px;
+  }
+
+  .lang-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.08);
+    margin: 0 4px 5px;
+    flex-shrink: 0;
+  }
+
+  .toolbar-extra {
+    display: flex;
+    align-items: center;
+    gap: 0;
+  }
+
+  .toolbar-drawer {
+    display: grid;
+    grid-template-columns: 0fr;
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition:
+      grid-template-columns 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.18s ease,
+      visibility 0s linear 0.24s;
+
+    &.is-open {
+      grid-template-columns: 1fr;
+      opacity: 1;
+      pointer-events: auto;
+      visibility: visible;
+      transition:
+        grid-template-columns 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.2s ease,
+        visibility 0s linear 0s;
+
+      .toolbar-drawer-inner {
+        animation: drawer-overflow 0.24s linear forwards;
+      }
+    }
+  }
+
+  .toolbar-drawer-inner {
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .more-toggle {
+    display: grid;
+    grid-template-columns: 1fr;
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+    transition:
+      grid-template-columns 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.16s ease,
+      visibility 0s linear 0s;
+
+    &:not(.is-collapsed) .more-toggle-inner {
+      animation: drawer-overflow 0.24s linear forwards;
+    }
+
+    &.is-collapsed {
+      grid-template-columns: 0fr;
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transition:
+        grid-template-columns 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.14s ease,
+        visibility 0s linear 0.24s;
+    }
+  }
+
+  .more-toggle-inner {
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
   }
 
   button.lang-option {
     width: 100%;
     height: auto;
     justify-content: flex-start;
-    padding: 7px 10px;
-    gap: 10px;
+    padding: 7px 9px;
+    gap: 8px;
     border-radius: 8px;
 
     &::before {
@@ -186,5 +293,15 @@
 @media (hover: none) {
   .toolbar button[data-tooltip]::after {
     display: none;
+  }
+}
+
+@keyframes drawer-overflow {
+  0%,
+  99% {
+    overflow: hidden;
+  }
+  100% {
+    overflow: visible;
   }
 }
