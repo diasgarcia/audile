@@ -1,0 +1,12 @@
+<main class="page">
+  <div
+    #editorEl
+    id="editor"
+    contenteditable="true"
+    spellcheck="false"
+    data-placeholder="Cole o texto ou um print aqui (Ctrl + V)…"
+    (input)="aoDigitar()"
+    (dragover)="aoArrastarSobre($event)"
+    (drop)="aoSoltar($event)"
+  ></div>
+</main>
