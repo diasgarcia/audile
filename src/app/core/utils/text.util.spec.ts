@@ -95,31 +95,38 @@ describe('text.util', () => {
       });
     });
 
-    it('deve usar singular para 1 palavra e calcular tempo conforme a velocidade', () => {
+    it('deve estimar tempo considerando caracteres, pontuação, parágrafos e velocidade', () => {
       const umaPalavra = 'Olá';
-      const bloco165Palavras = 'palavra '.repeat(165).trim();
+      const curtas = 'um '.repeat(15).trim();
+      const longasComPausas = 'desenvolvimento, multiplataforma; (computacional).\n\n'
+        .repeat(5)
+        .trim();
+      const textoLongo = Array.from(
+        { length: 4 },
+        () => 'Implementação multiplataforma avançada, com sincronização contínua (neural)!'
+      ).join('\n\n')
+        .repeat(3);
 
       const statsUma = calcularEstatisticas(umaPalavra);
-      const stats1x = calcularEstatisticas(bloco165Palavras, 1);
-      const stats2x = calcularEstatisticas(bloco165Palavras, 2);
-      const statsVelocidadeInvalida = calcularEstatisticas(bloco165Palavras, 0);
+      const statsCurtas = calcularEstatisticas(curtas, 1);
+      const statsLongas = calcularEstatisticas(longasComPausas, 1);
+      const stats1x = calcularEstatisticas(textoLongo, 1);
+      const stats2x = calcularEstatisticas(textoLongo, 2);
+      const statsZero = calcularEstatisticas(textoLongo, 0);
+      const statsNaN = calcularEstatisticas(textoLongo, Number.NaN);
 
       expect(statsUma).toEqual({
         palavras: 1,
-        totalSegundos: 0,
-        textoFormatado: '1 palavra • ~0s'
+        totalSegundos: 1,
+        textoFormatado: '1 palavra • ~1s'
       });
-      expect(stats1x).toEqual({
-        palavras: 165,
-        totalSegundos: 60,
-        textoFormatado: '165 palavras • ~1m 0s'
-      });
-      expect(stats2x).toEqual({
-        palavras: 165,
-        totalSegundos: 30,
-        textoFormatado: '165 palavras • ~30s'
-      });
-      expect(statsVelocidadeInvalida).toEqual(stats1x);
+      expect(statsLongas.palavras).toBe(statsCurtas.palavras);
+      expect(statsLongas.totalSegundos).toBeGreaterThan(statsCurtas.totalSegundos);
+      expect(stats1x.totalSegundos).toBeGreaterThanOrEqual(60);
+      expect(stats1x.textoFormatado).toMatch(/^\d+ palavras • ~\d+m \d+s$/);
+      expect(stats2x.totalSegundos).toBeLessThan(stats1x.totalSegundos);
+      expect(statsZero).toEqual(stats1x);
+      expect(statsNaN).toEqual(stats1x);
     });
   });
 
