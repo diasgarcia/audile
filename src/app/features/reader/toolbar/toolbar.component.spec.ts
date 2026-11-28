@@ -19,7 +19,7 @@ describe('ToolbarComponent', () => {
     const botoes = Array.from(toolbar.querySelectorAll('button'));
 
     expect(toolbar.getAttribute('aria-hidden')).toBe('true');
-    expect(botoes).toHaveLength(4); // stop fica oculto em idle
+    expect(botoes).toHaveLength(5); // stop fica oculto em idle
     for (const botao of botoes) {
       const clone = botao.cloneNode(true) as HTMLElement;
       clone.querySelectorAll('svg').forEach((svg) => svg.remove());
@@ -96,6 +96,44 @@ describe('ToolbarComponent', () => {
     expect(fixture.nativeElement.querySelector('#btn-stop')).toBeNull();
     expect(fixture.nativeElement.querySelector('#btn-speed')).toBeNull();
     expect(fixture.nativeElement.querySelector('#btn-paste')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#btn-image')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('#btn-clear')).not.toBeNull();
+  });
+
+  it('deve abrir seletor ao clicar no botão de imagem e emitir imagemSelecionada', () => {
+    TestBed.configureTestingModule({
+      imports: [ToolbarComponent],
+      providers: [provideZonelessChangeDetection()]
+    });
+    const fixture = TestBed.createComponent(ToolbarComponent);
+    const comp = fixture.componentInstance;
+    const imagens: File[] = [];
+    comp.imagemSelecionada.subscribe((arquivo) => imagens.push(arquivo));
+    fixture.componentRef.setInput('speechSuportado', true);
+    fixture.componentRef.setInput('estadoLeitura', 'idle');
+    fixture.componentRef.setInput('velocidade', 1);
+    fixture.detectChanges();
+
+    const btnImage = fixture.nativeElement.querySelector('#btn-image') as HTMLButtonElement;
+    const inputImage = fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
+    const clickSpy = vi.spyOn(inputImage, 'click');
+    const arquivo = new File(['png'], 'print.png', { type: 'image/png' });
+
+    btnImage.click();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+
+    Object.defineProperty(inputImage, 'files', {
+      configurable: true,
+      value: { item: () => null }
+    });
+    inputImage.dispatchEvent(new Event('change'));
+    expect(imagens).toEqual([]);
+
+    Object.defineProperty(inputImage, 'files', {
+      configurable: true,
+      value: { item: () => arquivo }
+    });
+    inputImage.dispatchEvent(new Event('change'));
+    expect(imagens).toEqual([arquivo]);
   });
 });

@@ -85,7 +85,7 @@ export class AppComponent implements AfterViewInit {
     this.editor().limpar();
   }
 
-  protected aoSoltarImagem(arquivo: File): void {
+  protected aoReceberImagem(arquivo: File): void {
     void this.processarImagemOcr(arquivo);
   }
 
@@ -111,12 +111,15 @@ export class AppComponent implements AfterViewInit {
 
     const items = Array.from(clipboard.items);
     const itemImagem = items.find((item) => item.type.startsWith('image/'));
-    if (itemImagem) {
+    const arquivos = Array.from(clipboard.files);
+    const arquivoImagem =
+      itemImagem?.getAsFile() ??
+      arquivos.find((arquivo) => arquivo.type.startsWith('image/')) ??
+      null;
+
+    if (arquivoImagem) {
       event.preventDefault();
-      const arquivo = itemImagem.getAsFile();
-      if (arquivo) {
-        void this.processarImagemOcr(arquivo);
-      }
+      void this.processarImagemOcr(arquivoImagem);
     }
   }
 
@@ -162,7 +165,13 @@ export class AppComponent implements AfterViewInit {
     }
 
     this.editor().focar();
-    this.status.mostrar('Use Ctrl + V para colar', 2500);
+    const ehTouch =
+      typeof this.win.matchMedia === 'function' &&
+      this.win.matchMedia('(pointer: coarse)').matches;
+    this.status.mostrar(
+      ehTouch ? 'Use o ícone de imagem para ler um print' : 'Use Ctrl + V para colar',
+      3000
+    );
   }
 
   private async processarImagemOcr(blob: Blob): Promise<void> {
