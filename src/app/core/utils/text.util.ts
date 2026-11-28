@@ -15,6 +15,11 @@ const LIGADURAS: Readonly<Record<string, string>> = {
   'ﬄ': 'ffl'
 };
 
+const CARACTERES_POR_SEGUNDO_BASE = 13.5;
+const PAUSA_FIM_FRASE_SEG = 0.45;
+const PAUSA_CURTA_SEG = 0.2;
+const PAUSA_PARAGRAFO_SEG = 0.6;
+
 export function ehVelocidadeValida(valor: number): valor is ReadingSpeed {
   return (VELOCIDADES_LEITURA as readonly number[]).includes(valor);
 }
@@ -60,7 +65,8 @@ export function tratarTexto(bruto: string): string {
 }
 
 /**
- * Calcula contagem de palavras e tempo estimado de leitura (~165 ppm em 1x).
+ * Calcula contagem de palavras e tempo estimado de leitura com base no volume
+ * de caracteres, pausas de pontuação/parágrafos e velocidade configurada.
  */
 export function calcularEstatisticas(texto: string, velocidade = 1): TextStats {
   const limpo = texto.trim();
@@ -74,7 +80,19 @@ export function calcularEstatisticas(texto: string, velocidade = 1): TextStats {
 
   const fator = Number.isFinite(velocidade) && velocidade > 0 ? velocidade : 1;
   const palavras = limpo.split(/\s+/).length;
-  const totalSegundos = Math.round((palavras / (165 * fator)) * 60);
+  const caracteres = limpo.length;
+  const finsDeFrase = limpo.match(/[.!?…]+/g)?.length ?? 0;
+  const pausasCurtas = limpo.match(/[,;:()]/g)?.length ?? 0;
+  const quebrasParagrafo = limpo.split(/\n+/).length - 1;
+
+  const segundosFala = caracteres / (CARACTERES_POR_SEGUNDO_BASE * fator);
+  const segundosPausas =
+    (finsDeFrase * PAUSA_FIM_FRASE_SEG +
+      pausasCurtas * PAUSA_CURTA_SEG +
+      quebrasParagrafo * PAUSA_PARAGRAFO_SEG) /
+    Math.sqrt(fator);
+  const totalSegundos = Math.max(1, Math.round(segundosFala + segundosPausas));
+
   const min = Math.floor(totalSegundos / 60);
   const seg = totalSegundos % 60;
   const tempo = min > 0 ? `${min}m ${seg}s` : `${seg}s`;
