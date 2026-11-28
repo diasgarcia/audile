@@ -12,6 +12,7 @@ export class ToolbarComponent {
   readonly speechSuportado = input.required<boolean>();
   readonly estadoLeitura = input.required<SpeechState>();
   readonly velocidade = input.required<ReadingSpeed>();
+  readonly mostrarCamera = input.required<boolean>();
 
   readonly alternarLeitura = output<void>();
   readonly pararLeitura = output<void>();

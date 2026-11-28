@@ -37,6 +37,7 @@ export class AppComponent implements AfterViewInit {
   private readonly ocr = inject(OcrService);
 
   private readonly editor = viewChild.required<EditorComponent>('editor');
+  protected readonly ehAndroid = /android/i.test(this.win.navigator.userAgent);
   protected readonly texto = signal('');
   protected readonly estatisticas = computed(
     () => calcularEstatisticas(this.texto(), this.speech.velocidade()).textoFormatado

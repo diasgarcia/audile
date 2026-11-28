@@ -72,6 +72,32 @@
     </svg>
   </button>
 
+  @if (mostrarCamera()) {
+    <button
+      id="btn-camera"
+      type="button"
+      data-tooltip="Tirar foto"
+      (click)="inputCamera.click()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4.5 7.5h2.4l1.5-2.2a1 1 0 0 1 .83-.45h5.54a1 1 0 0 1 .83.45l1.5 2.2h2.4a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2Z"/>
+        <circle cx="12" cy="13.5" r="3.4"/>
+      </svg>
+    </button>
+
+    <input
+      #inputCamera
+      id="input-camera"
+      type="file"
+      accept="image/*"
+      capture="environment"
+      class="is-hidden"
+      aria-hidden="true"
+      tabindex="-1"
+      (change)="aoSelecionarImagem($event)"
+    />
+  }
+
   <button
     id="btn-clear"
     type="button"
