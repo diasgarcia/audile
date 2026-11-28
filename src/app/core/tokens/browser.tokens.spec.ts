@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
+import { TesseractApi } from '../models/reading.model';
 import {
   IMAGE_PREPROCESSOR_TOKEN,
   importarTesseract,
@@ -8,6 +9,7 @@ import {
   obterSpeechSynthesisPadrao,
   OCR_IDLE_TIMEOUT_DEFAULT_MS,
   OCR_IDLE_TIMEOUT_MS,
+  resolverModuloTesseract,
   SPEECH_SYNTHESIS_TOKEN,
   TESSERACT_LOADER_TOKEN,
   WINDOW_TOKEN
@@ -69,5 +71,19 @@ describe('browser.tokens', () => {
     } finally {
       window.createImageBitmap = createBitmapOriginal;
     }
+  });
+
+  it('deve resolver exportação nomeada ou default do tesseract e rejeitar módulo inválido', () => {
+    const apiNomeada: TesseractApi = { createWorker: vi.fn() };
+    const apiDefault: TesseractApi = { createWorker: vi.fn() };
+
+    const resolvidoNomeado = resolverModuloTesseract(apiNomeada);
+    const resolvidoDefault = resolverModuloTesseract({ default: apiDefault });
+
+    expect(resolvidoNomeado).toBe(apiNomeada);
+    expect(resolvidoDefault).toBe(apiDefault);
+    expect(() => resolverModuloTesseract({})).toThrow(
+      'Não foi possível inicializar o motor de OCR.'
+    );
   });
 });

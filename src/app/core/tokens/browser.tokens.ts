@@ -4,9 +4,24 @@ import { preprocessarImagemParaOcr } from '../utils/image-preprocessor.util';
 
 export const OCR_IDLE_TIMEOUT_DEFAULT_MS = 25 * 60 * 1000;
 
+export interface ModuloTesseract {
+  readonly createWorker?: TesseractApi['createWorker'];
+  readonly default?: TesseractApi;
+}
+
+export function resolverModuloTesseract(modulo: ModuloTesseract): TesseractApi {
+  if (typeof modulo.createWorker === 'function') {
+    return modulo as TesseractApi;
+  }
+  if (modulo.default && typeof modulo.default.createWorker === 'function') {
+    return modulo.default;
+  }
+  throw new Error('Não foi possível inicializar o motor de OCR.');
+}
+
 export async function importarTesseract(): Promise<TesseractApi> {
-  const modulo = await import('tesseract.js');
-  return modulo as unknown as TesseractApi;
+  const modulo = (await import('tesseract.js')) as unknown as ModuloTesseract;
+  return resolverModuloTesseract(modulo);
 }
 
 export function obterLocalStoragePadrao(win: Window): Storage | null {
