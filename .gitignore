@@ -1,0 +1,8 @@
+/dist
+/node_modules
+/.angular/cache
+/coverage
+/tmp
+/out-tsc
+.DS_Store
+Thumbs.db
