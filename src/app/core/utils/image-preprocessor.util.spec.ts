@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { nivelarIluminacao, preprocessarImagemParaOcr } from './image-preprocessor.util';
+import {
+  alinharCurvaturaPorFaixas,
+  nivelarIluminacao,
+  preprocessarImagemParaOcr
+} from './image-preprocessor.util';
 
 interface MockCanvasSetup {
   readonly doc: Document;
@@ -39,7 +43,117 @@ function criarDocumentoComCanvasMock(
   return { doc, canvas, data, ctx };
 }
 
+function criarImagemComLinhasInclinadas(largura: number, altura: number): Uint8Array {
+  const pixels = new Uint8Array(largura * altura).fill(255);
+  const slope = Math.tan((3.5 * Math.PI) / 180);
+  const xIni = Math.floor(largura * 0.12);
+  const xFim = Math.floor(largura * 0.88);
+  const metade = altura / 2;
+
+  for (let baseY = 16; baseY < altura - 16; baseY += 20) {
+    for (let x = xIni; x < xFim; x += 1) {
+      const py = baseY < metade ? Math.round(baseY + (x - largura / 2) * slope) : baseY;
+      for (let d = 0; d < 2; d += 1) {
+        const yy = py + d;
+        if (yy >= 0 && yy < altura) {
+          pixels[yy * largura + x] = 20;
+        }
+      }
+    }
+  }
+
+  return pixels;
+}
+
+function medirConcentracaoHorizontal(
+  pixels: Uint8Array,
+  largura: number,
+  y0: number,
+  y1: number
+): number {
+  let score = 0;
+  for (let y = y0; y < y1; y += 1) {
+    let contagem = 0;
+    const off = y * largura;
+    for (let x = 0; x < largura; x += 1) {
+      if (pixels[off + x]! < 160) {
+        contagem += 1;
+      }
+    }
+    score += contagem * contagem;
+  }
+  return score;
+}
+
 describe('image-preprocessor.util', () => {
+  it('deve retornar null em alinharCurvaturaPorFaixas para imagens pequenas, em branco ou retas', () => {
+    const pequena = new Uint8Array(199 * 200).fill(255);
+    const branca = new Uint8Array(200 * 200).fill(255);
+    const reta = new Uint8Array(240 * 240).fill(255);
+    for (let y = 16; y < 224; y += 20) {
+      for (let x = 24; x < 216; x += 1) {
+        reta[y * 240 + x] = 20;
+        reta[(y + 1) * 240 + x] = 20;
+      }
+    }
+
+    const pequenaLargura = alinharCurvaturaPorFaixas(pequena, 199, 200);
+    const pequenaAltura = alinharCurvaturaPorFaixas(pequena, 200, 199);
+    const vazia = alinharCurvaturaPorFaixas(branca, 200, 200);
+    const alinhada = alinharCurvaturaPorFaixas(reta, 240, 240);
+
+    expect(pequenaLargura).toBeNull();
+    expect(pequenaAltura).toBeNull();
+    expect(vazia).toBeNull();
+    expect(alinhada).toBeNull();
+  });
+
+  it('deve alinhar curvatura progressiva por faixas aumentando a horizontalidade da região superior', () => {
+    const largura = 240;
+    const altura = 240;
+    const pixels = criarImagemComLinhasInclinadas(largura, altura);
+    const concentracaoOriginal = medirConcentracaoHorizontal(pixels, largura, 24, 96);
+
+    const alinhada = alinharCurvaturaPorFaixas(pixels, largura, altura);
+
+    expect(alinhada).not.toBeNull();
+    expect(alinhada![0]).toBe(255);
+    expect(medirConcentracaoHorizontal(alinhada!, largura, 24, 96)).toBeGreaterThan(
+      concentracaoOriginal
+    );
+  });
+
+  it('deve aplicar alinhamento de curvatura em preprocessarImagemParaOcr quando houver inclinação', async () => {
+    const targetW = 200;
+    const targetH = 200;
+    const cinza = criarImagemComLinhasInclinadas(targetW, targetH);
+    const rgba = new Array<number>(targetW * targetH * 4);
+    for (let p = 0; p < cinza.length; p += 1) {
+      const idx = p * 4;
+      rgba[idx] = cinza[p]!;
+      rgba[idx + 1] = cinza[p]!;
+      rgba[idx + 2] = cinza[p]!;
+      rgba[idx + 3] = 255;
+    }
+    const { doc, data } = criarDocumentoComCanvasMock(rgba);
+    const win = {
+      createImageBitmap: vi.fn(async () => ({ width: 100, height: 100, close: vi.fn() })),
+      URL
+    } as unknown as Window;
+    const blob = new Blob(['img'], { type: 'image/png' });
+
+    await preprocessarImagemParaOcr(blob, doc, win);
+
+    const processada = new Uint8Array(targetW * targetH);
+    for (let p = 0; p < processada.length; p += 1) {
+      processada[p] = data[p * 4]!;
+    }
+    expect(data[0]).toBe(255);
+    expect(medirConcentracaoHorizontal(processada, targetW, 20, 80)).toBeGreaterThan(
+      medirConcentracaoHorizontal(cinza, targetW, 20, 80)
+    );
+  });
+
   it('deve retornar null em nivelarIluminacao para imagens pequenas, uniformes ou muito escuras', () => {
     const pixelsPequenos = new Uint8Array(12).fill(150);
     const pixelsUniformes = new Uint8Array(16).fill(180);

@@ -2,6 +2,12 @@ import { PreprocessedImage } from '../models/reading.model';
 
 const PADDING = 20;
 const MAX_DIM = 2400;
+const FAIXAS_CURVATURA: readonly (readonly [number, number])[] = [
+  [0.1, 0.3],
+  [0.3, 0.5],
+  [0.5, 0.72],
+  [0.72, 0.92]
+];
 
 interface LoadedImage {
   readonly fonte: CanvasImageSource;
@@ -149,9 +155,169 @@ export function nivelarIluminacao(
   return saida;
 }
 
+function pontuarInclinacaoFaixa(
+  cinza: Uint8Array,
+  largura: number,
+  y0: number,
+  y1: number,
+  xStart: number,
+  xEnd: number,
+  xStep: number,
+  limiarTinta: number,
+  slope: number
+): number {
+  const halfW = largura / 2;
+  const bandH = y1 - y0;
+  const margin = Math.ceil(Math.abs(slope) * largura) + 4;
+  const projLen = Math.ceil((bandH + margin * 2) / 2) + 2;
+  const proj = new Uint32Array(projLen);
+
+  for (let y = y0; y < y1; y += 1) {
+    const off = y * largura;
+    for (let x = xStart; x < xEnd; x += xStep) {
+      if (cinza[off + x]! < limiarTinta) {
+        const idx = Math.floor((y - y0 - (x - halfW) * slope + margin) / 2);
+        proj[idx] = proj[idx]! + 1;
+      }
+    }
+  }
+
+  let score = 0;
+  for (let i = 0; i < projLen; i += 1) {
+    const v = proj[i]!;
+    score += v * v;
+  }
+
+  return score;
+}
+
+/**
+ * Alinha suavemente curvaturas de página e inclinações variáveis por faixas horizontais
+ * usando projeção de tinta em 4 faixas verticais e cisalhamento vertical contínuo.
+ * Retorna `null` para imagens pequenas, em branco ou que já estejam alinhadas (< 0,5°).
+ */
+export function alinharCurvaturaPorFaixas(
+  cinza: Uint8Array,
+  largura: number,
+  altura: number
+): Uint8Array | null {
+  if (largura < 200 || altura < 200) {
+    return null;
+  }
+
+  const xStart = Math.floor(largura * 0.1);
+  const xEnd = Math.floor(largura * 0.9);
+  const xStep = Math.max(1, Math.floor(largura / 350));
+
+  const centros: number[] = [];
+  const angulos: number[] = [];
+  let maxAbs = 0;
+
+  for (const [f0, f1] of FAIXAS_CURVATURA) {
+    const y0 = Math.floor(altura * f0);
+    const y1 = Math.floor(altura * f1);
+
+    let soma = 0;
+    let cont = 0;
+    for (let y = y0; y < y1; y += 2) {
+      const off = y * largura;
+      for (let x = xStart; x < xEnd; x += xStep) {
+        soma += cinza[off + x]!;
+        cont += 1;
+      }
+    }
+    const limiarTinta = Math.max(30, soma / cont - 30);
+
+    const scoreZero = pontuarInclinacaoFaixa(
+      cinza,
+      largura,
+      y0,
+      y1,
+      xStart,
+      xEnd,
+      xStep,
+      limiarTinta,
+      0
+    );
+    if (scoreZero === 0) {
+      continue;
+    }
+
+    let melhorAngulo = 0;
+    let melhorScore = scoreZero * 1.05;
+
+    for (let deg = -8; deg <= 8; deg += 0.5) {
+      if (deg === 0) {
+        continue;
+      }
+      const slope = Math.tan((deg * Math.PI) / 180);
+      const score = pontuarInclinacaoFaixa(
+        cinza,
+        largura,
+        y0,
+        y1,
+        xStart,
+        xEnd,
+        xStep,
+        limiarTinta,
+        slope
+      );
+      if (score > melhorScore) {
+        melhorScore = score;
+        melhorAngulo = deg;
+      }
+    }
+
+    centros.push((y0 + y1) / 2);
+    angulos.push(melhorAngulo);
+    if (Math.abs(melhorAngulo) > maxAbs) {
+      maxAbs = Math.abs(melhorAngulo);
+    }
+  }
+
+  if (maxAbs < 0.5) {
+    return null;
+  }
+
+  const saida = new Uint8Array(largura * altura).fill(255);
+  const ultimo = centros.length - 1;
+  const halfW = largura / 2;
+
+  for (let y = 0; y < altura; y += 1) {
+    let deg = angulos[0]!;
+    if (y >= centros[ultimo]!) {
+      deg = angulos[ultimo]!;
+    } else if (y > centros[0]!) {
+      let idx = 0;
+      while (idx < ultimo - 1 && y > centros[idx + 1]!) {
+        idx += 1;
+      }
+      const t = (y - centros[idx]!) / (centros[idx + 1]! - centros[idx]!);
+      deg = angulos[idx]! * (1 - t) + angulos[idx + 1]! * t;
+    }
+
+    const slope = Math.tan((deg * Math.PI) / 180);
+    const dstOff = y * largura;
+
+    for (let x = 0; x < largura; x += 1) {
+      const sy = y + (x - halfW) * slope;
+      const y0 = Math.floor(sy);
+      if (y0 >= 0 && y0 + 1 < altura) {
+        const fy = sy - y0;
+        saida[dstOff + x] = Math.round(
+          cinza[y0 * largura + x]! * (1 - fy) + cinza[(y0 + 1) * largura + x]! * fy
+        );
+      }
+    }
+  }
+
+  return saida;
+}
+
 /**
  * Pré-processa a imagem em canvas offscreen (redimensionamento, margem branca,
- * escala de cinza, nivelamento de iluminação quando há sombra e contraste) antes do OCR.
+ * escala de cinza, nivelamento de iluminação quando há sombra, alinhamento de
+ * curvatura por faixas e contraste) antes do OCR.
  */
 export async function preprocessarImagemParaOcr(
   arquivoOuBlob: Blob,
@@ -211,17 +377,11 @@ export async function preprocessarImagemParaOcr(
     }
 
     const nivelada = nivelarIluminacao(luminancias, targetW, targetH);
+    let processada: Uint8Array;
 
     if (nivelada) {
-      for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
-        const final = nivelada[p]!;
-        data[i] = final;
-        data[i + 1] = final;
-        data[i + 2] = final;
-        data[i + 3] = 255;
-      }
+      processada = nivelada;
     } else {
-
       const limiteP2 = Math.floor(totalPixels * 0.02);
       const limiteP98 = Math.floor(totalPixels * 0.98);
       let acumulado = 0;
@@ -243,6 +403,7 @@ export async function preprocessarImagemParaOcr(
 
       const faixa = p98 - p2;
       const normalizar = faixa > 20;
+      const normalizada = new Uint8Array(totalPixels);
 
       for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
         let val = luminancias[p]!;
@@ -252,13 +413,20 @@ export async function preprocessarImagemParaOcr(
         val = (val - 128) * 1.15 + 128;
         if (val > 238) val = 255;
         if (val < 0) val = 0;
-        const final = Math.round(val);
-
-        data[i] = final;
-        data[i + 1] = final;
-        data[i + 2] = final;
-        data[i + 3] = 255;
+        normalizada[p] = Math.round(val);
       }
+
+      processada = normalizada;
+    }
+
+    const alinhada = alinharCurvaturaPorFaixas(processada, targetW, targetH) ?? processada;
+
+    for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
+      const final = alinhada[p]!;
+      data[i] = final;
+      data[i + 1] = final;
+      data[i + 2] = final;
+      data[i + 3] = 255;
     }
 
     ctx.putImageData(imageData, PADDING, PADDING);
