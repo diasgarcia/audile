@@ -10,10 +10,12 @@
       background: #181818;
       color: #f0f0f0;
       font-family: system-ui, sans-serif;
+    }
+    #editor {
+      min-height: 100vh;
+      padding: 60px 24px 40px;
       font-size: 20px;
       line-height: 1.6;
-      padding: 60px 24px 40px;
-      min-height: 100vh;
       box-sizing: border-box;
       outline: none;
     }
@@ -21,6 +23,7 @@
       position: fixed;
       top: 12px;
       right: 12px;
+      z-index: 10;
       background: #2b2b2b;
       color: #ccc;
       border: 1px solid #444;
@@ -29,12 +32,24 @@
       font-size: 14px;
       cursor: pointer;
     }
+    #limpar:hover {
+      background: #3a3a3a;
+    }
   </style>
 </head>
-<body contenteditable="true" spellcheck="false">
-  <button id="limpar" contenteditable="false" onclick="document.body.childNodes.forEach(n => { if (n.nodeType === 3 || n.tagName === 'DIV' || n.tagName === 'BR') n.remove(); });">Limpar</button>
+<body>
+  <button id="limpar" aria-hidden="true" onclick="limparTexto()">Limpar</button>
+  <div id="editor" contenteditable="true" spellcheck="false" autofocus></div>
+
   <script>
-    document.body.addEventListener('paste', (e) => {
+    const editor = document.getElementById('editor');
+
+    function limparTexto() {
+      editor.innerText = '';
+      editor.focus();
+    }
+
+    editor.addEventListener('paste', (e) => {
       e.preventDefault();
       const bruto = (e.clipboardData || window.clipboardData).getData('text');
       const limpo = bruto
