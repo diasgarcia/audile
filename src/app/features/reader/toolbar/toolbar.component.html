@@ -44,6 +44,39 @@
     <span class="toolbar-divider"></span>
   }
 
+  <div class="lang-picker">
+    <button
+      id="btn-lang"
+      type="button"
+      [class.is-active]="menuIdiomaAberto()"
+      [attr.data-tooltip]="tooltipIdioma()"
+      (click)="alternarMenuIdioma()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"/>
+        <path d="M3.6 9h16.8"/>
+        <path d="M3.6 15h16.8"/>
+        <path d="M12 3a13.5 13.5 0 0 1 0 18"/>
+        <path d="M12 3a13.5 13.5 0 0 0 0 18"/>
+      </svg>
+    </button>
+
+    @if (menuIdiomaAberto()) {
+      <div class="lang-menu">
+        @for (item of idiomas; track item.codigo) {
+          <button
+            type="button"
+            class="lang-option"
+            [class.is-selected]="item.codigo === idioma()"
+            [attr.data-code]="item.sigla"
+            [attr.data-name]="item.nome"
+            (click)="selecionarIdioma(item.codigo)"
+          ></button>
+        }
+      </div>
+    }
+  </div>
+
   <button
     id="btn-paste"
     type="button"

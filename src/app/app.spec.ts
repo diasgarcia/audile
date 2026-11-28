@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { AppComponent } from './app';
-import { ReadingSpeed, SpeechState } from './core/models/reading.model';
+import { ReadingLanguageCode, ReadingSpeed, SpeechState } from './core/models/reading.model';
 import { OcrService } from './core/services/ocr.service';
 import { SpeechService } from './core/services/speech.service';
 import { StatusService } from './core/services/status.service';
@@ -12,6 +12,7 @@ import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
 function criarSetupApp(opcoes?: {
   textoSalvo?: string;
   velocidadeSalva?: ReadingSpeed;
+  idiomaSalvo?: ReadingLanguageCode;
   clipboard?: Partial<Clipboard>;
   ehTouch?: boolean;
   userAgent?: string;
@@ -20,17 +21,21 @@ function criarSetupApp(opcoes?: {
     carregarTexto: vi.fn(() => opcoes?.textoSalvo ?? ''),
     salvarTexto: vi.fn(),
     carregarVelocidade: vi.fn(() => opcoes?.velocidadeSalva ?? 1),
-    salvarVelocidade: vi.fn()
+    salvarVelocidade: vi.fn(),
+    carregarIdioma: vi.fn(() => opcoes?.idiomaSalvo ?? 'pt-BR'),
+    salvarIdioma: vi.fn()
   };
 
   const estadoSignal = signal<SpeechState>('idle');
   const velocidadeSignal = signal<ReadingSpeed>(1);
+  const idiomaSignal = signal<ReadingLanguageCode>('pt-BR');
   let ultimoOnError: ((msg: string) => void) | undefined;
 
   const speechMock = {
     suportado: true,
     estado: estadoSignal.asReadonly(),
     velocidade: velocidadeSignal.asReadonly(),
+    idioma: idiomaSignal.asReadonly(),
     iniciar: vi.fn((_texto: string, onError?: (msg: string) => void) => {
       ultimoOnError = onError;
       estadoSignal.set('playing');
@@ -44,6 +49,10 @@ function criarSetupApp(opcoes?: {
       velocidadeSignal.set(vel);
       return vel;
     }),
+    definirIdioma: vi.fn((idioma: ReadingLanguageCode) => {
+      idiomaSignal.set(idioma);
+      return idioma;
+    }),
     parar: vi.fn(() => {
       estadoSignal.set('idle');
     })
@@ -51,10 +60,12 @@ function criarSetupApp(opcoes?: {
 
   const ocrMock = {
     emAndamento: signal(false).asReadonly(),
-    extrairTexto: vi.fn(async (_blob: Blob, aoProgredir?: (msg: string) => void) => {
-      aoProgredir?.('Lendo imagem…');
-      return 'Texto extra-\nído.';
-    })
+    extrairTexto: vi.fn(
+      async (_blob: Blob, aoProgredir?: (msg: string) => void, _ocrLang?: string) => {
+        aoProgredir?.('Lendo imagem…');
+        return 'Texto extra-\nído.';
+      }
+    )
   };
 
   const statusMock = {
@@ -65,6 +76,11 @@ function criarSetupApp(opcoes?: {
 
   const winMock = {
     getSelection: () => window.getSelection(),
+    document: {
+      documentElement: {
+        lang: 'pt-BR'
+      }
+    },
     matchMedia:
       opcoes?.ehTouch === undefined ? undefined : vi.fn(() => ({ matches: opcoes.ehTouch })),
     navigator: {
@@ -88,28 +104,35 @@ function criarSetupApp(opcoes?: {
   const fixture = TestBed.createComponent(AppComponent);
   fixture.detectChanges();
 
-  return {
+    return {
     fixture,
     storageMock,
     speechMock,
     ocrMock,
     statusMock,
+    winMock,
     estadoSignal,
     dispararErroSpeech: (msg: string) => ultimoOnError?.(msg)
   };
 }
 
 describe('AppComponent', () => {
-  it('deve restaurar texto e velocidade salvos na inicialização e controlar leitura e velocidade', () => {
-    const { fixture, speechMock, storageMock, statusMock, dispararErroSpeech } = criarSetupApp({
-      textoSalvo: 'Texto inicial.',
-      velocidadeSalva: 1.5
-    });
+  it('deve restaurar texto, velocidade e idioma salvos na inicialização e controlar leitura e idioma', async () => {
+    const { fixture, speechMock, storageMock, statusMock, ocrMock, winMock, dispararErroSpeech } =
+      criarSetupApp({
+        textoSalvo: 'Texto inicial.',
+        velocidadeSalva: 1.5,
+        idiomaSalvo: 'es-ES'
+      });
     const btnPlay = fixture.nativeElement.querySelector('#btn-play') as HTMLButtonElement;
     const btnSpeed = fixture.nativeElement.querySelector('#btn-speed') as HTMLButtonElement;
+    const btnLang = fixture.nativeElement.querySelector('#btn-lang') as HTMLButtonElement;
     const btnClear = fixture.nativeElement.querySelector('#btn-clear') as HTMLButtonElement;
+    const inputImage = fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
 
     expect(speechMock.definirVelocidade).toHaveBeenCalledWith(1.5);
+    expect(speechMock.definirIdioma).toHaveBeenCalledWith('es-ES');
+    expect(winMock.document.documentElement.lang).toBe('es-ES');
     expect(fixture.nativeElement.querySelector('#editor').textContent).toBe('Texto inicial.');
 
     btnPlay.click();
@@ -130,6 +153,32 @@ describe('AppComponent', () => {
     btnSpeed.click(); // 1.75 -> 2
     btnSpeed.click(); // 2 -> 1
     expect(storageMock.salvarVelocidade).toHaveBeenLastCalledWith(1);
+
+    btnLang.click();
+    fixture.detectChanges();
+    const opcoes = Array.from(
+      fixture.nativeElement.querySelectorAll('.lang-option')
+    ) as HTMLButtonElement[];
+    opcoes[1]!.click();
+    fixture.detectChanges();
+
+    expect(speechMock.definirIdioma).toHaveBeenCalledWith('en-US');
+    expect(storageMock.salvarIdioma).toHaveBeenCalledWith('en-US');
+    expect(winMock.document.documentElement.lang).toBe('en-US');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Idioma: English', 2000);
+
+    Object.defineProperty(inputImage, 'files', {
+      configurable: true,
+      value: { item: () => new File(['img'], 'page.png', { type: 'image/png' }) }
+    });
+    inputImage.dispatchEvent(new Event('change'));
+    await vi.waitFor(() =>
+      expect(ocrMock.extrairTexto).toHaveBeenCalledWith(
+        expect.any(File),
+        expect.any(Function),
+        'eng'
+      )
+    );
 
     btnClear.click();
     fixture.detectChanges();
