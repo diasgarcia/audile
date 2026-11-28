@@ -11,8 +11,8 @@ Bloco de notas minimalista em modo escuro para leitura em voz alta (TTS) de text
 - **OCR direto de imagem sob demanda (`tesseract.js`):** ao colar, arrastar ou enviar uma imagem, ela passa por redimensionamento automático (ampliação em prints pequenos e redução para até `2400px` em fotos de câmera), ajuste de contraste, margem branca e inversão automática para modo escuro antes da leitura em português. Ao colar apenas texto, o módulo de OCR nem sequer é baixado.
 - **Limpador automático de memória (25 minutos):** após 25 minutos sem uso de OCR, o Web Worker do Tesseract é encerrado automaticamente (`worker.terminate()`) para liberar memória RAM, mantendo o modelo em cache do navegador.
 - **Leitura fluida no Microsoft Edge:** interface limpa com `aria-hidden="true"` e zero nós de texto nos botões da barra, evitando que a voz neural (**Microsoft Francisca**) narre elementos da UI.
-- **Player embutido com velocidade (`1x` a `2x`):** dock flutuante para reproduzir, pausar, parar e ajustar a velocidade via Web Speech API — priorizando automaticamente a voz da **Francisca** quando disponível.
-- **Salvamento local e PWA:** persiste o texto e a velocidade no `localStorage` e pode ser instalado como app (PWA) no desktop ou celular.
+- **Player embutido com velocidade (`1x` a `2x`) e idiomas:** dock flutuante para reproduzir, pausar, parar, ajustar a velocidade e escolher o idioma pelo ícone de globo (`Português`, `English`, `Español`, `Français`, `Deutsch`, `Italiano`), trocando simultaneamente o modelo do OCR, a voz do player e o idioma da página para o leitor do Edge.
+- **Salvamento local e PWA:** persiste o texto, a velocidade e o idioma no `localStorage` e pode ser instalado como app (PWA) no desktop ou celular.
 
 ## Como usar
 

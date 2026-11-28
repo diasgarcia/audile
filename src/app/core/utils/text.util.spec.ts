@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   calcularEstatisticas,
   dividirEmFrases,
+  ehIdiomaValido,
   ehVelocidadeValida,
+  obterConfigIdioma,
   tratarTexto
 } from './text.util';
 
@@ -17,6 +19,18 @@ describe('text.util', () => {
 
       expect(resultadosValidos.every(Boolean)).toBe(true);
       expect(resultadosInvalidos.every((r) => !r)).toBe(true);
+    });
+  });
+
+  describe('idiomas', () => {
+    it('deve validar códigos de idioma e retornar configuração correspondente', () => {
+      expect(ehIdiomaValido('pt-BR')).toBe(true);
+      expect(ehIdiomaValido('en-US')).toBe(true);
+      expect(ehIdiomaValido('jp-JP')).toBe(false);
+
+      const en = obterConfigIdioma('en-US');
+      expect(en.sigla).toBe('EN');
+      expect(en.ocrLang).toBe('eng');
     });
   });
 

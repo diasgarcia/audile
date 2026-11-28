@@ -7,13 +7,13 @@ import {
   signal,
   viewChild
 } from '@angular/core';
-import { VELOCIDADES_LEITURA } from './core/models/reading.model';
+import { ReadingLanguageCode, VELOCIDADES_LEITURA } from './core/models/reading.model';
 import { OcrService } from './core/services/ocr.service';
 import { SpeechService } from './core/services/speech.service';
 import { StatusService } from './core/services/status.service';
 import { StorageService } from './core/services/storage.service';
 import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
-import { calcularEstatisticas, tratarTexto } from './core/utils/text.util';
+import { calcularEstatisticas, obterConfigIdioma, tratarTexto } from './core/utils/text.util';
 import { EditorComponent } from './features/reader/editor/editor.component';
 import { StatusBarComponent } from './features/reader/status-bar/status-bar.component';
 import { ToolbarComponent } from './features/reader/toolbar/toolbar.component';
@@ -47,6 +47,10 @@ export class AppComponent implements AfterViewInit {
     const velocidadeSalva = this.storage.carregarVelocidade();
     this.speech.definirVelocidade(velocidadeSalva);
 
+    const idiomaSalvo = this.storage.carregarIdioma();
+    this.speech.definirIdioma(idiomaSalvo);
+    this.win.document.documentElement.lang = idiomaSalvo;
+
     const textoSalvo = this.storage.carregarTexto();
     if (textoSalvo) {
       this.texto.set(textoSalvo);
@@ -79,6 +83,13 @@ export class AppComponent implements AfterViewInit {
     const proxima = VELOCIDADES_LEITURA[(idx + 1) % VELOCIDADES_LEITURA.length]!;
     this.speech.definirVelocidade(proxima);
     this.storage.salvarVelocidade(proxima);
+  }
+
+  protected aoAlterarIdioma(novoIdioma: ReadingLanguageCode): void {
+    this.speech.definirIdioma(novoIdioma);
+    this.storage.salvarIdioma(novoIdioma);
+    this.win.document.documentElement.lang = novoIdioma;
+    this.status.mostrar(`Idioma: ${obterConfigIdioma(novoIdioma).nome}`, 2000);
   }
 
   protected limparTudo(): void {
@@ -177,7 +188,12 @@ export class AppComponent implements AfterViewInit {
 
   private async processarImagemOcr(blob: Blob): Promise<void> {
     try {
-      const bruto = await this.ocr.extrairTexto(blob, (msg) => this.status.mostrar(msg));
+      const ocrLang = obterConfigIdioma(this.speech.idioma()).ocrLang;
+      const bruto = await this.ocr.extrairTexto(
+        blob,
+        (msg) => this.status.mostrar(msg),
+        ocrLang
+      );
       const limpo = tratarTexto(bruto);
       if (limpo) {
         this.editor().inserirTexto(limpo);

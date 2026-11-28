@@ -72,12 +72,25 @@ describe('OcrService', () => {
     loggerCapturado?.({ status: 'recognizing text', progress: 0.72 });
     loggerCapturado?.({ status: 'done' });
     const texto2 = await service.extrairTexto(blob);
+    const texto3 = await service.extrairTexto(blob, undefined, 'eng');
 
     expect(texto1).toBe('Texto do print');
     expect(texto2).toBe('Texto do print');
-    expect(loader).toHaveBeenCalledTimes(1);
-    expect(createWorker).toHaveBeenCalledWith(
+    expect(texto3).toBe('Texto do print');
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(createWorker).toHaveBeenNthCalledWith(
+      1,
       'por',
+      1,
+      expect.objectContaining({
+        langPath: TESSDATA_BEST_LANG_PATH,
+        cachePath: TESSDATA_BEST_CACHE_PATH,
+        logger: expect.any(Function)
+      })
+    );
+    expect(createWorker).toHaveBeenNthCalledWith(
+      2,
+      'eng',
       1,
       expect.objectContaining({
         langPath: TESSDATA_BEST_LANG_PATH,
@@ -90,7 +103,7 @@ describe('OcrService', () => {
       user_defined_dpi: '300'
     });
     expect(recognize).toHaveBeenCalledWith(canvasMock);
-    expect(liberarSpy).toHaveBeenCalledTimes(2);
+    expect(liberarSpy).toHaveBeenCalledTimes(3);
     expect(progresso).toHaveBeenCalledWith('Preparando imagem…');
     expect(progresso).toHaveBeenCalledWith('Carregando OCR…');
     expect(progresso).toHaveBeenCalledWith('Lendo imagem…');

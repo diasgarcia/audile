@@ -23,6 +23,7 @@ describe('StorageService', () => {
 
     expect(service.carregarTexto()).toBe('');
     expect(service.carregarVelocidade()).toBe(1);
+    expect(service.carregarIdioma()).toBe('pt-BR');
 
     service.salvarTexto('Texto salvo');
     expect(service.carregarTexto()).toBe('Texto salvo');
@@ -35,6 +36,12 @@ describe('StorageService', () => {
 
     dados.set('audile:velocidade', '9');
     expect(service.carregarVelocidade()).toBe(1);
+
+    service.salvarIdioma('en-US');
+    expect(service.carregarIdioma()).toBe('en-US');
+
+    dados.set('audile:idioma', 'xx-XX');
+    expect(service.carregarIdioma()).toBe('pt-BR');
   });
 
   it('deve operar sem falhar quando storage for nulo ou lançar exceção', () => {
@@ -45,8 +52,10 @@ describe('StorageService', () => {
 
     serviceSemStorage.salvarTexto('abc');
     serviceSemStorage.salvarVelocidade(2);
+    serviceSemStorage.salvarIdioma('es-ES');
     expect(serviceSemStorage.carregarTexto()).toBe('');
     expect(serviceSemStorage.carregarVelocidade()).toBe(1);
+    expect(serviceSemStorage.carregarIdioma()).toBe('pt-BR');
 
     TestBed.resetTestingModule();
     const storageComErro = {
@@ -68,7 +77,9 @@ describe('StorageService', () => {
 
     expect(() => serviceComErro.salvarTexto('abc')).not.toThrow();
     expect(() => serviceComErro.salvarVelocidade(1.25)).not.toThrow();
+    expect(() => serviceComErro.salvarIdioma('fr-FR')).not.toThrow();
     expect(serviceComErro.carregarTexto()).toBe('');
     expect(serviceComErro.carregarVelocidade()).toBe(1);
+    expect(serviceComErro.carregarIdioma()).toBe('pt-BR');
   });
 });

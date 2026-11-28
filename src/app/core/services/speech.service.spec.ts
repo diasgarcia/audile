@@ -90,6 +90,7 @@ describe('SpeechService', () => {
     const iniciou = service.iniciar('Olá', onError);
     const estadoPause = service.pausarOuRetomar();
     const vel = service.definirVelocidade(1.5);
+    const idioma = service.definirIdioma('en-US');
     service.parar();
     service.ngOnDestroy();
 
@@ -98,6 +99,7 @@ describe('SpeechService', () => {
     expect(onError).toHaveBeenCalledWith('Leitura nativa indisponível neste navegador.');
     expect(estadoPause).toBe('idle');
     expect(vel).toBe(1.5);
+    expect(idioma).toBe('en-US');
   });
 
   it('deve priorizar voz da Francisca e alternar fallback quando vozes mudarem', () => {
@@ -133,11 +135,38 @@ describe('SpeechService', () => {
     service.iniciar('Quinta fala.');
     expect(utterances[4]?.voice).toBeNull();
     expect(utterances[4]?.lang).toBe('pt-BR');
+
+    service.parar();
+    service.definirIdioma('en-US');
+    expect(service.idioma()).toBe('en-US');
+    service.iniciar('Hello world.');
+    expect(utterances[5]?.voice?.name).toBe('Aria');
+
+    synth.dispararVoicesChanged([{ lang: 'en-GB', name: 'Microsoft Jenny' }]);
+    service.iniciar('British Jenny.');
+    expect(utterances[6]?.voice?.name).toBe('Microsoft Jenny');
+
+    synth.dispararVoicesChanged([{ lang: 'en-US', name: 'Google US English' }]);
+    service.iniciar('US Google.');
+    expect(utterances[7]?.voice?.name).toBe('Google US English');
+
+    synth.dispararVoicesChanged([{ lang: 'en-GB', name: 'Google UK English' }]);
+    service.iniciar('British Google.');
+    expect(utterances[8]?.voice?.name).toBe('Google UK English');
+
+    synth.dispararVoicesChanged([{ lang: 'en-US', name: 'Local US' }]);
+    service.iniciar('Local US.');
+    expect(utterances[9]?.voice?.name).toBe('Local US');
+
+    synth.dispararVoicesChanged([{ lang: 'en-GB', name: 'Local UK' }]);
+    service.iniciar('Local UK.');
+    expect(utterances[10]?.voice?.name).toBe('Local UK');
   });
 
-  it('deve reproduzir frases em sequência, pausar, retomar e trocar velocidade ao vivo', () => {
+  it('deve reproduzir frases em sequência, pausar, retomar e trocar velocidade e idioma ao vivo', () => {
     const { service, synth, utterances } = criarMockSpeechEnv([
-      { lang: 'pt-BR', name: 'Francisca' }
+      { lang: 'pt-BR', name: 'Francisca' },
+      { lang: 'en-US', name: 'Microsoft Aria Online' }
     ]);
 
     expect(service.iniciar('   ')).toBe(false);
@@ -153,19 +182,23 @@ describe('SpeechService', () => {
     expect(utterances).toHaveLength(2);
     expect(utterances[1]?.rate).toBe(1.75);
 
+    service.definirIdioma('en-US');
+    expect(utterances).toHaveLength(3);
+    expect(utterances[2]?.voice?.name).toBe('Microsoft Aria Online');
+
     expect(service.pausarOuRetomar()).toBe('paused');
     expect(service.pausarOuRetomar()).toBe('playing');
-    expect(utterances).toHaveLength(3);
-    expect(utterances[2]?.text).toBe('Primeira frase.');
+    expect(utterances).toHaveLength(4);
+    expect(utterances[3]?.text).toBe('Primeira frase.');
 
     utterances[0]?.onend?.();
-    expect(utterances).toHaveLength(3);
-
-    utterances[2]?.onend?.();
     expect(utterances).toHaveLength(4);
-    expect(utterances[3]?.text).toBe('Segunda frase.');
 
     utterances[3]?.onend?.();
+    expect(utterances).toHaveLength(5);
+    expect(utterances[4]?.text).toBe('Segunda frase.');
+
+    utterances[4]?.onend?.();
     expect(service.estado()).toBe('idle');
     expect(synth.cancel).toHaveBeenCalled();
   });
