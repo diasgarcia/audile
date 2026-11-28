@@ -53,8 +53,8 @@ async function carregarImagem(
 }
 
 /**
- * Pré-processa a imagem em canvas offscreen (upscale, margem branca,
- * inversão automática de modo escuro e contraste suave) antes do OCR.
+ * Pré-processa a imagem em canvas offscreen (redimensionamento, margem branca,
+ * escala de cinza e contraste suave) antes do OCR.
  */
 export async function preprocessarImagemParaOcr(
   arquivoOuBlob: Blob,
@@ -105,19 +105,10 @@ export async function preprocessarImagemParaOcr(
     const data = imageData.data;
     const totalPixels = targetW * targetH;
     const luminancias = new Uint8Array(totalPixels);
-
-    let soma = 0;
-    for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
-      const lum = Math.round(0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!);
-      luminancias[p] = lum;
-      soma += lum;
-    }
-
-    const modoEscuro = soma / totalPixels < 128;
     const hist = new Uint32Array(256);
 
-    for (let p = 0; p < totalPixels; p += 1) {
-      const lum = modoEscuro ? 255 - luminancias[p]! : luminancias[p]!;
+    for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
+      const lum = Math.round(0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!);
       luminancias[p] = lum;
       hist[lum] = hist[lum]! + 1;
     }
