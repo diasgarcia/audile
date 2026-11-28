@@ -1,68 +1,7 @@
 <div class="toolbar" aria-hidden="true">
-  @if (speechSuportado()) {
-    <button
-      id="btn-play"
-      type="button"
-      [class.is-active]="leituraAtiva()"
-      [attr.data-tooltip]="tooltipPlay()"
-      (click)="alternarLeitura.emit()"
-    >
-      @if (estaLendo()) {
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="6.5" y="5" width="4" height="14" rx="1.2"/>
-          <rect x="13.5" y="5" width="4" height="14" rx="1.2"/>
-        </svg>
-      } @else {
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M7.5 5.6a1 1 0 0 1 1.5-.86l10.2 6.4a1 1 0 0 1 0 1.72L9 19.26a1 1 0 0 1-1.5-.86Z"/>
-        </svg>
-      }
-    </button>
-
-    @if (leituraAtiva()) {
-      <button
-        id="btn-stop"
-        type="button"
-        data-tooltip="Parar"
-        (click)="pararLeitura.emit()"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="6" y="6" width="12" height="12" rx="2"/>
-        </svg>
-      </button>
-    }
-
-    <button
-      id="btn-speed"
-      type="button"
-      class="btn-speed"
-      [attr.data-label]="labelVelocidade()"
-      data-tooltip="Velocidade"
-      (click)="alternarVelocidade.emit()"
-    ></button>
-
-    <span class="toolbar-divider"></span>
-  }
-
-  <div class="lang-picker">
-    <button
-      id="btn-lang"
-      type="button"
-      [class.is-active]="menuIdiomaAberto()"
-      [attr.data-tooltip]="tooltipIdioma()"
-      (click)="alternarMenuIdioma()"
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="9"/>
-        <path d="M3.6 9h16.8"/>
-        <path d="M3.6 15h16.8"/>
-        <path d="M12 3a13.5 13.5 0 0 1 0 18"/>
-        <path d="M12 3a13.5 13.5 0 0 0 0 18"/>
-      </svg>
-    </button>
-
-    @if (menuIdiomaAberto()) {
-      <div class="lang-menu">
+  <div class="lang-drawer" [class.is-open]="menuIdiomaAberto()">
+    <div class="lang-drawer-inner">
+      <div class="lang-grid">
         @for (item of idiomas; track item.codigo) {
           <button
             type="button"
@@ -70,88 +9,183 @@
             [class.is-selected]="item.codigo === idioma()"
             [attr.data-code]="item.sigla"
             [attr.data-name]="item.nome"
+            [attr.tabindex]="menuIdiomaAberto() ? null : -1"
             (click)="selecionarIdioma(item.codigo)"
           ></button>
         }
       </div>
-    }
+      <span class="lang-divider"></span>
+    </div>
   </div>
 
-  <button
-    id="btn-paste"
-    type="button"
-    data-tooltip="Colar (Ctrl + V)"
-    (click)="colar.emit()"
-  >
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="8" y="2.5" width="8" height="4" rx="1.2"/>
-      <path d="M16 4.5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h2"/>
-      <path d="M9 12h6"/>
-      <path d="M9 16h4"/>
-    </svg>
-  </button>
+  <div class="toolbar-row">
+    @if (speechSuportado()) {
+      <button
+        id="btn-play"
+        type="button"
+        [class.is-active]="leituraAtiva()"
+        [attr.data-tooltip]="tooltipPlay()"
+        (click)="alternarLeitura.emit()"
+      >
+        @if (estaLendo()) {
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6.5" y="5" width="4" height="14" rx="1.2"/>
+            <rect x="13.5" y="5" width="4" height="14" rx="1.2"/>
+          </svg>
+        } @else {
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7.5 5.6a1 1 0 0 1 1.5-.86l10.2 6.4a1 1 0 0 1 0 1.72L9 19.26a1 1 0 0 1-1.5-.86Z"/>
+          </svg>
+        }
+      </button>
 
-  <button
-    id="btn-image"
-    type="button"
-    data-tooltip="Ler print ou imagem"
-    (click)="inputImagem.click()"
-  >
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/>
-      <circle cx="8.75" cy="9.75" r="1.5"/>
-      <path d="m20.5 15.5-4.5-4.5-6.5 6.5"/>
-      <path d="m14 17.5-2.5-2.5-4 4"/>
-    </svg>
-  </button>
+      @if (leituraAtiva()) {
+        <button
+          id="btn-stop"
+          type="button"
+          data-tooltip="Parar"
+          (click)="pararLeitura.emit()"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+        </button>
+      }
 
-  @if (mostrarCamera()) {
-    <button
-      id="btn-camera"
-      type="button"
-      data-tooltip="Tirar foto"
-      (click)="inputCamera.click()"
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M4.5 7.5h2.4l1.5-2.2a1 1 0 0 1 .83-.45h5.54a1 1 0 0 1 .83.45l1.5 2.2h2.4a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2Z"/>
-        <circle cx="12" cy="13.5" r="3.4"/>
-      </svg>
-    </button>
+      <button
+        id="btn-speed"
+        type="button"
+        class="btn-speed"
+        [attr.data-label]="labelVelocidade()"
+        data-tooltip="Velocidade"
+        (click)="alternarVelocidade.emit()"
+      ></button>
 
-    <input
-      #inputCamera
-      id="input-camera"
-      type="file"
-      accept="image/*"
-      capture="environment"
-      class="is-hidden"
-      aria-hidden="true"
-      tabindex="-1"
-      (change)="aoSelecionarImagem($event)"
-    />
-  }
+      <span class="toolbar-divider"></span>
+    }
 
-  <button
-    id="btn-clear"
-    type="button"
-    class="btn-danger"
-    data-tooltip="Limpar (Esc)"
-    (click)="limpar.emit()"
-  >
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M4 6.5h16"/>
-      <path d="M9.5 6.5V4.8a1.3 1.3 0 0 1 1.3-1.3h2.4a1.3 1.3 0 0 1 1.3 1.3v1.7"/>
-      <path d="M6.5 6.5l.9 12.2a2 2 0 0 0 2 1.8h5.2a2 2 0 0 0 2-1.8l.9-12.2"/>
-      <path d="M10 11v5"/>
-      <path d="M14 11v5"/>
-    </svg>
-  </button>
+    <div class="toolbar-extra">
+      <div class="toolbar-drawer" [class.is-open]="menuAberto()">
+        <div class="toolbar-drawer-inner">
+          <button
+            id="btn-lang"
+            type="button"
+            [class.is-active]="menuIdiomaAberto()"
+            [attr.data-tooltip]="tooltipIdioma()"
+            [attr.tabindex]="menuAberto() ? null : -1"
+            (click)="alternarMenuIdioma()"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M3.6 9h16.8"/>
+              <path d="M3.6 15h16.8"/>
+              <path d="M12 3a13.5 13.5 0 0 1 0 18"/>
+              <path d="M12 3a13.5 13.5 0 0 0 0 18"/>
+            </svg>
+          </button>
+
+          <button
+            id="btn-paste"
+            type="button"
+            data-tooltip="Colar (Ctrl + V)"
+            [attr.tabindex]="menuAberto() ? null : -1"
+            (click)="acionarColar()"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="8" y="2.5" width="8" height="4" rx="1.2"/>
+              <path d="M16 4.5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h2"/>
+              <path d="M9 12h6"/>
+              <path d="M9 16h4"/>
+            </svg>
+          </button>
+
+          <button
+            id="btn-image"
+            type="button"
+            data-tooltip="Ler print ou imagem"
+            [attr.tabindex]="menuAberto() ? null : -1"
+            (click)="acionarSeletorArquivo(inputImagem)"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/>
+              <circle cx="8.75" cy="9.75" r="1.5"/>
+              <path d="m20.5 15.5-4.5-4.5-6.5 6.5"/>
+              <path d="m14 17.5-2.5-2.5-4 4"/>
+            </svg>
+          </button>
+
+          @if (mostrarCamera()) {
+            <button
+              id="btn-camera"
+              type="button"
+              data-tooltip="Tirar foto"
+              [attr.tabindex]="menuAberto() ? null : -1"
+              (click)="acionarSeletorArquivo(inputCamera)"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.5 7.5h2.4l1.5-2.2a1 1 0 0 1 .83-.45h5.54a1 1 0 0 1 .83.45l1.5 2.2h2.4a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2Z"/>
+                <circle cx="12" cy="13.5" r="3.4"/>
+              </svg>
+            </button>
+          }
+
+          <button
+            id="btn-clear"
+            type="button"
+            class="btn-danger"
+            data-tooltip="Limpar (Esc)"
+            [attr.tabindex]="menuAberto() ? null : -1"
+            (click)="acionarLimpar()"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6.5h16"/>
+              <path d="M9.5 6.5V4.8a1.3 1.3 0 0 1 1.3-1.3h2.4a1.3 1.3 0 0 1 1.3 1.3v1.7"/>
+              <path d="M6.5 6.5l.9 12.2a2 2 0 0 0 2 1.8h5.2a2 2 0 0 0 2-1.8l.9-12.2"/>
+              <path d="M10 11v5"/>
+              <path d="M14 11v5"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="more-toggle" [class.is-collapsed]="menuAberto()">
+        <div class="more-toggle-inner">
+          <button
+            id="btn-more"
+            type="button"
+            class="btn-more"
+            data-tooltip="Mais opções"
+            [attr.tabindex]="menuAberto() ? -1 : null"
+            (click)="abrirMenu()"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="5.5" r="1.6"/>
+              <circle cx="12" cy="12" r="1.6"/>
+              <circle cx="12" cy="18.5" r="1.6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <input
     #inputImagem
     id="input-image"
     type="file"
     accept="image/*"
+    class="is-hidden"
+    aria-hidden="true"
+    tabindex="-1"
+    (change)="aoSelecionarImagem($event)"
+  />
+
+  <input
+    #inputCamera
+    id="input-camera"
+    type="file"
+    accept="image/*"
+    capture="environment"
     class="is-hidden"
     aria-hidden="true"
     tabindex="-1"

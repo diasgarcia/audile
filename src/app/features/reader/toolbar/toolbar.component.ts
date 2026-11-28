@@ -44,6 +44,7 @@ export class ToolbarComponent {
   readonly limpar = output<void>();
 
   protected readonly idiomas = IDIOMAS_LEITURA;
+  protected readonly menuAberto = signal(false);
   protected readonly menuIdiomaAberto = signal(false);
 
   protected readonly estaLendo = computed(() => this.estadoLeitura() === 'playing');
@@ -59,19 +60,44 @@ export class ToolbarComponent {
     return 'Ler agora';
   });
 
+  protected abrirMenu(): void {
+    this.menuAberto.set(true);
+    this.menuIdiomaAberto.set(false);
+  }
+
   protected alternarMenuIdioma(): void {
     this.menuIdiomaAberto.update((aberto) => !aberto);
   }
 
   protected selecionarIdioma(codigo: ReadingLanguageCode): void {
     this.menuIdiomaAberto.set(false);
+    this.menuAberto.set(false);
     this.idiomaAlterado.emit(codigo);
   }
 
+  protected acionarColar(): void {
+    this.menuIdiomaAberto.set(false);
+    this.menuAberto.set(false);
+    this.colar.emit();
+  }
+
+  protected acionarLimpar(): void {
+    this.menuIdiomaAberto.set(false);
+    this.menuAberto.set(false);
+    this.limpar.emit();
+  }
+
+  protected acionarSeletorArquivo(input: HTMLInputElement): void {
+    this.menuIdiomaAberto.set(false);
+    this.menuAberto.set(false);
+    input.click();
+  }
+
   protected aoClicarNoDocumento(event: MouseEvent): void {
-    if (!this.menuIdiomaAberto() || this.hostEl.nativeElement.contains(event.target as Node | null)) {
+    if (!this.menuAberto() || this.hostEl.nativeElement.contains(event.target as Node | null)) {
       return;
     }
+    this.menuAberto.set(false);
     this.menuIdiomaAberto.set(false);
   }
 
