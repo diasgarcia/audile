@@ -1,0 +1,27 @@
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+#editor {
+  min-height: 100vh;
+  padding: 48px 24px 96px;
+  font-size: 20px;
+  line-height: 1.7;
+  outline: none;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text-placeholder);
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 600px) {
+  #editor {
+    padding: 32px 18px 88px;
+    font-size: 18px;
+  }
+}

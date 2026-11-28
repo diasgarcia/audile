@@ -1,0 +1,31 @@
+:root {
+  --bg-page: #181818;
+  --text-primary: #f0f0f0;
+  --text-muted: #777;
+  --text-placeholder: #555;
+  --surface-status: #242424;
+  --border-status: #333;
+  --text-status: #d4d4d4;
+  --surface-dock: rgba(28, 28, 30, 0.88);
+  --border-dock: rgba(255, 255, 255, 0.08);
+  --icon-default: #a8a8b3;
+  --accent: #7aa2f7;
+  --accent-bg: rgba(122, 162, 247, 0.16);
+  --danger: #f7768e;
+  --danger-bg: rgba(247, 118, 142, 0.14);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, sans-serif;
+}

@@ -1,0 +1,303 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it, vi } from 'vitest';
+import { AppComponent } from './app';
+import { ReadingSpeed, SpeechState } from './core/models/reading.model';
+import { OcrService } from './core/services/ocr.service';
+import { SpeechService } from './core/services/speech.service';
+import { StatusService } from './core/services/status.service';
+import { StorageService } from './core/services/storage.service';
+import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
+
+function criarSetupApp(opcoes?: {
+  textoSalvo?: string;
+  velocidadeSalva?: ReadingSpeed;
+  clipboard?: Partial<Clipboard>;
+}) {
+  const storageMock = {
+    carregarTexto: vi.fn(() => opcoes?.textoSalvo ?? ''),
+    salvarTexto: vi.fn(),
+    carregarVelocidade: vi.fn(() => opcoes?.velocidadeSalva ?? 1),
+    salvarVelocidade: vi.fn()
+  };
+
+  const estadoSignal = signal<SpeechState>('idle');
+  const velocidadeSignal = signal<ReadingSpeed>(1);
+  let ultimoOnError: ((msg: string) => void) | undefined;
+
+  const speechMock = {
+    suportado: true,
+    estado: estadoSignal.asReadonly(),
+    velocidade: velocidadeSignal.asReadonly(),
+    iniciar: vi.fn((_texto: string, onError?: (msg: string) => void) => {
+      ultimoOnError = onError;
+      estadoSignal.set('playing');
+      return true;
+    }),
+    pausarOuRetomar: vi.fn(() => {
+      estadoSignal.set(estadoSignal() === 'playing' ? 'paused' : 'playing');
+      return estadoSignal();
+    }),
+    definirVelocidade: vi.fn((vel: ReadingSpeed) => {
+      velocidadeSignal.set(vel);
+      return vel;
+    }),
+    parar: vi.fn(() => {
+      estadoSignal.set('idle');
+    })
+  };
+
+  const ocrMock = {
+    emAndamento: signal(false).asReadonly(),
+    extrairTexto: vi.fn(async (_blob: Blob, aoProgredir?: (msg: string) => void) => {
+      aoProgredir?.('Lendo imagem…');
+      return 'Texto extra-\nído.';
+    })
+  };
+
+  const statusMock = {
+    mensagem: signal('').asReadonly(),
+    mostrar: vi.fn(),
+    limpar: vi.fn()
+  };
+
+  const winMock = {
+    getSelection: () => window.getSelection(),
+    navigator: {
+      clipboard: opcoes?.clipboard
+    }
+  } as unknown as Window;
+
+  TestBed.configureTestingModule({
+    imports: [AppComponent],
+    providers: [
+      provideZonelessChangeDetection(),
+      { provide: StorageService, useValue: storageMock },
+      { provide: SpeechService, useValue: speechMock },
+      { provide: OcrService, useValue: ocrMock },
+      { provide: StatusService, useValue: statusMock },
+      { provide: WINDOW_TOKEN, useValue: winMock }
+    ]
+  });
+
+  const fixture = TestBed.createComponent(AppComponent);
+  fixture.detectChanges();
+
+  return {
+    fixture,
+    storageMock,
+    speechMock,
+    ocrMock,
+    statusMock,
+    estadoSignal,
+    dispararErroSpeech: (msg: string) => ultimoOnError?.(msg)
+  };
+}
+
+describe('AppComponent', () => {
+  it('deve restaurar texto e velocidade salvos na inicialização e controlar leitura e velocidade', () => {
+    const { fixture, speechMock, storageMock, statusMock, dispararErroSpeech } = criarSetupApp({
+      textoSalvo: 'Texto inicial.',
+      velocidadeSalva: 1.5
+    });
+    const btnPlay = fixture.nativeElement.querySelector('#btn-play') as HTMLButtonElement;
+    const btnSpeed = fixture.nativeElement.querySelector('#btn-speed') as HTMLButtonElement;
+    const btnClear = fixture.nativeElement.querySelector('#btn-clear') as HTMLButtonElement;
+
+    expect(speechMock.definirVelocidade).toHaveBeenCalledWith(1.5);
+    expect(fixture.nativeElement.querySelector('#editor').textContent).toBe('Texto inicial.');
+
+    btnPlay.click();
+    expect(speechMock.iniciar).toHaveBeenCalledWith('Texto inicial.', expect.any(Function));
+    dispararErroSpeech('Falha de áudio');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Falha de áudio', 3000);
+
+    fixture.detectChanges();
+    const btnStop = fixture.nativeElement.querySelector('#btn-stop') as HTMLButtonElement;
+    btnStop.click();
+    expect(speechMock.parar).toHaveBeenCalledTimes(1);
+
+    btnPlay.click();
+    btnPlay.click();
+    expect(speechMock.pausarOuRetomar).toHaveBeenCalledTimes(1);
+
+    btnSpeed.click(); // 1.5 -> 1.75
+    btnSpeed.click(); // 1.75 -> 2
+    btnSpeed.click(); // 2 -> 1
+    expect(storageMock.salvarVelocidade).toHaveBeenLastCalledWith(1);
+
+    btnClear.click();
+    fixture.detectChanges();
+    expect(speechMock.parar).toHaveBeenCalled();
+    expect(storageMock.salvarTexto).toHaveBeenLastCalledWith('');
+
+    btnPlay.click();
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Cole um texto antes de reproduzir', 2000);
+  });
+
+  it('deve tratar paste de texto, paste de imagem via OCR, drop de imagem e tecla Escape', async () => {
+    const { fixture, ocrMock, statusMock, storageMock } = criarSetupApp();
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    const imagem = new File(['img'], 'print.png', { type: 'image/png' });
+
+    const pasteTexto = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(pasteTexto, 'clipboardData', {
+      value: {
+        getData: () => 'pa-\nlavra colada.',
+        items: []
+      }
+    });
+
+    const pasteApenasSoftHyphen = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(pasteApenasSoftHyphen, 'clipboardData', {
+      value: {
+        getData: () => '\u00AD',
+        items: []
+      }
+    });
+
+    const pasteImagem = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(pasteImagem, 'clipboardData', {
+      value: {
+        getData: () => '',
+        items: [{ type: 'image/png', getAsFile: () => imagem }]
+      }
+    });
+
+    const pasteImagemNula = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(pasteImagemNula, 'clipboardData', {
+      value: {
+        getData: () => '',
+        items: [{ type: 'image/png', getAsFile: () => null }]
+      }
+    });
+
+    const pasteSemClipboard = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    const pasteVazio = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(pasteVazio, 'clipboardData', {
+      value: { getData: () => '', items: [] }
+    });
+
+    document.dispatchEvent(pasteSemClipboard);
+    document.dispatchEvent(pasteVazio);
+    document.dispatchEvent(pasteApenasSoftHyphen);
+    document.dispatchEvent(pasteTexto);
+    document.dispatchEvent(pasteImagemNula);
+    document.dispatchEvent(pasteImagem);
+    await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Texto extraído da imagem', 2000));
+
+    expect(storageMock.salvarTexto).toHaveBeenCalledWith('palavra colada.');
+    expect(storageMock.salvarTexto).toHaveBeenCalledWith('palavra colada.\n\nTexto extraído.');
+
+    ocrMock.extrairTexto.mockResolvedValueOnce('');
+    const dropEvento = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropEvento, 'dataTransfer', { value: { files: [imagem] } });
+    editorEl.dispatchEvent(dropEvento);
+    await vi.waitFor(() =>
+      expect(statusMock.mostrar).toHaveBeenCalledWith('Nenhum texto encontrado na imagem', 2500)
+    );
+
+    ocrMock.extrairTexto.mockRejectedValueOnce(new Error('Erro OCR custom'));
+    editorEl.dispatchEvent(dropEvento);
+    await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Erro OCR custom', 3500));
+
+    ocrMock.extrairTexto.mockRejectedValueOnce('falha desconhecida');
+    editorEl.dispatchEvent(dropEvento);
+    await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao ler a imagem.', 3500));
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(editorEl.textContent).not.toBe('');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(editorEl.textContent).toBe('');
+  });
+
+  it('deve colar texto ou imagem via botão com fallback para readText e aviso quando negado', async () => {
+    const readTexto = vi.fn(async () => [
+      {
+        types: ['text/plain'],
+        getType: async () => ({ text: async () => 'Via botão.' }) as unknown as Blob
+      } as unknown as ClipboardItem
+    ]);
+    const setupTexto = criarSetupApp({ clipboard: { read: readTexto } });
+    const btnPasteTexto = setupTexto.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
+
+    btnPasteTexto.click();
+    await vi.waitFor(() =>
+      expect(setupTexto.storageMock.salvarTexto).toHaveBeenCalledWith('Via botão.')
+    );
+
+    TestBed.resetTestingModule();
+    const readImagem = vi.fn(async () => [
+      {
+        types: ['image/png'],
+        getType: async () => new Blob(['img'], { type: 'image/png' })
+      } as unknown as ClipboardItem
+    ]);
+    const setupImagem = criarSetupApp({ clipboard: { read: readImagem } });
+    const btnPasteImg = setupImagem.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
+
+    btnPasteImg.click();
+    await vi.waitFor(() =>
+      expect(setupImagem.statusMock.mostrar).toHaveBeenCalledWith('Texto extraído da imagem', 2000)
+    );
+
+    TestBed.resetTestingModule();
+    const setupReadText = criarSetupApp({
+      clipboard: {
+        read: vi.fn(async () => {
+          throw new Error('Blocked');
+        }),
+        readText: vi.fn(async () => 'Fallback readText.')
+      }
+    });
+    const btnPasteFallback = setupReadText.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
+
+    btnPasteFallback.click();
+    await vi.waitFor(() =>
+      expect(setupReadText.storageMock.salvarTexto).toHaveBeenCalledWith('Fallback readText.')
+    );
+
+    TestBed.resetTestingModule();
+    const setupNegado = criarSetupApp({
+      clipboard: {
+        read: vi.fn(async () => [
+          {
+            types: ['text/plain'],
+            getType: async () => ({ text: async () => '\u00AD' }) as unknown as Blob
+          } as unknown as ClipboardItem
+        ]),
+        readText: vi.fn(async () => {
+          throw new Error('Denied');
+        })
+      }
+    });
+    const btnPasteNegado = setupNegado.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
+
+    btnPasteNegado.click();
+    await vi.waitFor(() =>
+      expect(setupNegado.statusMock.mostrar).toHaveBeenCalledWith('Use Ctrl + V para colar', 2500)
+    );
+
+    TestBed.resetTestingModule();
+    const setupSemRead = criarSetupApp({
+      clipboard: {
+        readText: vi.fn(async () => '   ')
+      }
+    });
+    const btnPasteSemRead = setupSemRead.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
+
+    btnPasteSemRead.click();
+    await vi.waitFor(() =>
+      expect(setupSemRead.statusMock.mostrar).toHaveBeenCalledWith('Use Ctrl + V para colar', 2500)
+    );
+
+    TestBed.resetTestingModule();
+    const setupSemClipboard = criarSetupApp({});
+    const btnPasteSemClipboard = setupSemClipboard.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
+
+    btnPasteSemClipboard.click();
+    await vi.waitFor(() =>
+      expect(setupSemClipboard.statusMock.mostrar).toHaveBeenCalledWith('Use Ctrl + V para colar', 2500)
+    );
+  });
+});
