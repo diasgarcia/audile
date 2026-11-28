@@ -17,6 +17,7 @@ export class ToolbarComponent {
   readonly pararLeitura = output<void>();
   readonly alternarVelocidade = output<void>();
   readonly colar = output<void>();
+  readonly imagemSelecionada = output<File>();
   readonly limpar = output<void>();
 
   protected readonly estaLendo = computed(() => this.estadoLeitura() === 'playing');
@@ -28,4 +29,13 @@ export class ToolbarComponent {
     if (estado === 'paused') return 'Retomar';
     return 'Ler agora';
   });
+
+  protected aoSelecionarImagem(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const arquivo = input.files!.item(0);
+    if (arquivo) {
+      this.imagemSelecionada.emit(arquivo);
+    }
+    input.value = '';
+  }
 }

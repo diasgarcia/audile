@@ -13,6 +13,7 @@ function criarSetupApp(opcoes?: {
   textoSalvo?: string;
   velocidadeSalva?: ReadingSpeed;
   clipboard?: Partial<Clipboard>;
+  ehTouch?: boolean;
 }) {
   const storageMock = {
     carregarTexto: vi.fn(() => opcoes?.textoSalvo ?? ''),
@@ -63,6 +64,8 @@ function criarSetupApp(opcoes?: {
 
   const winMock = {
     getSelection: () => window.getSelection(),
+    matchMedia:
+      opcoes?.ehTouch === undefined ? undefined : vi.fn(() => ({ matches: opcoes.ehTouch })),
     navigator: {
       clipboard: opcoes?.clipboard
     }
@@ -144,7 +147,8 @@ describe('AppComponent', () => {
     Object.defineProperty(pasteTexto, 'clipboardData', {
       value: {
         getData: () => 'pa-\nlavra colada.',
-        items: []
+        items: [],
+        files: []
       }
     });
 
@@ -152,7 +156,8 @@ describe('AppComponent', () => {
     Object.defineProperty(pasteApenasSoftHyphen, 'clipboardData', {
       value: {
         getData: () => '\u00AD',
-        items: []
+        items: [],
+        files: []
       }
     });
 
@@ -160,7 +165,17 @@ describe('AppComponent', () => {
     Object.defineProperty(pasteImagem, 'clipboardData', {
       value: {
         getData: () => '',
-        items: [{ type: 'image/png', getAsFile: () => imagem }]
+        items: [{ type: 'image/png', getAsFile: () => imagem }],
+        files: []
+      }
+    });
+
+    const pasteImagemPorFiles = new Event('paste', { cancelable: true }) as ClipboardEvent;
+    Object.defineProperty(pasteImagemPorFiles, 'clipboardData', {
+      value: {
+        getData: () => '',
+        items: [],
+        files: [imagem]
       }
     });
 
@@ -168,14 +183,15 @@ describe('AppComponent', () => {
     Object.defineProperty(pasteImagemNula, 'clipboardData', {
       value: {
         getData: () => '',
-        items: [{ type: 'image/png', getAsFile: () => null }]
+        items: [{ type: 'image/png', getAsFile: () => null }],
+        files: []
       }
     });
 
     const pasteSemClipboard = new Event('paste', { cancelable: true }) as ClipboardEvent;
     const pasteVazio = new Event('paste', { cancelable: true }) as ClipboardEvent;
     Object.defineProperty(pasteVazio, 'clipboardData', {
-      value: { getData: () => '', items: [] }
+      value: { getData: () => '', items: [], files: [] }
     });
 
     document.dispatchEvent(pasteSemClipboard);
@@ -185,6 +201,8 @@ describe('AppComponent', () => {
     document.dispatchEvent(pasteImagemNula);
     document.dispatchEvent(pasteImagem);
     await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Texto extraído da imagem', 2000));
+    document.dispatchEvent(pasteImagemPorFiles);
+    await vi.waitFor(() => expect(ocrMock.extrairTexto).toHaveBeenCalledTimes(2));
 
     expect(storageMock.salvarTexto).toHaveBeenCalledWith('palavra colada.');
     expect(storageMock.salvarTexto).toHaveBeenCalledWith('palavra colada.\n\nTexto extraído.');
@@ -275,11 +293,12 @@ describe('AppComponent', () => {
 
     btnPasteNegado.click();
     await vi.waitFor(() =>
-      expect(setupNegado.statusMock.mostrar).toHaveBeenCalledWith('Use Ctrl + V para colar', 2500)
+      expect(setupNegado.statusMock.mostrar).toHaveBeenCalledWith('Use Ctrl + V para colar', 3000)
     );
 
     TestBed.resetTestingModule();
     const setupSemRead = criarSetupApp({
+      ehTouch: false,
       clipboard: {
         readText: vi.fn(async () => '   ')
       }
@@ -288,16 +307,30 @@ describe('AppComponent', () => {
 
     btnPasteSemRead.click();
     await vi.waitFor(() =>
-      expect(setupSemRead.statusMock.mostrar).toHaveBeenCalledWith('Use Ctrl + V para colar', 2500)
+      expect(setupSemRead.statusMock.mostrar).toHaveBeenCalledWith('Use Ctrl + V para colar', 3000)
     );
 
     TestBed.resetTestingModule();
-    const setupSemClipboard = criarSetupApp({});
-    const btnPasteSemClipboard = setupSemClipboard.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
+    const setupTouch = criarSetupApp({ ehTouch: true });
+    const btnPasteTouch = setupTouch.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
+    const inputImage = setupTouch.fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
+    const arquivoPrint = new File(['img'], 'print-mobile.png', { type: 'image/png' });
 
-    btnPasteSemClipboard.click();
+    btnPasteTouch.click();
     await vi.waitFor(() =>
-      expect(setupSemClipboard.statusMock.mostrar).toHaveBeenCalledWith('Use Ctrl + V para colar', 2500)
+      expect(setupTouch.statusMock.mostrar).toHaveBeenCalledWith(
+        'Use o ícone de imagem para ler um print',
+        3000
+      )
+    );
+
+    Object.defineProperty(inputImage, 'files', {
+      configurable: true,
+      value: { item: () => arquivoPrint }
+    });
+    inputImage.dispatchEvent(new Event('change'));
+    await vi.waitFor(() =>
+      expect(setupTouch.statusMock.mostrar).toHaveBeenCalledWith('Texto extraído da imagem', 2000)
     );
   });
 });

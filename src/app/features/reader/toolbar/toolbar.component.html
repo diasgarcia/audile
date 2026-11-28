@@ -59,6 +59,20 @@
   </button>
 
   <button
+    id="btn-image"
+    type="button"
+    data-tooltip="Ler print ou imagem"
+    (click)="inputImagem.click()"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/>
+      <circle cx="8.75" cy="9.75" r="1.5"/>
+      <path d="m20.5 15.5-4.5-4.5-6.5 6.5"/>
+      <path d="m14 17.5-2.5-2.5-4 4"/>
+    </svg>
+  </button>
+
+  <button
     id="btn-clear"
     type="button"
     class="btn-danger"
@@ -73,4 +87,15 @@
       <path d="M14 11v5"/>
     </svg>
   </button>
+
+  <input
+    #inputImagem
+    id="input-image"
+    type="file"
+    accept="image/*"
+    class="is-hidden"
+    aria-hidden="true"
+    tabindex="-1"
+    (change)="aoSelecionarImagem($event)"
+  />
 </div>

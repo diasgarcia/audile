@@ -1,7 +1,7 @@
 <app-editor
   #editor
   (textoAlterado)="aoAlterarTexto($event)"
-  (imagemSolta)="aoSoltarImagem($event)"
+  (imagemSolta)="aoReceberImagem($event)"
 />
 
 <app-status-bar
@@ -17,5 +17,6 @@
   (pararLeitura)="speech.parar()"
   (alternarVelocidade)="aoAlternarVelocidade()"
   (colar)="colarViaBotao()"
+  (imagemSelecionada)="aoReceberImagem($event)"
   (limpar)="limparTudo()"
 />

@@ -100,7 +100,7 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
     }
 
-    &:last-child[data-tooltip]::after {
+    &.btn-danger[data-tooltip]::after {
       left: auto;
       right: 0;
       transform: translateY(4px);
@@ -112,10 +112,14 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    &:last-child[data-tooltip]:hover::after,
-    &:last-child[data-tooltip]:focus-visible::after {
+    &.btn-danger[data-tooltip]:hover::after,
+    &.btn-danger[data-tooltip]:focus-visible::after {
       transform: translateY(0);
     }
+  }
+
+  .is-hidden {
+    display: none;
   }
 }
 
