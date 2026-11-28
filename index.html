@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bloco de Leitura</title>
+  <style>
+    body {
+      margin: 0;
+      background: #181818;
+      color: #f0f0f0;
+      font-family: system-ui, sans-serif;
+      font-size: 20px;
+      line-height: 1.6;
+      padding: 60px 24px 40px;
+      min-height: 100vh;
+      box-sizing: border-box;
+      outline: none;
+    }
+    #limpar {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      background: #2b2b2b;
+      color: #ccc;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body contenteditable="true" spellcheck="false">
+  <button id="limpar" contenteditable="false" onclick="document.body.childNodes.forEach(n => { if (n.nodeType === 3 || n.tagName === 'DIV' || n.tagName === 'BR') n.remove(); });">Limpar</button>
+  <script>
+    document.body.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const bruto = (e.clipboardData || window.clipboardData).getData('text');
+      const limpo = bruto
+        .replace(/-\s*\r?\n\s*/g, '')
+        .replace(/\r?\n/g, ' ')
+        .replace(/\s{2,}/g, ' ');
+      document.execCommand('insertText', false, limpo);
+    });
+  </script>
+</body>
+</html>
