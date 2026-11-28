@@ -17,8 +17,10 @@ Bloco de notas minimalista em modo escuro para leitura em voz alta (TTS) de text
 ## Como usar
 
 1. Abra a página no **Microsoft Edge** (Desktop, Android ou iOS) para usar a voz neural **Francisca**, ou em qualquer outro navegador.
-2. Capture o texto via OCR (`Win + Shift + S` no Windows 11) ou copie a imagem do print.
-3. Cole na tela (`Ctrl + V` ou toque no botão de **Colar**).
+2. Capture o texto via OCR (`Win + Shift + S` no Windows 11) ou tire um print da tela.
+3. Envie o conteúdo para o editor:
+   - **Texto ou print copiado (Desktop):** cole com `Ctrl + V` (ou botão **Colar**).
+   - **Print no celular (Android/iOS):** toque no botão de **Imagem/Galeria** no dock para escolher o print direto ou cole pelo teclado se o dispositivo suportar.
 4. Inicie a leitura:
    - **Player da página:** clique em **Ler agora** no dock do canto inferior direito (e ajuste a velocidade entre `1x` e `2x`).
    - **Leitor nativo do Edge (Desktop):** `Ctrl + Shift + U` (ou botão direito > *Ler em voz alta*).
