@@ -13,50 +13,72 @@
     }
     #editor {
       min-height: 100vh;
-      padding: 60px 24px 40px;
+      padding: 40px 24px 48px;
       font-size: 20px;
       line-height: 1.6;
       box-sizing: border-box;
       outline: none;
+      white-space: pre-wrap;
     }
-    #limpar {
+    #stats {
       position: fixed;
-      top: 12px;
-      right: 12px;
-      z-index: 10;
-      background: #2b2b2b;
-      color: #ccc;
-      border: 1px solid #444;
-      border-radius: 6px;
-      padding: 6px 12px;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    #limpar:hover {
-      background: #3a3a3a;
+      bottom: 10px;
+      right: 16px;
+      font-size: 12px;
+      color: #666;
+      pointer-events: none;
     }
   </style>
 </head>
 <body>
-  <button id="limpar" aria-hidden="true" onclick="limparTexto()">Limpar</button>
   <div id="editor" contenteditable="true" spellcheck="false" autofocus></div>
+  <div id="stats" aria-hidden="true"></div>
 
   <script>
     const editor = document.getElementById('editor');
+    const stats = document.getElementById('stats');
+
+    function tratarTexto(bruto) {
+      return bruto
+        .replace(/-\s*\r?\n\s*/g, '')
+        .replace(/([.!?…:])\s*\r?\n\s*/g, '$1\n\n')
+        .replace(/\r?\n/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .replace(/ {2,}/g, ' ')
+        .trim();
+    }
+
+    function atualizarStats() {
+      const texto = editor.innerText.trim();
+      if (!texto) {
+        stats.textContent = '';
+        return;
+      }
+      const palavras = texto.split(/\s+/).length;
+      const totalSegundos = Math.round((palavras / 165) * 60);
+      const min = Math.floor(totalSegundos / 60);
+      const seg = totalSegundos % 60;
+      const tempo = min > 0 ? `${min}m ${seg}s` : `${seg}s`;
+      stats.textContent = `${palavras} palavras • ~${tempo}`;
+    }
 
     function limparTexto() {
       editor.innerText = '';
+      atualizarStats();
       editor.focus();
     }
 
     editor.addEventListener('paste', (e) => {
       e.preventDefault();
       const bruto = (e.clipboardData || window.clipboardData).getData('text');
-      const limpo = bruto
-        .replace(/-\s*\r?\n\s*/g, '')
-        .replace(/\r?\n/g, ' ')
-        .replace(/\s{2,}/g, ' ');
-      document.execCommand('insertText', false, limpo);
+      document.execCommand('insertText', false, tratarTexto(bruto));
+      atualizarStats();
+    });
+
+    editor.addEventListener('input', atualizarStats);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') limparTexto();
     });
   </script>
 </body>
