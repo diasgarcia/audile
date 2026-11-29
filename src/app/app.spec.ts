@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
 import { AppComponent } from './app';
 import { ReadingLanguageCode, ReadingSpeed, SpeechState } from './core/models/reading.model';
@@ -8,6 +9,7 @@ import { SpeechService } from './core/services/speech.service';
 import { StatusService } from './core/services/status.service';
 import { StorageService } from './core/services/storage.service';
 import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
+import { ImageCropperComponent } from './features/reader/image-cropper/image-cropper.component';
 
 function criarSetupApp(opcoes?: {
   textoSalvo?: string;
@@ -60,8 +62,9 @@ function criarSetupApp(opcoes?: {
     })
   };
 
+  const ocrEmAndamento = signal(false);
   const ocrMock = {
-    emAndamento: signal(false).asReadonly(),
+    emAndamento: ocrEmAndamento.asReadonly(),
     extrairTexto: vi.fn(async (_blob: Blob, aoProgredir?: (msg: string) => void) => {
       aoProgredir?.('Lendo imagem…');
       return 'Texto extra-\nído.';
@@ -76,6 +79,10 @@ function criarSetupApp(opcoes?: {
 
   const winMock = {
     getSelection: () => window.getSelection(),
+    URL: {
+      createObjectURL: vi.fn(() => 'blob:app-spec'),
+      revokeObjectURL: vi.fn()
+    },
     document: {
       documentElement: {
         lang: 'pt-BR'
@@ -109,11 +116,24 @@ function criarSetupApp(opcoes?: {
     storageMock,
     speechMock,
     ocrMock,
+    ocrEmAndamento,
     statusMock,
     winMock,
     estadoSignal,
     dispararErroSpeech: (msg: string) => ultimoOnError?.(msg)
   };
+}
+
+function confirmarRecorteAberto(fixture: {
+  debugElement: { query: typeof import('@angular/core').DebugElement.prototype.query };
+  detectChanges(): void;
+}): void {
+  fixture.detectChanges();
+  const cropperDebug = fixture.debugElement.query(By.directive(ImageCropperComponent));
+  expect(cropperDebug).not.toBeNull();
+  const cropper = cropperDebug.componentInstance as ImageCropperComponent;
+  cropper.confirmado.emit(cropper.imagem());
+  fixture.detectChanges();
 }
 
 function abrirMenu(fixture: { nativeElement: HTMLElement; detectChanges(): void }): void {
@@ -188,6 +208,7 @@ describe('AppComponent', () => {
       value: { item: () => new File(['img'], 'page.png', { type: 'image/png' }) }
     });
     inputImage.dispatchEvent(new Event('change'));
+    confirmarRecorteAberto(fixture);
     await vi.waitFor(() =>
       expect(ocrMock.extrairTexto).toHaveBeenCalledWith(expect.any(File), expect.any(Function))
     );
@@ -204,7 +225,8 @@ describe('AppComponent', () => {
   });
 
   it('deve tratar paste de texto, paste de imagem via OCR, drop de imagem e tecla Escape', async () => {
-    const { fixture, ocrMock, statusMock, storageMock } = criarSetupApp();
+    const { fixture, ocrMock, ocrEmAndamento, speechMock, statusMock, storageMock } =
+      criarSetupApp();
     const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
     const imagem = new File(['img'], 'print.png', { type: 'image/png' });
 
@@ -265,31 +287,65 @@ describe('AppComponent', () => {
     document.dispatchEvent(pasteTexto);
     document.dispatchEvent(pasteImagemNula);
     document.dispatchEvent(pasteImagem);
+    confirmarRecorteAberto(fixture);
     await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Texto extraído da imagem', 2000));
     document.dispatchEvent(pasteImagemPorFiles);
+    confirmarRecorteAberto(fixture);
     await vi.waitFor(() => expect(ocrMock.extrairTexto).toHaveBeenCalledTimes(2));
 
     expect(storageMock.salvarTexto).toHaveBeenCalledWith('palavra colada.');
     expect(storageMock.salvarTexto).toHaveBeenCalledWith('palavra colada.\n\nTexto extraído.');
 
+    // Cancelar recorte com Escape não limpa o editor
+    document.dispatchEvent(pasteImagem);
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-image-cropper')).toBeNull();
+    expect(editorEl.textContent).not.toBe('');
+
+    // Bloqueia abertura de recorte quando OCR já está em andamento
+    ocrEmAndamento.set(true);
+    document.dispatchEvent(pasteImagem);
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Aguarde o OCR atual terminar…', 2500);
+    ocrEmAndamento.set(false);
+
     ocrMock.extrairTexto.mockResolvedValueOnce('');
     const dropEvento = new Event('drop', { cancelable: true }) as DragEvent;
     Object.defineProperty(dropEvento, 'dataTransfer', { value: { files: [imagem] } });
     editorEl.dispatchEvent(dropEvento);
+    confirmarRecorteAberto(fixture);
     await vi.waitFor(() =>
       expect(statusMock.mostrar).toHaveBeenCalledWith('Nenhum texto encontrado na imagem', 2500)
     );
 
     ocrMock.extrairTexto.mockRejectedValueOnce(new Error('Erro OCR custom'));
     editorEl.dispatchEvent(dropEvento);
+    confirmarRecorteAberto(fixture);
     await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Erro OCR custom', 3500));
 
     ocrMock.extrairTexto.mockRejectedValueOnce('falha desconhecida');
     editorEl.dispatchEvent(dropEvento);
+    confirmarRecorteAberto(fixture);
     await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao ler a imagem.', 3500));
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(editorEl.textContent).not.toBe('');
+
+    // Ctrl+Enter inicia leitura; primeiro Esc apenas para a leitura; segundo Esc limpa o texto
+    const ctrlEnter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      ctrlKey: true,
+      cancelable: true
+    });
+    document.dispatchEvent(ctrlEnter);
+    expect(ctrlEnter.defaultPrevented).toBe(true);
+    expect(speechMock.iniciar).toHaveBeenCalledTimes(1);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(speechMock.parar).toHaveBeenCalledTimes(1);
+    expect(editorEl.textContent).not.toBe('');
+
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(editorEl.textContent).toBe('');
   });
@@ -322,6 +378,11 @@ describe('AppComponent', () => {
     const btnPasteImg = setupImagem.fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
 
     btnPasteImg.click();
+    await vi.waitFor(() => {
+      setupImagem.fixture.detectChanges();
+      expect(setupImagem.fixture.nativeElement.querySelector('app-image-cropper')).not.toBeNull();
+    });
+    confirmarRecorteAberto(setupImagem.fixture);
     await vi.waitFor(() =>
       expect(setupImagem.statusMock.mostrar).toHaveBeenCalledWith('Texto extraído da imagem', 2000)
     );
@@ -408,6 +469,7 @@ describe('AppComponent', () => {
       value: { item: () => arquivoPrint }
     });
     inputImage.dispatchEvent(new Event('change'));
+    confirmarRecorteAberto(setupTouch.fixture);
     await vi.waitFor(() =>
       expect(setupTouch.statusMock.mostrar).toHaveBeenCalledWith('Texto extraído da imagem', 2000)
     );
@@ -417,6 +479,7 @@ describe('AppComponent', () => {
       value: { item: () => fotoLivro }
     });
     inputCamera.dispatchEvent(new Event('change'));
+    confirmarRecorteAberto(setupTouch.fixture);
     await vi.waitFor(() => expect(setupTouch.ocrMock.extrairTexto).toHaveBeenCalledTimes(2));
   });
 });

@@ -26,3 +26,11 @@
   (imagemSelecionada)="aoReceberImagem($event)"
   (limpar)="limparTudo()"
 />
+
+@if (imagemPendente(); as blob) {
+  <app-image-cropper
+    [imagem]="blob"
+    (confirmado)="aoConfirmarRecorte($event)"
+    (cancelado)="aoCancelarRecorte()"
+  />
+}
