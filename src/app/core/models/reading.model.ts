@@ -16,7 +16,6 @@ export interface ReadingLanguage {
   readonly codigo: ReadingLanguageCode;
   readonly sigla: string;
   readonly nome: string;
-  readonly ocrLang: string;
   readonly prefixoBcp47: string;
   readonly vozesPreferidas: readonly string[];
 }
@@ -28,7 +27,6 @@ export const IDIOMAS_LEITURA: readonly ReadingLanguage[] = [
     codigo: 'pt-BR',
     sigla: 'PT',
     nome: 'Português',
-    ocrLang: 'por',
     prefixoBcp47: 'pt',
     vozesPreferidas: ['francisca', 'antonio']
   },
@@ -36,7 +34,6 @@ export const IDIOMAS_LEITURA: readonly ReadingLanguage[] = [
     codigo: 'en-US',
     sigla: 'EN',
     nome: 'English',
-    ocrLang: 'eng',
     prefixoBcp47: 'en',
     vozesPreferidas: ['aria', 'andrew', 'jenny', 'guy']
   },
@@ -44,7 +41,6 @@ export const IDIOMAS_LEITURA: readonly ReadingLanguage[] = [
     codigo: 'es-ES',
     sigla: 'ES',
     nome: 'Español',
-    ocrLang: 'spa',
     prefixoBcp47: 'es',
     vozesPreferidas: ['elvira', 'dalia', 'alvaro']
   },
@@ -52,7 +48,6 @@ export const IDIOMAS_LEITURA: readonly ReadingLanguage[] = [
     codigo: 'fr-FR',
     sigla: 'FR',
     nome: 'Français',
-    ocrLang: 'fra',
     prefixoBcp47: 'fr',
     vozesPreferidas: ['denise', 'henri']
   },
@@ -60,7 +55,6 @@ export const IDIOMAS_LEITURA: readonly ReadingLanguage[] = [
     codigo: 'de-DE',
     sigla: 'DE',
     nome: 'Deutsch',
-    ocrLang: 'deu',
     prefixoBcp47: 'de',
     vozesPreferidas: ['katja', 'conrad']
   },
@@ -68,7 +62,6 @@ export const IDIOMAS_LEITURA: readonly ReadingLanguage[] = [
     codigo: 'it-IT',
     sigla: 'IT',
     nome: 'Italiano',
-    ocrLang: 'ita',
     prefixoBcp47: 'it',
     vozesPreferidas: ['elsa', 'isabella', 'diego']
   }
@@ -86,32 +79,51 @@ export interface SpeechSegment {
   readonly fim: number;
 }
 
-export interface TesseractLoggerInfo {
-  readonly status?: string;
-  readonly progress?: number;
+export interface OnnxTensor {
+  readonly data: Float32Array;
+  readonly dims: readonly number[];
 }
 
-export interface TesseractWorker {
-  recognize(image: Blob | HTMLCanvasElement): Promise<{ readonly data?: { readonly text?: string } }>;
-  setParameters(params: Readonly<Record<string, string>>): Promise<unknown>;
-  terminate(): Promise<unknown>;
+export interface OnnxInferenceSession {
+  readonly inputNames: readonly string[];
+  readonly outputNames: readonly string[];
+  run(feeds: Readonly<Record<string, OnnxTensor>>): Promise<Readonly<Record<string, OnnxTensor>>>;
+  release(): Promise<void>;
 }
 
-export interface TesseractWorkerOptions {
-  readonly langPath?: string;
-  readonly cachePath?: string;
-  readonly logger?: (info: TesseractLoggerInfo) => void;
+export interface OnnxRuntimeApi {
+  readonly env: {
+    readonly wasm: {
+      wasmPaths?: string;
+      numThreads?: number;
+    };
+  };
+  readonly InferenceSession: {
+    create(
+      buffer: ArrayBuffer | Uint8Array,
+      options?: { readonly executionProviders?: readonly string[] }
+    ): Promise<OnnxInferenceSession>;
+  };
+  readonly Tensor: new (
+    type: 'float32',
+    data: Float32Array,
+    dims: readonly number[]
+  ) => OnnxTensor;
 }
 
-export interface TesseractApi {
-  createWorker(
-    lang: string,
-    oem?: number,
-    options?: TesseractWorkerOptions
-  ): Promise<TesseractWorker>;
-}
+export type OnnxRuntimeLoader = () => Promise<OnnxRuntimeApi>;
 
-export type TesseractLoader = () => Promise<TesseractApi>;
+export type OcrAssetProgress = (carregados: number, total: number) => void;
+
+export type OcrAssetFetcher = (url: string, aoProgredir?: OcrAssetProgress) => Promise<ArrayBuffer>;
+
+export interface OcrTextBox {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+  readonly score: number;
+}
 
 export interface PreprocessedImage {
   readonly canvas: HTMLCanvasElement;

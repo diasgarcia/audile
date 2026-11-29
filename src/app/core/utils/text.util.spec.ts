@@ -31,7 +31,7 @@ describe('text.util', () => {
 
       const en = obterConfigIdioma('en-US');
       expect(en.sigla).toBe('EN');
-      expect(en.ocrLang).toBe('eng');
+      expect(en.prefixoBcp47).toBe('en');
     });
   });
 

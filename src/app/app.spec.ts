@@ -62,12 +62,10 @@ function criarSetupApp(opcoes?: {
 
   const ocrMock = {
     emAndamento: signal(false).asReadonly(),
-    extrairTexto: vi.fn(
-      async (_blob: Blob, aoProgredir?: (msg: string) => void, _ocrLang?: string) => {
-        aoProgredir?.('Lendo imagem…');
-        return 'Texto extra-\nído.';
-      }
-    )
+    extrairTexto: vi.fn(async (_blob: Blob, aoProgredir?: (msg: string) => void) => {
+      aoProgredir?.('Lendo imagem…');
+      return 'Texto extra-\nído.';
+    })
   };
 
   const statusMock = {
@@ -191,11 +189,7 @@ describe('AppComponent', () => {
     });
     inputImage.dispatchEvent(new Event('change'));
     await vi.waitFor(() =>
-      expect(ocrMock.extrairTexto).toHaveBeenCalledWith(
-        expect.any(File),
-        expect.any(Function),
-        'eng'
-      )
+      expect(ocrMock.extrairTexto).toHaveBeenCalledWith(expect.any(File), expect.any(Function))
     );
 
     abrirMenu(fixture);
