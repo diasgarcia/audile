@@ -1,0 +1,131 @@
+<div class="cropper-backdrop" role="dialog" aria-modal="true" aria-label="Recortar imagem">
+  <div class="cropper-stage">
+    <div #frameEl class="cropper-frame">
+      <div class="cropper-clip">
+        <canvas #previewCanvas class="cropper-canvas"></canvas>
+
+        @if (pronta()) {
+          <div
+            class="crop-shade"
+            [style.left.%]="recorte().x * 100"
+            [style.top.%]="recorte().y * 100"
+            [style.width.%]="recorte().w * 100"
+            [style.height.%]="recorte().h * 100"
+          ></div>
+        }
+      </div>
+
+      @if (pronta()) {
+        <div
+          class="crop-box"
+          [style.left.%]="recorte().x * 100"
+          [style.top.%]="recorte().y * 100"
+          [style.width.%]="recorte().w * 100"
+          [style.height.%]="recorte().h * 100"
+          (pointerdown)="iniciarArraste($event, 'move')"
+          (pointermove)="moverArraste($event)"
+          (pointerup)="encerrarArraste($event)"
+          (pointercancel)="encerrarArraste($event)"
+        >
+          <span
+            class="edge edge-n"
+            (pointerdown)="iniciarArraste($event, 'n')"
+            (pointermove)="moverArraste($event)"
+            (pointerup)="encerrarArraste($event)"
+            (pointercancel)="encerrarArraste($event)"
+          ></span>
+          <span
+            class="edge edge-s"
+            (pointerdown)="iniciarArraste($event, 's')"
+            (pointermove)="moverArraste($event)"
+            (pointerup)="encerrarArraste($event)"
+            (pointercancel)="encerrarArraste($event)"
+          ></span>
+          <span
+            class="edge edge-w"
+            (pointerdown)="iniciarArraste($event, 'w')"
+            (pointermove)="moverArraste($event)"
+            (pointerup)="encerrarArraste($event)"
+            (pointercancel)="encerrarArraste($event)"
+          ></span>
+          <span
+            class="edge edge-e"
+            (pointerdown)="iniciarArraste($event, 'e')"
+            (pointermove)="moverArraste($event)"
+            (pointerup)="encerrarArraste($event)"
+            (pointercancel)="encerrarArraste($event)"
+          ></span>
+
+          <span
+            class="handle handle-nw"
+            (pointerdown)="iniciarArraste($event, 'nw')"
+            (pointermove)="moverArraste($event)"
+            (pointerup)="encerrarArraste($event)"
+            (pointercancel)="encerrarArraste($event)"
+          ></span>
+          <span
+            class="handle handle-ne"
+            (pointerdown)="iniciarArraste($event, 'ne')"
+            (pointermove)="moverArraste($event)"
+            (pointerup)="encerrarArraste($event)"
+            (pointercancel)="encerrarArraste($event)"
+          ></span>
+          <span
+            class="handle handle-sw"
+            (pointerdown)="iniciarArraste($event, 'sw')"
+            (pointermove)="moverArraste($event)"
+            (pointerup)="encerrarArraste($event)"
+            (pointercancel)="encerrarArraste($event)"
+          ></span>
+          <span
+            class="handle handle-se"
+            (pointerdown)="iniciarArraste($event, 'se')"
+            (pointermove)="moverArraste($event)"
+            (pointerup)="encerrarArraste($event)"
+            (pointercancel)="encerrarArraste($event)"
+          ></span>
+        </div>
+      }
+    </div>
+  </div>
+
+  <div class="cropper-dock">
+    <button
+      id="btn-crop-cancel"
+      type="button"
+      class="dock-btn"
+      aria-label="Cancelar"
+      title="Cancelar (Esc)"
+      (click)="cancelado.emit()"
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M18 6L6 18M6 6l12 12" />
+      </svg>
+    </button>
+
+    <button
+      id="btn-crop-rotate"
+      type="button"
+      class="dock-btn"
+      aria-label="Girar 90 graus"
+      title="Girar 90°"
+      [disabled]="!pronta() || processando()"
+      (click)="girar()"
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+        <path d="M21 3v6h-6" />
+      </svg>
+    </button>
+
+    <button
+      id="btn-crop-confirm"
+      type="button"
+      class="dock-btn dock-btn-primary"
+      [disabled]="!pronta() || processando()"
+      (click)="confirmar()"
+    >
+      Ler
+    </button>
+  </div>
+</div>
