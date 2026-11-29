@@ -15,13 +15,14 @@ import { StorageService } from './core/services/storage.service';
 import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
 import { calcularEstatisticas, obterConfigIdioma, tratarTexto } from './core/utils/text.util';
 import { EditorComponent } from './features/reader/editor/editor.component';
+import { ImageCropperComponent } from './features/reader/image-cropper/image-cropper.component';
 import { StatusBarComponent } from './features/reader/status-bar/status-bar.component';
 import { ToolbarComponent } from './features/reader/toolbar/toolbar.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [EditorComponent, StatusBarComponent, ToolbarComponent],
+  imports: [EditorComponent, ImageCropperComponent, StatusBarComponent, ToolbarComponent],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -39,6 +40,7 @@ export class AppComponent implements AfterViewInit {
   private readonly editor = viewChild.required<EditorComponent>('editor');
   protected readonly ehAndroid = /android/i.test(this.win.navigator.userAgent);
   protected readonly texto = signal('');
+  protected readonly imagemPendente = signal<Blob | null>(null);
   protected readonly estatisticas = computed(
     () => calcularEstatisticas(this.texto(), this.speech.velocidade()).textoFormatado
   );
@@ -106,12 +108,30 @@ export class AppComponent implements AfterViewInit {
   }
 
   protected aoReceberImagem(arquivo: File): void {
-    void this.processarImagemOcr(arquivo);
+    this.abrirRecorteImagem(arquivo);
+  }
+
+  protected aoConfirmarRecorte(blob: Blob): void {
+    this.imagemPendente.set(null);
+    void this.processarImagemOcr(blob);
+  }
+
+  protected aoCancelarRecorte(): void {
+    this.imagemPendente.set(null);
   }
 
   protected aoPressionarTecla(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      this.limparTudo();
+    if (this.imagemPendente()) return;
+
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      event.preventDefault();
+      this.aoAlternarLeitura();
+    } else if (event.key === 'Escape') {
+      if (this.speech.estado() !== 'idle') {
+        this.speech.parar();
+      } else {
+        this.limparTudo();
+      }
     }
   }
 
@@ -139,7 +159,7 @@ export class AppComponent implements AfterViewInit {
 
     if (arquivoImagem) {
       event.preventDefault();
-      void this.processarImagemOcr(arquivoImagem);
+      this.abrirRecorteImagem(arquivoImagem);
     }
   }
 
@@ -162,7 +182,7 @@ export class AppComponent implements AfterViewInit {
           const tipoImagem = item.types.find((tipo) => tipo.startsWith('image/'));
           if (tipoImagem) {
             const blob = await item.getType(tipoImagem);
-            await this.processarImagemOcr(blob);
+            this.abrirRecorteImagem(blob);
             return;
           }
         }
@@ -192,6 +212,14 @@ export class AppComponent implements AfterViewInit {
       ehTouch ? 'Use o ícone de imagem para ler um print' : 'Use Ctrl + V para colar',
       3000
     );
+  }
+
+  private abrirRecorteImagem(blob: Blob): void {
+    if (this.ocr.emAndamento()) {
+      this.status.mostrar('Aguarde o OCR atual terminar…', 2500);
+      return;
+    }
+    this.imagemPendente.set(blob);
   }
 
   private async processarImagemOcr(blob: Blob): Promise<void> {
