@@ -188,12 +188,7 @@ export class AppComponent implements AfterViewInit {
 
   private async processarImagemOcr(blob: Blob): Promise<void> {
     try {
-      const ocrLang = obterConfigIdioma(this.speech.idioma()).ocrLang;
-      const bruto = await this.ocr.extrairTexto(
-        blob,
-        (msg) => this.status.mostrar(msg),
-        ocrLang
-      );
+      const bruto = await this.ocr.extrairTexto(blob, (msg) => this.status.mostrar(msg));
       const limpo = tratarTexto(bruto);
       if (limpo) {
         this.editor().inserirTexto(limpo);
