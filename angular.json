@@ -27,12 +27,7 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.scss"],
-            "allowedCommonJsDependencies": [
-              "tesseract.js",
-              "regenerator-runtime/runtime",
-              "is-electron"
-            ]
+            "styles": ["src/styles.scss"]
           },
           "configurations": {
             "production": {
