@@ -67,15 +67,23 @@ export class AppComponent implements AfterViewInit {
 
   protected aoAlternarLeitura(): void {
     if (this.speech.estado() === 'idle') {
-      const atual = this.texto().trim();
-      if (!atual) {
+      const atual = this.texto();
+      if (!atual.trim()) {
         this.status.mostrar('Cole um texto antes de reproduzir', 2000);
         return;
       }
-      this.speech.iniciar(atual, (msg) => this.status.mostrar(msg, 3000));
+      this.speech.iniciar(
+        atual,
+        (msg) => this.status.mostrar(msg, 3000),
+        this.editor().obterOffsetCursor()
+      );
     } else {
       this.speech.pausarOuRetomar();
     }
+  }
+
+  protected aoPularLeitura(offset: number): void {
+    this.speech.pularParaOffset(offset);
   }
 
   protected aoAlternarVelocidade(): void {

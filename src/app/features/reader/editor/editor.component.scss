@@ -17,6 +17,10 @@
     color: var(--text-placeholder);
     pointer-events: none;
   }
+
+  &.modo-leitura {
+    cursor: pointer;
+  }
 }
 
 @media (max-width: 600px) {

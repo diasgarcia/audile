@@ -1,12 +1,32 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  effect,
   ElementRef,
   inject,
+  input,
   output,
   viewChild
 } from '@angular/core';
+import { SpeechSegment } from '../../../core/models/reading.model';
 import { WINDOW_TOKEN } from '../../../core/tokens/browser.tokens';
+
+const NOME_HIGHLIGHT_LEITURA = 'audile-leitura';
+
+type WindowComHighlight = Window & {
+  readonly CSS?: {
+    readonly highlights?: Map<string, unknown>;
+  };
+  readonly Highlight?: new (...ranges: Range[]) => unknown;
+};
+
+type DocumentComCaret = Document & {
+  readonly caretPositionFromPoint?: (
+    x: number,
+    y: number
+  ) => { readonly offsetNode: Node; readonly offset: number } | null;
+  readonly caretRangeFromPoint?: (x: number, y: number) => Range | null;
+};
 
 function lerTextoElemento(el: HTMLElement): string {
   const bruto = typeof el.innerText === 'string' ? el.innerText : el.textContent!;
@@ -21,14 +41,33 @@ function lerTextoElemento(el: HTMLElement): string {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class EditorComponent {
-  private readonly win = inject(WINDOW_TOKEN);
+  private readonly win = inject(WINDOW_TOKEN) as WindowComHighlight;
   private readonly editorEl = viewChild.required<ElementRef<HTMLDivElement>>('editorEl');
 
+  readonly destaque = input<SpeechSegment | null>(null);
+  readonly modoLeitura = input(false);
   readonly textoAlterado = output<string>();
   readonly imagemSolta = output<File>();
+  readonly pularLeitura = output<number>();
+
+  private readonly sincronizarDestaque = effect((onCleanup) => {
+    this.aplicarDestaque(this.destaque());
+    onCleanup(() => this.limparDestaque());
+  });
 
   obterTexto(): string {
     return lerTextoElemento(this.editorEl().nativeElement);
+  }
+
+  obterOffsetCursor(): number {
+    const el = this.editorEl().nativeElement;
+    const sel = this.win.getSelection();
+    if (!sel || sel.rangeCount === 0) return 0;
+
+    const range = sel.getRangeAt(0);
+    if (!el.contains(range.startContainer)) return 0;
+
+    return this.calcularOffsetNoElemento(el, range.startContainer, range.startOffset);
   }
 
   definirTexto(texto: string): void {
@@ -97,6 +136,11 @@ export class EditorComponent {
     this.textoAlterado.emit(texto);
   }
 
+  protected aoClicar(event: MouseEvent): void {
+    if (!this.modoLeitura()) return;
+    this.pularLeitura.emit(this.obterOffsetPorPonto(event.clientX, event.clientY));
+  }
+
   protected aoArrastarSobre(event: DragEvent): void {
     const types = event.dataTransfer ? Array.from(event.dataTransfer.types) : [];
     if (types.includes('Files')) {
@@ -111,6 +155,95 @@ export class EditorComponent {
       event.preventDefault();
       this.imagemSolta.emit(imagem);
     }
+  }
+
+  private aplicarDestaque(segmento: SpeechSegment | null): void {
+    const highlights = this.win.CSS?.highlights;
+    const HighlightCtor = this.win.Highlight;
+    if (!highlights || typeof HighlightCtor !== 'function') {
+      return;
+    }
+
+    if (!segmento) {
+      highlights.delete(NOME_HIGHLIGHT_LEITURA);
+      return;
+    }
+
+    const range = this.criarRangePorOffsets(
+      this.editorEl().nativeElement,
+      segmento.inicio,
+      segmento.fim
+    );
+    if (!range) {
+      highlights.delete(NOME_HIGHLIGHT_LEITURA);
+      return;
+    }
+
+    highlights.set(NOME_HIGHLIGHT_LEITURA, new HighlightCtor(range));
+  }
+
+  private limparDestaque(): void {
+    this.win.CSS?.highlights?.delete(NOME_HIGHLIGHT_LEITURA);
+  }
+
+  private criarRangePorOffsets(el: HTMLElement, inicio: number, fim: number): Range | null {
+    const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let acumulado = 0;
+    let startNode: Node | null = null;
+    let startOffset = 0;
+    let endNode: Node | null = null;
+    let endOffset = 0;
+
+    let node = walker.nextNode();
+    while (node) {
+      const len = node.textContent!.length;
+      if (!startNode && acumulado + len >= inicio) {
+        startNode = node;
+        startOffset = inicio - acumulado;
+      }
+      if (acumulado + len >= fim) {
+        endNode = node;
+        endOffset = fim - acumulado;
+        break;
+      }
+      acumulado += len;
+      node = walker.nextNode();
+    }
+
+    if (!startNode || !endNode) return null;
+
+    const range = el.ownerDocument.createRange();
+    range.setStart(startNode, startOffset);
+    range.setEnd(endNode, endOffset);
+    return range;
+  }
+
+  private obterOffsetPorPonto(x: number, y: number): number {
+    const el = this.editorEl().nativeElement;
+    const doc = el.ownerDocument as DocumentComCaret;
+
+    if (typeof doc.caretPositionFromPoint === 'function') {
+      const pos = doc.caretPositionFromPoint(x, y);
+      if (pos && el.contains(pos.offsetNode)) {
+        return this.calcularOffsetNoElemento(el, pos.offsetNode, pos.offset);
+      }
+    }
+
+    if (typeof doc.caretRangeFromPoint === 'function') {
+      const range = doc.caretRangeFromPoint(x, y);
+      if (range && el.contains(range.startContainer)) {
+        return this.calcularOffsetNoElemento(el, range.startContainer, range.startOffset);
+      }
+    }
+
+    return this.obterOffsetCursor();
+  }
+
+  private calcularOffsetNoElemento(el: HTMLElement, node: Node, offset: number): number {
+    const antes = el.ownerDocument.createRange();
+    antes.selectNodeContents(el);
+    antes.setEnd(node, offset);
+    return antes.toString().length;
   }
 
   private estaNoFinal(el: HTMLElement, range: Range): boolean {

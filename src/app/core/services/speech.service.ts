@@ -3,10 +3,19 @@ import {
   IDIOMA_PADRAO,
   ReadingLanguageCode,
   ReadingSpeed,
+  SpeechSegment,
   SpeechState
 } from '../models/reading.model';
 import { SPEECH_SYNTHESIS_TOKEN, WINDOW_TOKEN } from '../tokens/browser.tokens';
-import { dividirEmFrases, obterConfigIdioma } from '../utils/text.util';
+import { dividirEmSegmentos, obterConfigIdioma } from '../utils/text.util';
+
+const BUFFER_PRE_ENFILEIRAMENTO = 2;
+
+function calcularTamanhoPalavra(texto: string, inicio: number): number {
+  const trecho = texto.slice(inicio);
+  const match = /^[^\s.,;:!?…"'()[\]«»—–-]+/.exec(trecho);
+  return match ? match[0].length : 0;
+}
 
 type WindowComUtterance = Window & {
   readonly SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance;
@@ -20,9 +29,11 @@ export class SpeechService implements OnDestroy {
   private readonly _estado = signal<SpeechState>('idle');
   private readonly _velocidade = signal<ReadingSpeed>(1);
   private readonly _idioma = signal<ReadingLanguageCode>(IDIOMA_PADRAO);
+  private readonly _segmentoAtual = signal<SpeechSegment | null>(null);
 
-  private filasFrases: string[] = [];
+  private filasSegmentos: SpeechSegment[] = [];
   private indiceAtual = 0;
+  private indiceProximoEnfileirado = 0;
   private sessaoId = 0;
   private vozSelecionada: SpeechSynthesisVoice | null = null;
   private onErrorCallback: ((mensagem: string) => void) | null = null;
@@ -38,6 +49,7 @@ export class SpeechService implements OnDestroy {
   readonly estado = this._estado.asReadonly();
   readonly velocidade = this._velocidade.asReadonly();
   readonly idioma = this._idioma.asReadonly();
+  readonly segmentoAtual = this._segmentoAtual.asReadonly();
   private readonly UtteranceCtor = this.win.SpeechSynthesisUtterance;
   readonly suportado = Boolean(this.synth && typeof this.UtteranceCtor === 'function');
 
@@ -49,21 +61,38 @@ export class SpeechService implements OnDestroy {
     }
   }
 
-  iniciar(texto: string, onError?: (mensagem: string) => void): boolean {
+  iniciar(texto: string, onError?: (mensagem: string) => void, offsetInicial = 0): boolean {
     if (!this.suportado || !this.synth) {
       onError?.('Leitura nativa indisponível neste navegador.');
       return false;
     }
 
-    const frases = dividirEmFrases(texto);
-    if (frases.length === 0) return false;
+    const segmentos = dividirEmSegmentos(texto);
+    if (segmentos.length === 0) return false;
 
     this.parar();
     this.onErrorCallback = onError ?? null;
-    this.filasFrases = frases;
-    this.indiceAtual = 0;
+    this.filasSegmentos = segmentos;
+    this.indiceAtual = this.encontrarIndicePorOffset(offsetInicial, false);
+    this.indiceProximoEnfileirado = this.indiceAtual;
     this._estado.set('playing');
-    this.falarProxima(this.sessaoId);
+    this._segmentoAtual.set(this.filasSegmentos[this.indiceAtual]!);
+    this.enfileirarBuffer(this.sessaoId);
+    return true;
+  }
+
+  pularParaOffset(offset: number): boolean {
+    if (!this.suportado || !this.synth || this.filasSegmentos.length === 0) {
+      return false;
+    }
+
+    this.sessaoId += 1;
+    this.synth.cancel();
+    this.indiceAtual = this.encontrarIndicePorOffset(offset, true);
+    this.indiceProximoEnfileirado = this.indiceAtual;
+    this._estado.set('playing');
+    this._segmentoAtual.set(this.filasSegmentos[this.indiceAtual]!);
+    this.enfileirarBuffer(this.sessaoId);
     return true;
   }
 
@@ -77,8 +106,10 @@ export class SpeechService implements OnDestroy {
       this.synth.cancel();
       this._estado.set('paused');
     } else {
+      this.indiceProximoEnfileirado = this.indiceAtual;
       this._estado.set('playing');
-      this.falarProxima(this.sessaoId);
+      this._segmentoAtual.set(this.filasSegmentos[this.indiceAtual]!);
+      this.enfileirarBuffer(this.sessaoId);
     }
 
     return this._estado();
@@ -88,9 +119,7 @@ export class SpeechService implements OnDestroy {
     this._velocidade.set(novaVelocidade);
 
     if (this.suportado && this.synth && this._estado() === 'playing') {
-      this.sessaoId += 1;
-      this.synth.cancel();
-      this.falarProxima(this.sessaoId);
+      this.reiniciarFilaAtual();
     }
 
     return novaVelocidade;
@@ -102,9 +131,7 @@ export class SpeechService implements OnDestroy {
     if (this.suportado && this.synth) {
       this.atualizarVoz();
       if (this._estado() === 'playing') {
-        this.sessaoId += 1;
-        this.synth.cancel();
-        this.falarProxima(this.sessaoId);
+        this.reiniciarFilaAtual();
       }
     }
 
@@ -113,10 +140,12 @@ export class SpeechService implements OnDestroy {
 
   parar(): void {
     this.sessaoId += 1;
-    this.filasFrases = [];
+    this.filasSegmentos = [];
     this.indiceAtual = 0;
+    this.indiceProximoEnfileirado = 0;
     this.synth?.cancel();
     this._estado.set('idle');
+    this._segmentoAtual.set(null);
   }
 
   ngOnDestroy(): void {
@@ -125,6 +154,20 @@ export class SpeechService implements OnDestroy {
       this.synth.removeEventListener('voiceschanged', this.aoMudarVozes);
       this.win.removeEventListener('beforeunload', this.aoSairDaPagina);
     }
+  }
+
+  private reiniciarFilaAtual(): void {
+    this.sessaoId += 1;
+    this.synth!.cancel();
+    this.indiceProximoEnfileirado = this.indiceAtual;
+    this.enfileirarBuffer(this.sessaoId);
+  }
+
+  private encontrarIndicePorOffset(offset: number, limitarAoUltimo: boolean): number {
+    if (offset <= 0) return 0;
+    const encontrado = this.filasSegmentos.findIndex((seg) => seg.fim > offset);
+    if (encontrado !== -1) return encontrado;
+    return limitarAoUltimo ? this.filasSegmentos.length - 1 : 0;
   }
 
   private atualizarVoz(): SpeechSynthesisVoice | null {
@@ -154,17 +197,23 @@ export class SpeechService implements OnDestroy {
     return this.vozSelecionada;
   }
 
-  private falarProxima(idSessao: number): void {
-    const frase = this.filasFrases[this.indiceAtual];
-    if (frase === undefined) {
-      this.filasFrases = [];
-      this.indiceAtual = 0;
-      this._estado.set('idle');
-      return;
-    }
+  private enfileirarBuffer(idSessao: number): void {
+    const limite = Math.min(
+      this.filasSegmentos.length,
+      this.indiceAtual + BUFFER_PRE_ENFILEIRAMENTO
+    );
 
+    while (this.indiceProximoEnfileirado < limite) {
+      const indice = this.indiceProximoEnfileirado;
+      this.indiceProximoEnfileirado += 1;
+      this.falarSegmento(idSessao, indice);
+    }
+  }
+
+  private falarSegmento(idSessao: number, indice: number): void {
+    const segmento = this.filasSegmentos[indice]!;
     const UtteranceCtor = this.UtteranceCtor!;
-    const utterance = new UtteranceCtor(frase);
+    const utterance = new UtteranceCtor(segmento.texto);
     const voz = this.vozSelecionada ?? this.atualizarVoz();
 
     if (voz) {
@@ -175,10 +224,41 @@ export class SpeechService implements OnDestroy {
     }
     utterance.rate = this._velocidade();
 
+    utterance.onstart = (): void => {
+      if (idSessao !== this.sessaoId) return;
+      this.indiceAtual = indice;
+      this._segmentoAtual.set(segmento);
+    };
+
+    utterance.onboundary = (event: SpeechSynthesisEvent): void => {
+      if (idSessao !== this.sessaoId || event.name !== 'word') return;
+      const inicioRel = event.charIndex;
+      const tamanho =
+        typeof event.charLength === 'number' && event.charLength > 0
+          ? event.charLength
+          : calcularTamanhoPalavra(segmento.texto, inicioRel);
+      if (tamanho <= 0) return;
+      this._segmentoAtual.set({
+        texto: segmento.texto.slice(inicioRel, inicioRel + tamanho),
+        inicio: segmento.inicio + inicioRel,
+        fim: segmento.inicio + inicioRel + tamanho
+      });
+    };
+
     utterance.onend = (): void => {
       if (idSessao !== this.sessaoId) return;
-      this.indiceAtual += 1;
-      this.falarProxima(idSessao);
+      const proximo = indice + 1;
+      if (proximo >= this.filasSegmentos.length) {
+        this.filasSegmentos = [];
+        this.indiceAtual = 0;
+        this.indiceProximoEnfileirado = 0;
+        this._estado.set('idle');
+        this._segmentoAtual.set(null);
+        return;
+      }
+      this.indiceAtual = proximo;
+      this._segmentoAtual.set(this.filasSegmentos[proximo]!);
+      this.enfileirarBuffer(idSessao);
     };
 
     utterance.onerror = (event: SpeechSynthesisErrorEvent): void => {
@@ -186,9 +266,11 @@ export class SpeechService implements OnDestroy {
       if (event.error === 'canceled' || event.error === 'interrupted') {
         return;
       }
-      this.filasFrases = [];
+      this.filasSegmentos = [];
       this.indiceAtual = 0;
+      this.indiceProximoEnfileirado = 0;
       this._estado.set('idle');
+      this._segmentoAtual.set(null);
       this.onErrorCallback?.('Erro ao reproduzir áudio neste navegador.');
     };
 

@@ -3,6 +3,7 @@ import {
   ReadingLanguage,
   ReadingLanguageCode,
   ReadingSpeed,
+  SpeechSegment,
   TextStats,
   VELOCIDADES_LEITURA
 } from '../models/reading.model';
@@ -105,14 +106,37 @@ export function calcularEstatisticas(texto: string, velocidade = 1): TextStats {
   };
 }
 
-function quebrarTrechoLongo(trecho: string, maxCaracteres: number): string[] {
-  if (trecho.length <= maxCaracteres) return [trecho];
+function quebrarSegmentoLongo(
+  textoOriginal: string,
+  inicio: number,
+  fim: number,
+  maxCaracteres: number
+): SpeechSegment[] {
+  const segmentos: SpeechSegment[] = [];
+  let cursor = inicio;
 
-  const partes: string[] = [];
-  let restante = trecho;
+  while (cursor < fim) {
+    while (cursor < fim && /\s/.test(textoOriginal[cursor]!)) {
+      cursor += 1;
+    }
+    let limiteFim = fim;
+    while (limiteFim > cursor && /\s/.test(textoOriginal[limiteFim - 1]!)) {
+      limiteFim -= 1;
+    }
+    if (cursor >= limiteFim) {
+      break;
+    }
 
-  while (restante.length > maxCaracteres) {
-    const janela = restante.slice(0, maxCaracteres + 1);
+    if (limiteFim - cursor <= maxCaracteres) {
+      segmentos.push({
+        texto: textoOriginal.slice(cursor, limiteFim),
+        inicio: cursor,
+        fim: limiteFim
+      });
+      break;
+    }
+
+    const janela = textoOriginal.slice(cursor, cursor + maxCaracteres + 1);
     let pontoCorte = Math.max(janela.lastIndexOf('; '), janela.lastIndexOf(', '));
 
     if (pontoCorte > Math.floor(maxCaracteres * 0.4)) {
@@ -125,30 +149,65 @@ function quebrarTrechoLongo(trecho: string, maxCaracteres: number): string[] {
       pontoCorte = maxCaracteres;
     }
 
-    partes.push(restante.slice(0, pontoCorte).trim());
-    restante = restante.slice(pontoCorte).trim();
+    const fimTrecho = cursor + pontoCorte;
+    const trecho = textoOriginal.slice(cursor, fimTrecho).trimEnd();
+    segmentos.push({
+      texto: trecho,
+      inicio: cursor,
+      fim: cursor + trecho.length
+    });
+    cursor = fimTrecho;
   }
 
-  partes.push(restante);
-  return partes;
+  return segmentos;
+}
+
+/**
+ * Divide o texto em segmentos curtos com índices exatos `[inicio, fim]` no texto original,
+ * evitando cortes na Web Speech API e permitindo destaque sincronizado no editor.
+ */
+export function dividirEmSegmentos(texto: string, maxCaracteres = 240): SpeechSegment[] {
+  if (!texto.trim()) return [];
+
+  const resultado: SpeechSegment[] = [];
+  const regexParagrafo = /[^\n]+/g;
+  let matchParagrafo = regexParagrafo.exec(texto);
+
+  while (matchParagrafo) {
+    const paragrafo = matchParagrafo[0];
+    const baseParagrafo = matchParagrafo.index;
+    const regexFrase = /[^.!?…]+(?:[.!?…]+["”»)\]]*|$)/g;
+    let matchFrase = regexFrase.exec(paragrafo);
+    let encontrouFrase = false;
+
+    while (matchFrase) {
+      encontrouFrase = true;
+      const inicio = baseParagrafo + matchFrase.index;
+      const fim = inicio + matchFrase[0].length;
+      resultado.push(...quebrarSegmentoLongo(texto, inicio, fim, maxCaracteres));
+      matchFrase = regexFrase.exec(paragrafo);
+    }
+
+    if (!encontrouFrase) {
+      resultado.push(
+        ...quebrarSegmentoLongo(
+          texto,
+          baseParagrafo,
+          baseParagrafo + paragrafo.length,
+          maxCaracteres
+        )
+      );
+    }
+
+    matchParagrafo = regexParagrafo.exec(texto);
+  }
+
+  return resultado;
 }
 
 /**
  * Divide o texto em frases curtas para evitar cortes na Web Speech API.
  */
 export function dividirEmFrases(texto: string, maxCaracteres = 240): string[] {
-  const limpo = texto.trim();
-  if (!limpo) return [];
-
-  const paragrafos = limpo.split(/\n+/);
-  const resultado: string[] = [];
-
-  for (const paragrafo of paragrafos) {
-    const frases = paragrafo.match(/[^.!?…]+(?:[.!?…]+["”»)\]]*|$)/g) ?? [paragrafo];
-    for (const frase of frases) {
-      resultado.push(...quebrarTrechoLongo(frase.trim(), maxCaracteres));
-    }
-  }
-
-  return resultado;
+  return dividirEmSegmentos(texto, maxCaracteres).map((segmento) => segmento.texto);
 }

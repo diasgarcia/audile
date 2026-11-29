@@ -36,11 +36,13 @@ function criarSetupApp(opcoes?: {
     estado: estadoSignal.asReadonly(),
     velocidade: velocidadeSignal.asReadonly(),
     idioma: idiomaSignal.asReadonly(),
-    iniciar: vi.fn((_texto: string, onError?: (msg: string) => void) => {
+    segmentoAtual: signal(null).asReadonly(),
+    iniciar: vi.fn((_texto: string, onError?: (msg: string) => void, _offset?: number) => {
       ultimoOnError = onError;
       estadoSignal.set('playing');
       return true;
     }),
+    pularParaOffset: vi.fn(() => true),
     pausarOuRetomar: vi.fn(() => {
       estadoSignal.set(estadoSignal() === 'playing' ? 'paused' : 'playing');
       return estadoSignal();
@@ -138,10 +140,21 @@ describe('AppComponent', () => {
     expect(winMock.document.documentElement.lang).toBe('es-ES');
     expect(fixture.nativeElement.querySelector('#editor').textContent).toBe('Texto inicial.');
 
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+
+    // Clique com leitor parado (editável) não pula
+    editorEl.dispatchEvent(new MouseEvent('click'));
+    expect(speechMock.pularParaOffset).not.toHaveBeenCalled();
+
     btnPlay.click();
-    expect(speechMock.iniciar).toHaveBeenCalledWith('Texto inicial.', expect.any(Function));
+    fixture.detectChanges();
+    expect(speechMock.iniciar).toHaveBeenCalledWith('Texto inicial.', expect.any(Function), 0);
     dispararErroSpeech('Falha de áudio');
     expect(statusMock.mostrar).toHaveBeenCalledWith('Falha de áudio', 3000);
+
+    // Toque/clique simples com leitor ativo pula para a posição
+    editorEl.dispatchEvent(new MouseEvent('click'));
+    expect(speechMock.pularParaOffset).toHaveBeenCalledWith(0);
 
     fixture.detectChanges();
     const btnStop = fixture.nativeElement.querySelector('#btn-stop') as HTMLButtonElement;

@@ -8,6 +8,8 @@ interface MockUtteranceInstance {
   voice: SpeechSynthesisVoice | null;
   lang: string;
   rate: number;
+  onstart: (() => void) | null;
+  onboundary: ((event: SpeechSynthesisEvent) => void) | null;
   onend: (() => void) | null;
   onerror: ((event: SpeechSynthesisErrorEvent) => void) | null;
 }
@@ -43,6 +45,8 @@ function criarMockSpeechEnv(vozesIniciais: Partial<SpeechSynthesisVoice>[] = [])
     voice: SpeechSynthesisVoice | null = null;
     lang = '';
     rate = 1;
+    onstart: (() => void) | null = null;
+    onboundary: ((event: SpeechSynthesisEvent) => void) | null = null;
     onend: (() => void) | null = null;
     onerror: ((event: SpeechSynthesisErrorEvent) => void) | null = null;
 
@@ -171,35 +175,73 @@ describe('SpeechService', () => {
 
     expect(service.iniciar('   ')).toBe(false);
     expect(service.pausarOuRetomar()).toBe('idle');
+    expect(service.pularParaOffset(10)).toBe(false);
 
-    service.iniciar('Primeira frase. Segunda frase.');
+    service.iniciar('Primeira frase. Segunda frase. Terceira frase.');
     expect(service.estado()).toBe('playing');
-    expect(utterances).toHaveLength(1);
+    expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
+    // Pré-enfileira 2 frases no buffer
+    expect(utterances).toHaveLength(2);
+    expect(utterances[0]?.text).toBe('Primeira frase.');
+    expect(utterances[1]?.text).toBe('Segunda frase.');
     expect(utterances[0]?.rate).toBe(1);
 
     service.definirVelocidade(1.75);
     expect(service.velocidade()).toBe(1.75);
-    expect(utterances).toHaveLength(2);
-    expect(utterances[1]?.rate).toBe(1.75);
+    expect(utterances).toHaveLength(4);
+    expect(utterances[2]?.rate).toBe(1.75);
 
     service.definirIdioma('en-US');
-    expect(utterances).toHaveLength(3);
-    expect(utterances[2]?.voice?.name).toBe('Microsoft Aria Online');
+    expect(utterances).toHaveLength(6);
+    expect(utterances[4]?.voice?.name).toBe('Microsoft Aria Online');
 
     expect(service.pausarOuRetomar()).toBe('paused');
     expect(service.pausarOuRetomar()).toBe('playing');
-    expect(utterances).toHaveLength(4);
-    expect(utterances[3]?.text).toBe('Primeira frase.');
+    expect(utterances).toHaveLength(8);
+    expect(utterances[6]?.text).toBe('Primeira frase.');
 
+    // Callbacks obsoletos de sessões anteriores devem ser ignorados
+    utterances[0]?.onstart?.();
+    utterances[0]?.onboundary?.({ name: 'word', charIndex: 0, charLength: 8 } as SpeechSynthesisEvent);
     utterances[0]?.onend?.();
-    expect(utterances).toHaveLength(4);
+    expect(utterances).toHaveLength(8);
 
-    utterances[3]?.onend?.();
-    expect(utterances).toHaveLength(5);
-    expect(utterances[4]?.text).toBe('Segunda frase.');
+    // Destaque por palavra via onboundary (com charLength, sem charLength e eventos ignorados)
+    utterances[6]?.onstart?.();
+    utterances[6]?.onboundary?.({ name: 'sentence', charIndex: 0, charLength: 5 } as SpeechSynthesisEvent);
+    expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
 
-    utterances[4]?.onend?.();
+    utterances[6]?.onboundary?.({ name: 'word', charIndex: 0, charLength: 8 } as SpeechSynthesisEvent);
+    expect(service.segmentoAtual()).toEqual({ texto: 'Primeira', inicio: 0, fim: 8 });
+
+    utterances[6]?.onboundary?.({ name: 'word', charIndex: 9, charLength: 0 } as SpeechSynthesisEvent);
+    expect(service.segmentoAtual()).toEqual({ texto: 'frase', inicio: 9, fim: 14 });
+
+    // Pontuação isolada (tamanho 0) mantém o destaque anterior
+    utterances[6]?.onboundary?.({ name: 'word', charIndex: 14 } as SpeechSynthesisEvent);
+    expect(service.segmentoAtual()).toEqual({ texto: 'frase', inicio: 9, fim: 14 });
+
+    // Avança da primeira para a segunda (pré-enfileirando a terceira)
+    utterances[6]?.onend?.();
+    expect(service.segmentoAtual()?.texto).toBe('Segunda frase.');
+    expect(utterances).toHaveLength(9);
+    expect(utterances[8]?.text).toBe('Terceira frase.');
+
+    // Pula direto para o final (limita ao último segmento) e depois para o início
+    expect(service.pularParaOffset(999)).toBe(true);
+    expect(service.segmentoAtual()?.texto).toBe('Terceira frase.');
+    expect(service.pularParaOffset(0)).toBe(true);
+    expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
+
+    // Inicia a partir de um offset no meio do texto e outro além do fim
+    expect(service.iniciar('Primeira frase. Segunda frase.', undefined, 18)).toBe(true);
+    expect(service.segmentoAtual()?.texto).toBe('Segunda frase.');
+    utterances.at(-1)?.onend?.();
     expect(service.estado()).toBe('idle');
+    expect(service.segmentoAtual()).toBeNull();
+
+    expect(service.iniciar('Primeira frase. Segunda frase.', undefined, 999)).toBe(true);
+    expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
     expect(synth.cancel).toHaveBeenCalled();
   });
 

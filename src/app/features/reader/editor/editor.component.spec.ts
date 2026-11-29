@@ -138,4 +138,128 @@ describe('EditorComponent', () => {
     expect(dropSemData.defaultPrevented).toBe(false);
     expect(imagens).toEqual([arquivoImagem]);
   });
+
+  it('deve aplicar destaque via CSS Custom Highlight API, calcular offset do cursor e emitir pularLeitura no dblclick', () => {
+    const highlights = new Map<string, unknown>();
+    class HighlightMock {
+      constructor(public readonly range: Range) {}
+    }
+
+    const fakeWin = {
+      getSelection: () => window.getSelection(),
+      CSS: { highlights },
+      Highlight: HighlightMock
+    } as unknown as Window;
+
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: WINDOW_TOKEN, useValue: fakeWin }
+      ]
+    });
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    const pulos: number[] = [];
+    component.pularLeitura.subscribe((offset) => pulos.push(offset));
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    try {
+      // Sem seleção -> offset 0
+      window.getSelection()?.removeAllRanges();
+      expect(component.obterOffsetCursor()).toBe(0);
+
+      // Seleção fora do editor -> offset 0
+      const externo = document.createElement('span');
+      externo.textContent = 'fora';
+      document.body.appendChild(externo);
+      const rangeFora = document.createRange();
+      rangeFora.setStart(externo.firstChild!, 2);
+      rangeFora.collapse(true);
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(rangeFora);
+      expect(component.obterOffsetCursor()).toBe(0);
+      externo.remove();
+
+      // Múltiplos nós de texto dentro do editor
+      editorEl.textContent = '';
+      editorEl.appendChild(document.createTextNode('Olá '));
+      editorEl.appendChild(document.createTextNode('mundo bonito.'));
+
+      // Destaque atravessando os dois nós de texto
+      fixture.componentRef.setInput('destaque', { texto: 'lá mundo', inicio: 1, fim: 9 });
+      fixture.detectChanges();
+      const hl = highlights.get('audile-leitura') as HighlightMock | undefined;
+      expect(hl?.range.toString()).toBe('lá mundo');
+
+      // Offset fora do tamanho do texto -> limpa destaque
+      fixture.componentRef.setInput('destaque', { texto: 'inexistente', inicio: 50, fim: 60 });
+      fixture.detectChanges();
+      expect(highlights.has('audile-leitura')).toBe(false);
+
+      // Reaplica destaque e depois limpa com null
+      fixture.componentRef.setInput('destaque', { texto: 'Olá', inicio: 0, fim: 3 });
+      fixture.detectChanges();
+      expect(highlights.has('audile-leitura')).toBe(true);
+      fixture.componentRef.setInput('destaque', null);
+      fixture.detectChanges();
+      expect(highlights.has('audile-leitura')).toBe(false);
+
+      // Cursor no meio do segundo nó
+      const segundoNo = editorEl.childNodes[1]!;
+      const rangeCursor = document.createRange();
+      rangeCursor.setStart(segundoNo, 6);
+      rangeCursor.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(rangeCursor);
+
+      expect(component.obterOffsetCursor()).toBe(10);
+
+      // Clique fora do modo leitura não emite pularLeitura
+      editorEl.dispatchEvent(new MouseEvent('click', { clientX: 10, clientY: 10 }));
+      expect(pulos).toEqual([]);
+
+      // Ativa modo leitura: fallback de seleção quando APIs de caret não existem
+      fixture.componentRef.setInput('modoLeitura', true);
+      fixture.detectChanges();
+      expect(editorEl.getAttribute('contenteditable')).toBe('false');
+      editorEl.dispatchEvent(new MouseEvent('click', { clientX: 10, clientY: 10 }));
+      expect(pulos).toEqual([10]);
+
+      // Com caretPositionFromPoint (retornando nó válido e retornando null)
+      const doc = editorEl.ownerDocument as unknown as Record<string, unknown>;
+      doc['caretPositionFromPoint'] = vi.fn(() => ({ offsetNode: segundoNo, offset: 2 }));
+      editorEl.dispatchEvent(new MouseEvent('click', { clientX: 12, clientY: 14 }));
+      expect(pulos.at(-1)).toBe(6);
+
+      doc['caretPositionFromPoint'] = vi.fn(() => null);
+      editorEl.dispatchEvent(new MouseEvent('click', { clientX: 12, clientY: 14 }));
+      expect(pulos.at(-1)).toBe(10);
+      delete doc['caretPositionFromPoint'];
+
+      // Com caretRangeFromPoint (fallback Safari/Chrome antigo: range válido e null)
+      const rangePonto = document.createRange();
+      rangePonto.setStart(segundoNo, 4);
+      rangePonto.collapse(true);
+      doc['caretRangeFromPoint'] = vi.fn(() => rangePonto);
+      editorEl.dispatchEvent(new MouseEvent('click', { clientX: 15, clientY: 16 }));
+      expect(pulos.at(-1)).toBe(8);
+
+      doc['caretRangeFromPoint'] = vi.fn(() => null);
+      editorEl.dispatchEvent(new MouseEvent('click', { clientX: 15, clientY: 16 }));
+      expect(pulos.at(-1)).toBe(10);
+      delete doc['caretRangeFromPoint'];
+
+      // Limpeza no destroy
+      fixture.componentRef.setInput('destaque', { texto: 'Olá', inicio: 0, fim: 3 });
+      fixture.detectChanges();
+      fixture.destroy();
+      expect(highlights.has('audile-leitura')).toBe(false);
+    } finally {
+      fixture.nativeElement.remove();
+    }
+  });
 });
