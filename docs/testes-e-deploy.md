@@ -2,7 +2,7 @@
 
 ## Estratégia de testes e cobertura obrigatória
 
-O projeto usa **Vitest 4** com `jsdom` e `TestBed` (`provideZonelessChangeDetection()`). Os testes seguem o padrão comportamental **Arrange / Act / Assert** (separados por linhas em branco, sem depender de layout/pixels) e usam os tokens em [`browser.tokens.ts`](../src/app/core/tokens/browser.tokens.ts) para simular `Window`, `localStorage`, `speechSynthesis` e `tesseract.js`.
+O projeto usa **Vitest 4** com `jsdom` e `TestBed` (`provideZonelessChangeDetection()`). Os testes seguem o padrão comportamental **Arrange / Act / Assert** (separados por linhas em branco, sem depender de layout/pixels) e usam os tokens em [`browser.tokens.ts`](../src/app/core/tokens/browser.tokens.ts) para simular `Window`, `localStorage`, `speechSynthesis`, `onnxruntime-web` e Cache API.
 
 O [`angular.json`](../angular.json) impõe **100% de cobertura por arquivo** (`perFile: true`) via `@vitest/coverage-v8`:
 

@@ -22,15 +22,17 @@ $$\text{segundos} = \frac{\text{caracteres}}{13{,}5 \cdot v} + \frac{0{,}45 \cdo
 
 ## Motor de fala (`SpeechService`)
 
-- **Fragmentação segura (`dividirEmFrases`):** divide parágrafos em sentenças e, se alguma frase passar de `240` caracteres, quebra em vírgulas/ponto e vírgula ou no último espaço útil, evitando cortes silenciosos comuns na Web Speech API.
-- **Controle de sessão (`sessaoId`):** cada `iniciar`, pausa, troca de velocidade ou mudança de idioma incrementa `sessaoId`, ignorando callbacks `onend`/`onerror` atrasados de utterances canceladas.
+- **Fragmentação segura com offsets (`dividirEmSegmentos`):** divide parágrafos em sentenças preservando os índices exatos `[inicio, fim]` no texto original; se alguma frase passar de `240` caracteres, quebra em vírgulas/ponto e vírgula ou no último espaço útil, evitando cortes silenciosos na Web Speech API.
+- **Pré-enfileiramento (`BUFFER_PRE_ENFILEIRAMENTO = 2`):** mantém até 2 utterances na fila do `speechSynthesis` para eliminar a pausa artificial entre o `onend` de uma frase e o início da seguinte.
+- **Destaque sincronizado e salto por toque:** expõe o signal `segmentoAtual`, atualizado palavra por palavra quando `utterance.onboundary` dispara (Desktop/iOS) e por frase como fallback (Android). O `EditorComponent` desenha um sublinhado minimalista via CSS Custom Highlight API (`::highlight(audile-leitura)`) sem mutar o DOM, entra em modo leitura (`contenteditable="false"`) enquanto o leitor está ativo para permitir pular com 1 toque sem abrir o teclado no celular e inicia a partir do cursor/seleção ao dar Play.
+- **Controle de sessão (`sessaoId`):** cada `iniciar`, salto, pausa, troca de velocidade ou mudança de idioma incrementa `sessaoId`, ignorando callbacks `onstart`/`onboundary`/`onend`/`onerror` atrasados de utterances canceladas.
 - **Cascata de seleção de voz (`atualizarVoz`):** busca em `speechSynthesis.getVoices()` priorizando nesta ordem:
   1. Idioma exato (`pt-BR`) + voz preferida da língua (ex.: `Francisca`, `Antonio`, `Aria`, `Andrew`, `Jenny`)
   2. Prefixo de idioma (`pt`) + voz preferida
   3. Idioma exato + voz neural (`natural|online|neural|google`)
   4. Prefixo + voz neural
   5. Qualquer voz com idioma exato ou prefixo
-- **Sincronização de idioma:** `AppComponent` atualiza `SpeechService`, `StorageService` e `document.documentElement.lang` simultaneamente para alinhar o OCR, o player embutido e o leitor nativo do Edge.
+- **Sincronização de idioma:** `AppComponent` atualiza `SpeechService`, `StorageService` e `document.documentElement.lang` simultaneamente para alinhar o player embutido e o leitor nativo do Edge (enquanto o OCR usa o modelo único `latin` para os 6 idiomas).
 
 ## Engenharia da interface (`ToolbarComponent`)
 
