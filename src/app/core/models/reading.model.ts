@@ -73,6 +73,12 @@ export interface TextStats {
   readonly textoFormatado: string;
 }
 
+export interface SpeechSegment {
+  readonly texto: string;
+  readonly inicio: number;
+  readonly fim: number;
+}
+
 export interface OnnxTensor {
   readonly data: Float32Array;
   readonly dims: readonly number[];

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   calcularEstatisticas,
   dividirEmFrases,
+  dividirEmSegmentos,
   ehIdiomaValido,
   ehVelocidadeValida,
   obterConfigIdioma,
@@ -154,6 +155,12 @@ describe('text.util', () => {
       expect(frases[2]).toBe('...');
       expect(frases.some((f) => f === 'Trecho inicial curto,')).toBe(true);
       expect(frases.every((f) => f.length <= 35)).toBe(true);
+
+      const segmentos = dividirEmSegmentos('  Olá mundo.   \n   \n   Fim sem ponto  ');
+      expect(segmentos).toEqual([
+        { texto: 'Olá mundo.', inicio: 2, fim: 12 },
+        { texto: 'Fim sem ponto', inicio: 23, fim: 36 }
+      ]);
     });
   });
 });

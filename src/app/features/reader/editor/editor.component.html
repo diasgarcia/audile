@@ -2,10 +2,12 @@
   <div
     #editorEl
     id="editor"
-    contenteditable="true"
+    [attr.contenteditable]="modoLeitura() ? 'false' : 'true'"
+    [class.modo-leitura]="modoLeitura()"
     spellcheck="false"
     data-placeholder="Cole o texto ou um print aqui (Ctrl + V)…"
     (input)="aoDigitar()"
+    (click)="aoClicar($event)"
     (dragover)="aoArrastarSobre($event)"
     (drop)="aoSoltar($event)"
   ></div>
