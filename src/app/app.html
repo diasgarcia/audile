@@ -3,7 +3,6 @@
   [destaque]="speech.segmentoAtual()"
   [modoLeitura]="speech.estado() !== 'idle'"
   (textoAlterado)="aoAlterarTexto($event)"
-  (imagemSolta)="aoReceberImagem($event)"
   (pularLeitura)="aoPularLeitura($event)"
 />
 

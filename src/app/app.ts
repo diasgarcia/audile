@@ -44,7 +44,9 @@ import { ToolbarComponent } from './features/reader/toolbar/toolbar.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:paste)': 'aoColarDocumento($event)',
-    '(document:keydown)': 'aoPressionarTecla($event)'
+    '(document:keydown)': 'aoPressionarTecla($event)',
+    '(document:dragover)': 'aoArrastarSobreDocumento($event)',
+    '(document:drop)': 'aoSoltarNoDocumento($event)'
   }
 })
 export class AppComponent implements AfterViewInit {
@@ -179,6 +181,28 @@ export class AppComponent implements AfterViewInit {
     ) {
       event.preventDefault();
       this.speech.navegarSegmento(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+  }
+
+  protected aoArrastarSobreDocumento(event: DragEvent): void {
+    const dt = event.dataTransfer;
+    if (!dt || !Array.from(dt.types).includes('Files')) return;
+    event.preventDefault();
+    dt.dropEffect = 'copy';
+  }
+
+  protected aoSoltarNoDocumento(event: DragEvent): void {
+    const dt = event.dataTransfer;
+    if (!dt || dt.files.length === 0) return;
+
+    event.preventDefault();
+    if (this.imagemPendente() || this.pdfPendente()) return;
+
+    const arquivo = Array.from(dt.files).find(
+      (item) => item.type.startsWith('image/') || ehArquivoPdf(item)
+    );
+    if (arquivo) {
+      this.aoReceberImagem(arquivo);
     }
   }
 

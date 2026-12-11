@@ -100,53 +100,6 @@ describe('EditorComponent', () => {
     expect(editorEl.textContent).toBe('');
   });
 
-  it('deve aceitar dragover de arquivos e emitir imagemSolta no drop', () => {
-    TestBed.configureTestingModule({
-      imports: [EditorComponent],
-      providers: [provideZonelessChangeDetection()]
-    });
-    const fixture = TestBed.createComponent(EditorComponent);
-    const component = fixture.componentInstance;
-    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
-    const imagens: File[] = [];
-    component.imagemSolta.subscribe((f) => imagens.push(f));
-    fixture.detectChanges();
-
-    const arquivoImagem = new File(['png'], 'print.png', { type: 'image/png' });
-    const arquivoPdf = new File(['pdf'], 'artigo.pdf', { type: 'application/pdf' });
-    const arquivoTexto = new File(['txt'], 'nota.txt', { type: 'text/plain' });
-
-    const dragFiles = new Event('dragover', { cancelable: true }) as DragEvent;
-    Object.defineProperty(dragFiles, 'dataTransfer', { value: { types: ['Files'] } });
-
-    const dragSemData = new Event('dragover', { cancelable: true }) as DragEvent;
-
-    const dropImagem = new Event('drop', { cancelable: true }) as DragEvent;
-    Object.defineProperty(dropImagem, 'dataTransfer', {
-      value: { files: [arquivoTexto, arquivoImagem] }
-    });
-
-    const dropPdf = new Event('drop', { cancelable: true }) as DragEvent;
-    Object.defineProperty(dropPdf, 'dataTransfer', {
-      value: { files: [arquivoTexto, arquivoPdf] }
-    });
-
-    const dropSemData = new Event('drop', { cancelable: true }) as DragEvent;
-
-    editorEl.dispatchEvent(dragFiles);
-    editorEl.dispatchEvent(dragSemData);
-    editorEl.dispatchEvent(dropImagem);
-    editorEl.dispatchEvent(dropPdf);
-    editorEl.dispatchEvent(dropSemData);
-
-    expect(dragFiles.defaultPrevented).toBe(true);
-    expect(dragSemData.defaultPrevented).toBe(false);
-    expect(dropImagem.defaultPrevented).toBe(true);
-    expect(dropPdf.defaultPrevented).toBe(true);
-    expect(dropSemData.defaultPrevented).toBe(false);
-    expect(imagens).toEqual([arquivoImagem, arquivoPdf]);
-  });
-
   it('deve aplicar destaque via CSS Custom Highlight API, calcular offset do cursor e emitir pularLeitura no dblclick', () => {
     const highlights = new Map<string, unknown>();
     class HighlightMock {

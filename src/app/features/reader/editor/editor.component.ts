@@ -10,7 +10,6 @@ import {
   viewChild
 } from '@angular/core';
 import { SpeechSegment } from '../../../core/models/reading.model';
-import { ehArquivoPdf } from '../../../core/services/pdf.service';
 import { WINDOW_TOKEN } from '../../../core/tokens/browser.tokens';
 
 const NOME_HIGHLIGHT_LEITURA = 'audile-leitura';
@@ -58,7 +57,6 @@ export class EditorComponent {
   readonly destaque = input<SpeechSegment | null>(null);
   readonly modoLeitura = input(false);
   readonly textoAlterado = output<string>();
-  readonly imagemSolta = output<File>();
   readonly pularLeitura = output<number>();
 
   protected readonly vazio = signal(true);
@@ -162,24 +160,6 @@ export class EditorComponent {
   protected aoClicar(event: MouseEvent): void {
     if (!this.modoLeitura()) return;
     this.pularLeitura.emit(this.obterOffsetPorPonto(event.clientX, event.clientY));
-  }
-
-  protected aoArrastarSobre(event: DragEvent): void {
-    const types = event.dataTransfer ? Array.from(event.dataTransfer.types) : [];
-    if (types.includes('Files')) {
-      event.preventDefault();
-    }
-  }
-
-  protected aoSoltar(event: DragEvent): void {
-    const arquivos = event.dataTransfer ? Array.from(event.dataTransfer.files) : [];
-    const arquivo = arquivos.find(
-      (item) => item.type.startsWith('image/') || ehArquivoPdf(item)
-    );
-    if (arquivo) {
-      event.preventDefault();
-      this.imagemSolta.emit(arquivo);
-    }
   }
 
   private aplicarDestaque(segmento: SpeechSegment | null): void {
