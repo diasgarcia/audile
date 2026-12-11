@@ -62,12 +62,14 @@ describe('ocr-worker-host.util', () => {
     const rgba1 = new Uint8ClampedArray(32 * 32 * 4).fill(255);
     const rgba2 = new Uint8ClampedArray(32 * 32 * 4).fill(255);
 
-    await escopo.onmessage!({
+    escopo.onmessage!({
       data: { tipo: 'reconhecer', id: 1, buffer: rgba1.buffer, largura: 32, altura: 32 }
     } as MessageEvent<OcrWorkerRequest>);
-    await escopo.onmessage!({
+    await vi.waitFor(() => expect(mensagens).toContainEqual({ tipo: 'resultado', id: 1, texto: '' }));
+    escopo.onmessage!({
       data: { tipo: 'reconhecer', id: 2, buffer: rgba2.buffer, largura: 32, altura: 32 }
     } as MessageEvent<OcrWorkerRequest>);
+    await vi.waitFor(() => expect(mensagens).toContainEqual({ tipo: 'resultado', id: 2, texto: '' }));
 
     expect(loader).toHaveBeenCalledTimes(1);
     expect(mensagens).toContainEqual({ tipo: 'progresso', id: 1, mensagem: 'Baixando OCR… 0%' });
@@ -91,7 +93,7 @@ describe('ocr-worker-host.util', () => {
     const fetcher = vi.fn(async () => new Uint8Array([1]).buffer);
     registrarManipuladorWorkerOcr(escopo, loader, fetcher);
 
-    const enviar = (id: number) =>
+    const enviar = (id: number): void => {
       escopo.onmessage!({
         data: {
           tipo: 'reconhecer',
@@ -101,13 +103,21 @@ describe('ocr-worker-host.util', () => {
           altura: 32
         }
       } as MessageEvent<OcrWorkerRequest>);
+    };
 
-    await enviar(1);
-    await enviar(2);
-    await enviar(3);
+    enviar(1);
+    await vi.waitFor(() =>
+      expect(mensagens).toContainEqual({ tipo: 'erro', id: 1, mensagem: 'Falha na rede' })
+    );
+    enviar(2);
+    await vi.waitFor(() =>
+      expect(mensagens).toContainEqual({ tipo: 'erro', id: 2, mensagem: 'Erro ao ler a imagem.' })
+    );
+    enviar(3);
+    await vi.waitFor(() =>
+      expect(mensagens).toContainEqual({ tipo: 'resultado', id: 3, texto: '' })
+    );
 
-    expect(mensagens).toContainEqual({ tipo: 'erro', id: 1, mensagem: 'Falha na rede' });
-    expect(mensagens).toContainEqual({ tipo: 'erro', id: 2, mensagem: 'Erro ao ler a imagem.' });
-    expect(mensagens).toContainEqual({ tipo: 'resultado', id: 3, texto: '' });
+    expect(loader).toHaveBeenCalledTimes(3);
   });
 });

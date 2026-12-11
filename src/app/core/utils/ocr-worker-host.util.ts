@@ -41,8 +41,8 @@ export function registrarManipuladorWorkerOcr(
     return promessaMotor;
   };
 
-  escopo.onmessage = async (event: MessageEvent<OcrWorkerRequest>): Promise<void> => {
-    const { id, buffer, largura, altura } = event.data;
+  const processar = async (requisicao: OcrWorkerRequest): Promise<void> => {
+    const { id, buffer, largura, altura } = requisicao;
     const reportar = (mensagem: string): void => {
       escopo.postMessage({ tipo: 'progresso', id, mensagem });
     };
@@ -56,5 +56,9 @@ export function registrarManipuladorWorkerOcr(
       const mensagem = erro instanceof Error && erro.message ? erro.message : 'Erro ao ler a imagem.';
       escopo.postMessage({ tipo: 'erro', id, mensagem });
     }
+  };
+
+  escopo.onmessage = (event: MessageEvent<OcrWorkerRequest>): void => {
+    void processar(event.data);
   };
 }
