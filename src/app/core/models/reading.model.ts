@@ -186,6 +186,10 @@ export interface PdfPageLike {
 export interface PdfDocumentLike {
   readonly numPages: number;
   getPage(pageNumber: number): Promise<PdfPageLike>;
+}
+
+export interface PdfLoadingTaskLike {
+  readonly promise: Promise<PdfDocumentLike>;
   destroy(): Promise<void>;
 }
 
@@ -193,9 +197,7 @@ export interface PdfJsApi {
   readonly GlobalWorkerOptions: {
     workerSrc: string;
   };
-  getDocument(src: { readonly data: Uint8Array }): {
-    readonly promise: Promise<PdfDocumentLike>;
-  };
+  getDocument(src: { readonly data: Uint8Array }): PdfLoadingTaskLike;
 }
 
 export type PdfJsLoader = () => Promise<PdfJsApi>;

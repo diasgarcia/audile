@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { inject, Injectable, signal } from '@angular/core';
 import {
   PdfInfo,
+  PdfLoadingTaskLike,
   PdfPageLike,
   PdfPageRange,
   PdfTextItemLike
@@ -76,9 +77,10 @@ export class PdfService {
   readonly emAndamento = this._emAndamento.asReadonly();
 
   async inspecionar(arquivo: File): Promise<PdfInfo> {
-    const documento = await this.abrirDocumento(arquivo);
+    const tarefa = await this.abrirTarefa(arquivo);
 
     try {
+      const documento = await tarefa.promise;
       const totalPaginas = documento.numPages;
       const limiteAmostra = Math.min(PAGINAS_AMOSTRA_TEXTO, totalPaginas);
       let temTexto = false;
@@ -102,7 +104,7 @@ export class PdfService {
         escaneado: !temTexto
       };
     } finally {
-      await documento.destroy();
+      await tarefa.destroy();
     }
   }
 
@@ -117,8 +119,9 @@ export class PdfService {
 
     this._emAndamento.set(true);
     try {
-      const documento = await this.abrirDocumento(arquivo);
+      const tarefa = await this.abrirTarefa(arquivo);
       try {
+        const documento = await tarefa.promise;
         const inicio = Math.max(1, Math.min(intervalo.inicio, documento.numPages));
         const fim = Math.max(inicio, Math.min(intervalo.fim, documento.numPages));
         const total = fim - inicio + 1;
@@ -141,17 +144,17 @@ export class PdfService {
 
         return paginasTexto.join('\n\n');
       } finally {
-        await documento.destroy();
+        await tarefa.destroy();
       }
     } finally {
       this._emAndamento.set(false);
     }
   }
 
-  private async abrirDocumento(arquivo: File) {
+  private async abrirTarefa(arquivo: File): Promise<PdfLoadingTaskLike> {
     const pdfjs = await this.carregarPdfJs();
     const bytes = new Uint8Array(await arquivo.arrayBuffer());
-    return pdfjs.getDocument({ data: bytes }).promise;
+    return pdfjs.getDocument({ data: bytes });
   }
 
   private async extrairPagina(
