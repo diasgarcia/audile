@@ -15,6 +15,8 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1.25);
     fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', false);
 
     fixture.detectChanges();
@@ -28,13 +30,16 @@ describe('ToolbarComponent', () => {
     expect(drawer.classList.contains('is-open')).toBe(false);
     expect(langDrawer.classList.contains('is-open')).toBe(false);
     expect(moreToggle.classList.contains('is-collapsed')).toBe(false);
-    expect(botoes).toHaveLength(13); // 6 idiomas + play, speed, lang, paste, image, clear, more
+    expect(botoes).toHaveLength(15); // 6 idiomas + play, speed, lang, font, theme, paste, image, clear, more
     for (const botao of botoes) {
       const clone = botao.cloneNode(true) as HTMLElement;
       clone.querySelectorAll('svg').forEach((svg) => svg.remove());
       expect(clone.textContent?.trim()).toBe('');
     }
     expect(toolbar.querySelector('#btn-speed')?.getAttribute('data-label')).toBe('1.25x');
+    expect(toolbar.querySelector('#btn-font')?.getAttribute('data-label')).toBe('A');
+    expect(toolbar.querySelector('#btn-font')?.getAttribute('data-tooltip')).toBe('Fonte média');
+    expect(toolbar.querySelector('#btn-theme')?.getAttribute('data-tooltip')).toBe('Tema claro');
     expect(toolbar.querySelector('#btn-lang')?.getAttribute('data-tooltip')).toBe('Idioma (PT)');
     expect(toolbar.querySelector('#btn-more')?.getAttribute('data-tooltip')).toBe('Mais opções');
     expect(toolbar.querySelector('#btn-more')?.getAttribute('tabindex')).toBeNull();
@@ -54,11 +59,15 @@ describe('ToolbarComponent', () => {
     const onPlay = vi.fn();
     const onStop = vi.fn();
     const onSpeed = vi.fn();
+    const onTheme = vi.fn();
+    const onFont = vi.fn();
     const onPaste = vi.fn();
     const onClear = vi.fn();
     comp.alternarLeitura.subscribe(onPlay);
     comp.pararLeitura.subscribe(onStop);
     comp.alternarVelocidade.subscribe(onSpeed);
+    comp.alternarTema.subscribe(onTheme);
+    comp.alternarTamanhoFonte.subscribe(onFont);
     comp.colar.subscribe(onPaste);
     comp.limpar.subscribe(onClear);
 
@@ -66,6 +75,8 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'playing');
     fixture.componentRef.setInput('velocidade', 1);
     fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'light');
+    fixture.componentRef.setInput('tamanhoFonte', 'sm');
     fixture.componentRef.setInput('mostrarCamera', false);
     fixture.detectChanges();
 
@@ -73,6 +84,8 @@ describe('ToolbarComponent', () => {
     const btnStop = fixture.nativeElement.querySelector('#btn-stop') as HTMLButtonElement;
     const btnSpeed = fixture.nativeElement.querySelector('#btn-speed') as HTMLButtonElement;
     const btnMore = fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement;
+    const btnFont = fixture.nativeElement.querySelector('#btn-font') as HTMLButtonElement;
+    const btnTheme = fixture.nativeElement.querySelector('#btn-theme') as HTMLButtonElement;
     const btnPaste = fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
     const btnClear = fixture.nativeElement.querySelector('#btn-clear') as HTMLButtonElement;
     const drawer = fixture.nativeElement.querySelector('.toolbar-drawer') as HTMLElement;
@@ -88,6 +101,19 @@ describe('ToolbarComponent', () => {
     expect(moreToggle.classList.contains('is-collapsed')).toBe(true);
     expect(btnMore.getAttribute('tabindex')).toBe('-1');
     expect(btnPaste.getAttribute('tabindex')).toBeNull();
+    expect(btnFont.getAttribute('data-label')).toBe('A-');
+    expect(btnFont.getAttribute('data-tooltip')).toBe('Fonte pequena');
+    expect(btnTheme.getAttribute('data-tooltip')).toBe('Tema escuro');
+
+    btnFont.click();
+    btnTheme.click();
+    expect(onFont).toHaveBeenCalledTimes(1);
+    expect(onTheme).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('tamanhoFonte', 'lg');
+    fixture.detectChanges();
+    expect(btnFont.getAttribute('data-label')).toBe('A+');
+    expect(btnFont.getAttribute('data-tooltip')).toBe('Fonte grande');
 
     btnPaste.click();
     fixture.detectChanges();
@@ -125,6 +151,8 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
     fixture.componentRef.setInput('idioma', 'en-US');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', false);
 
     fixture.detectChanges();
@@ -154,6 +182,8 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
     fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', false);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
@@ -226,6 +256,8 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
     fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', false);
     fixture.detectChanges();
 
@@ -272,6 +304,8 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
     fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', true);
     fixture.detectChanges();
 

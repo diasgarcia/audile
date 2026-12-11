@@ -4,6 +4,20 @@ export type ReadingSpeed = 1 | 1.25 | 1.5 | 1.75 | 2;
 
 export const VELOCIDADES_LEITURA: readonly ReadingSpeed[] = [1, 1.25, 1.5, 1.75, 2];
 
+export type AppTheme = 'dark' | 'light';
+
+export type FontSizePreset = 'sm' | 'md' | 'lg';
+
+export const TAMANHOS_FONTE: readonly FontSizePreset[] = ['sm', 'md', 'lg'];
+
+export const TAMANHO_FONTE_PADRAO: FontSizePreset = 'md';
+
+export const FONT_SIZE_PX: Readonly<Record<FontSizePreset, string>> = {
+  sm: '17px',
+  md: '20px',
+  lg: '24px'
+};
+
 export type ReadingLanguageCode =
   | 'pt-BR'
   | 'en-US'

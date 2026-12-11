@@ -9,6 +9,8 @@ import {
   signal
 } from '@angular/core';
 import {
+  AppTheme,
+  FontSizePreset,
   IDIOMAS_LEITURA,
   ReadingLanguageCode,
   ReadingSpeed,
@@ -33,12 +35,16 @@ export class ToolbarComponent {
   readonly estadoLeitura = input.required<SpeechState>();
   readonly velocidade = input.required<ReadingSpeed>();
   readonly idioma = input.required<ReadingLanguageCode>();
+  readonly tema = input.required<AppTheme>();
+  readonly tamanhoFonte = input.required<FontSizePreset>();
   readonly mostrarCamera = input.required<boolean>();
 
   readonly alternarLeitura = output<void>();
   readonly pararLeitura = output<void>();
   readonly alternarVelocidade = output<void>();
   readonly idiomaAlterado = output<ReadingLanguageCode>();
+  readonly alternarTema = output<void>();
+  readonly alternarTamanhoFonte = output<void>();
   readonly colar = output<void>();
   readonly imagemSelecionada = output<File>();
   readonly limpar = output<void>();
@@ -52,6 +58,21 @@ export class ToolbarComponent {
   protected readonly labelVelocidade = computed(() => `${this.velocidade()}x`);
   protected readonly tooltipIdioma = computed(
     () => `Idioma (${obterConfigIdioma(this.idioma()).sigla})`
+  );
+  protected readonly labelFonte = computed(() => {
+    const tamanho = this.tamanhoFonte();
+    if (tamanho === 'sm') return 'A-';
+    if (tamanho === 'lg') return 'A+';
+    return 'A';
+  });
+  protected readonly tooltipFonte = computed(() => {
+    const tamanho = this.tamanhoFonte();
+    if (tamanho === 'sm') return 'Fonte pequena';
+    if (tamanho === 'lg') return 'Fonte grande';
+    return 'Fonte média';
+  });
+  protected readonly tooltipTema = computed(() =>
+    this.tema() === 'dark' ? 'Tema claro' : 'Tema escuro'
   );
   protected readonly tooltipPlay = computed(() => {
     const estado = this.estadoLeitura();
