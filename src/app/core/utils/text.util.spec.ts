@@ -156,10 +156,10 @@ describe('text.util', () => {
       expect(frases.some((f) => f === 'Trecho inicial curto,')).toBe(true);
       expect(frases.every((f) => f.length <= 35)).toBe(true);
 
-      const segmentos = dividirEmSegmentos('  Olá mundo.   \n   \n   Fim sem ponto  ');
+      const segmentos = dividirEmSegmentos('  "Olá mundo."   \n   \n   Fim sem ponto  ');
       expect(segmentos).toEqual([
-        { texto: 'Olá mundo.', inicio: 2, fim: 12 },
-        { texto: 'Fim sem ponto', inicio: 23, fim: 36 }
+        { texto: '"Olá mundo."', inicio: 2, fim: 14 },
+        { texto: 'Fim sem ponto', inicio: 25, fim: 38 }
       ]);
     });
   });

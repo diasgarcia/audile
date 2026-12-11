@@ -20,6 +20,9 @@ const CARACTERES_POR_SEGUNDO_BASE = 13.5;
 const PAUSA_FIM_FRASE_SEG = 0.45;
 const PAUSA_CURTA_SEG = 0.2;
 const PAUSA_PARAGRAFO_SEG = 0.6;
+const MARCADOR_PARAGRAFO = '\uE000';
+const PONTUACAO_FIM_FRASE = new Set(['.', '!', '?', '…']);
+const FECHAMENTO_FRASE = new Set(['"', '”', '»', ')', ']']);
 
 export function ehVelocidadeValida(valor: number): valor is ReadingSpeed {
   return (VELOCIDADES_LEITURA as readonly number[]).includes(valor);
@@ -40,11 +43,12 @@ export function tratarTexto(bruto: string): string {
   if (!bruto) return '';
 
   let texto = bruto
-    .replace(/\u0000/g, '')
+    .replaceAll('\0', '')
+    .replaceAll(MARCADOR_PARAGRAFO, '')
     .replace(/\r\n?/g, '\n')
     .replace(/[ﬁﬂﬀﬃﬄ]/g, (match) => LIGADURAS[match]!)
-    .replace(/\u00AD/g, '')
-    .replace(/\u00A0/g, ' ');
+    .replaceAll('\u00AD', '')
+    .replaceAll('\u00A0', ' ');
 
   if (texto.includes('\n') && /[A-Za-zÀ-ÿ]/.test(texto)) {
     texto = texto.replace(/^[ \t]*(?:[-–—]\s*)?\d{1,4}(?:\s*[-–—])?[ \t]*$/gm, '');
@@ -52,16 +56,16 @@ export function tratarTexto(bruto: string): string {
 
   return texto
     .replace(/([A-Za-zÀ-ÿ])-[ \t]*\n[ \t]*([A-Za-zÀ-ÿ])/g, '$1$2')
-    .replace(/\n[ \t]*\n+/g, '\u0000')
-    .replace(/([.!?…:]["”»)\]]?)[ \t]*\n[ \t]*/g, '$1\u0000')
-    .replace(/\n/g, ' ')
-    .replace(/\u0000/g, '\n\n')
+    .replace(/\n[ \t]*\n+/g, MARCADOR_PARAGRAFO)
+    .replace(/([.!?…:]["”»)\]]?)[ \t]*\n[ \t]*/g, `$1${MARCADOR_PARAGRAFO}`)
+    .replaceAll('\n', ' ')
+    .replaceAll(MARCADOR_PARAGRAFO, '\n\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
-    .replace(/[ \t]*\n[ \t]*/g, '\n')
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/[ \t]+([,.;!?…:])/g, '$1')
-    .replace(/([(\[])[ \t]+/g, '$1')
-    .replace(/[ \t]+([)\]])/g, '$1')
+    .replace(/ ([,.;!?…:])/g, '$1')
+    .replace(/([(\[]) /g, '$1')
+    .replace(/ ([)\]])/g, '$1')
     .trim();
 }
 
@@ -162,6 +166,28 @@ function quebrarSegmentoLongo(
   return segmentos;
 }
 
+function extrairIntervalosFrases(paragrafo: string): [number, number][] {
+  const intervalos: [number, number][] = [];
+  const len = paragrafo.length;
+  let i = 0;
+
+  while (i < len) {
+    const inicio = i;
+    while (i < len && !PONTUACAO_FIM_FRASE.has(paragrafo[i]!)) {
+      i += 1;
+    }
+    while (i < len && PONTUACAO_FIM_FRASE.has(paragrafo[i]!)) {
+      i += 1;
+    }
+    while (i < len && FECHAMENTO_FRASE.has(paragrafo[i]!)) {
+      i += 1;
+    }
+    intervalos.push([inicio, i]);
+  }
+
+  return intervalos;
+}
+
 /**
  * Divide o texto em segmentos curtos com índices exatos `[inicio, fim]` no texto original,
  * evitando cortes na Web Speech API e permitindo destaque sincronizado no editor.
@@ -176,24 +202,13 @@ export function dividirEmSegmentos(texto: string, maxCaracteres = 240): SpeechSe
   while (matchParagrafo) {
     const paragrafo = matchParagrafo[0];
     const baseParagrafo = matchParagrafo.index;
-    const regexFrase = /[^.!?…]+(?:[.!?…]+["”»)\]]*|$)/g;
-    let matchFrase = regexFrase.exec(paragrafo);
-    let encontrouFrase = false;
 
-    while (matchFrase) {
-      encontrouFrase = true;
-      const inicio = baseParagrafo + matchFrase.index;
-      const fim = inicio + matchFrase[0].length;
-      resultado.push(...quebrarSegmentoLongo(texto, inicio, fim, maxCaracteres));
-      matchFrase = regexFrase.exec(paragrafo);
-    }
-
-    if (!encontrouFrase) {
+    for (const [inicioRel, fimRel] of extrairIntervalosFrases(paragrafo)) {
       resultado.push(
         ...quebrarSegmentoLongo(
           texto,
-          baseParagrafo,
-          baseParagrafo + paragrafo.length,
+          baseParagrafo + inicioRel,
+          baseParagrafo + fimRel,
           maxCaracteres
         )
       );
