@@ -78,7 +78,7 @@
               "src/app/app.config.ts",
               "src/**/*.spec.ts"
             ],
-            "coverageReporters": ["text", "html"],
+            "coverageReporters": ["text", "html", "lcov"],
             "coverageThresholds": {
               "perFile": true,
               "statements": 100,
