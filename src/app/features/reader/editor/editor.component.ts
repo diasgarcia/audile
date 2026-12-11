@@ -6,6 +6,7 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChild
 } from '@angular/core';
 import { SpeechSegment } from '../../../core/models/reading.model';
@@ -49,6 +50,8 @@ export class EditorComponent {
   readonly textoAlterado = output<string>();
   readonly imagemSolta = output<File>();
   readonly pularLeitura = output<number>();
+  protected readonly vazio = signal(true);
+  private emEdicaoNativa = false;
 
   private readonly sincronizarDestaque = effect((onCleanup) => {
     this.aplicarDestaque(this.destaque());
@@ -72,6 +75,7 @@ export class EditorComponent {
 
   definirTexto(texto: string): void {
     this.editorEl().nativeElement.textContent = texto;
+    this.vazio.set(!texto.trim());
   }
 
   focar(): void {
@@ -80,9 +84,14 @@ export class EditorComponent {
 
   limpar(): void {
     const el = this.editorEl().nativeElement;
-    el.textContent = '';
-    this.textoAlterado.emit('');
     el.focus();
+    const sel = this.win.getSelection();
+    const range = el.ownerDocument.createRange();
+    range.selectNodeContents(el);
+    if (!this.executarEdicaoNativa(el, sel, range, 'delete')) {
+      el.textContent = '';
+    }
+    this.emitirTexto(el);
   }
 
   inserirTexto(textoLimpo: string): void {
@@ -110,6 +119,15 @@ export class EditorComponent {
       conteudo = sufixoAtual + textoLimpo;
     }
 
+    el.focus();
+    // Serialize a text node so the browser keeps paragraph breaks in a single undo step.
+    const trecho = el.ownerDocument.createElement('span');
+    trecho.textContent = conteudo;
+    if (this.executarEdicaoNativa(el, sel, range, 'insertHTML', trecho.outerHTML)) {
+      this.emitirTexto(el);
+      return;
+    }
+
     range.deleteContents();
     const textNode = el.ownerDocument.createTextNode(conteudo);
     range.insertNode(textNode);
@@ -117,23 +135,44 @@ export class EditorComponent {
     const novoRange = el.ownerDocument.createRange();
     novoRange.setStartAfter(textNode);
     novoRange.collapse(true);
-    el.focus();
     if (sel) {
       sel.removeAllRanges();
       sel.addRange(novoRange);
     }
 
     el.normalize();
-    this.textoAlterado.emit(lerTextoElemento(el));
+    this.emitirTexto(el);
+  }
+
+  private executarEdicaoNativa(
+    el: HTMLElement,
+    sel: Selection | null,
+    range: Range,
+    comando: 'delete' | 'insertHTML',
+    conteudo?: string
+  ): boolean {
+    const doc = el.ownerDocument;
+    if (!sel || typeof doc.execCommand !== 'function') return false;
+
+    sel.removeAllRanges();
+    sel.addRange(range);
+    this.emEdicaoNativa = true;
+    try {
+      return doc.execCommand(comando, false, conteudo);
+    } finally {
+      this.emEdicaoNativa = false;
+    }
+  }
+
+  private emitirTexto(el: HTMLElement): void {
+    const texto = lerTextoElemento(el);
+    this.vazio.set(!texto.trim());
+    this.textoAlterado.emit(texto);
   }
 
   protected aoDigitar(): void {
-    const el = this.editorEl().nativeElement;
-    const texto = lerTextoElemento(el);
-    if (!texto.trim() && el.innerHTML !== '') {
-      el.textContent = '';
-    }
-    this.textoAlterado.emit(texto);
+    // The native command can fire input synchronously. Its caller emits once.
+    if (!this.emEdicaoNativa) this.emitirTexto(this.editorEl().nativeElement);
   }
 
   protected aoClicar(event: MouseEvent): void {

@@ -100,6 +100,58 @@ describe('EditorComponent', () => {
     expect(editorEl.textContent).toBe('');
   });
 
+  it('registra edições nativas, emite uma vez e não modifica o DOM no desfazer', () => {
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [provideZonelessChangeDetection()]
+    });
+    const fixture = TestBed.createComponent(EditorComponent);
+    const editor = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    const editorComponent = fixture.componentInstance;
+    const alteracoes: string[] = [];
+    editorComponent.textoAlterado.subscribe((texto) => alteracoes.push(texto));
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const anterior = Object.getOwnPropertyDescriptor(document, 'execCommand');
+    const comando = vi.fn((nome: string, _mostrar: boolean, conteudo?: string) => {
+      expect(window.getSelection()!.getRangeAt(0).commonAncestorContainer === editor).toBe(true);
+      editor.innerHTML = '<br>';
+      if (nome === 'insertHTML') editor.innerHTML = conteudo!;
+      editor.dispatchEvent(new Event('input'));
+      return true;
+    });
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: comando });
+    try {
+      editorComponent.definirTexto('Antes');
+      editorComponent.limpar();
+      fixture.detectChanges();
+      expect(editor.classList.contains('vazio')).toBe(true);
+      expect(editor.innerHTML).toBe('<br>');
+      expect(comando).toHaveBeenLastCalledWith('delete', false, undefined);
+      expect(alteracoes).toEqual(['']);
+
+      editorComponent.inserirTexto('Novo <b>literal</b>');
+      expect(comando).toHaveBeenLastCalledWith(
+        'insertHTML', false, '<span>Novo &lt;b&gt;literal&lt;/b&gt;</span>'
+      );
+      expect(editor.querySelector('b')).toBeNull();
+      expect(alteracoes).toEqual(['', 'Novo <b>literal</b>']);
+      editor.innerHTML = '<br>';
+      editor.dispatchEvent(new InputEvent('input', { inputType: 'historyUndo' }));
+      expect(editor.innerHTML).toBe('<br>');
+      expect(alteracoes).toEqual(['', 'Novo <b>literal</b>', '']);
+
+      comando.mockReturnValueOnce(false);
+      editorComponent.inserirTexto('Fallback');
+      expect(editorComponent.obterTexto()).toBe('Fallback');
+      expect(alteracoes.at(-1)).toBe('Fallback');
+    } finally {
+      if (anterior) Object.defineProperty(document, 'execCommand', anterior);
+      else Reflect.deleteProperty(document, 'execCommand');
+      fixture.nativeElement.remove();
+    }
+  });
+
   it('deve aceitar dragover de arquivos e emitir imagemSolta no drop', () => {
     TestBed.configureTestingModule({
       imports: [EditorComponent],
