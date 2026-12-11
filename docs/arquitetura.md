@@ -1,6 +1,6 @@
 # Arquitetura
 
-O **audile** roda inteiramente no navegador com **Angular 21 LTS** em arquitetura *standalone* e detecção de mudanças `OnPush` (preparada para modo zoneless em testes). Não há backend nem envio de texto ou imagens para servidores da aplicação.
+O **audile** roda inteiramente no navegador com **Angular 22** em arquitetura *standalone* e detecção de mudanças `OnPush` (preparada para modo zoneless em testes). Não há backend nem envio de texto ou imagens para servidores da aplicação.
 
 ## Fluxo de componentes e serviços
 
