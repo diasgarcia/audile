@@ -262,4 +262,68 @@ describe('EditorComponent', () => {
       fixture.nativeElement.remove();
     }
   });
+
+  it('deve rolar suavemente apenas quando o trecho destacado sair da área visível', () => {
+    const scrollTo = vi.fn();
+    let innerHeight = 800;
+    const fakeWin = {
+      getSelection: () => window.getSelection(),
+      scrollTo,
+      get innerHeight(): number {
+        return innerHeight;
+      },
+      scrollY: 200
+    } as unknown as Window;
+
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: WINDOW_TOKEN, useValue: fakeWin }
+      ]
+    });
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    component.definirTexto('Primeira frase longa para acompanhar rolagem.');
+    fixture.detectChanges();
+
+    let rectAtual = { top: 300, bottom: 330, width: 120, height: 30 } as DOMRect;
+    const protoRange = Range.prototype as unknown as Record<string, unknown>;
+    const originalRect = protoRange['getBoundingClientRect'];
+    protoRange['getBoundingClientRect'] = vi.fn(() => rectAtual);
+
+    try {
+      // Dentro da área visível -> não rola
+      fixture.componentRef.setInput('destaque', { texto: 'Primeira', inicio: 0, fim: 8 });
+      fixture.detectChanges();
+      expect(scrollTo).not.toHaveBeenCalled();
+
+      // Abaixo do limite inferior (atrás do dock) -> rola suavemente
+      rectAtual = { top: 720, bottom: 750, width: 120, height: 30 } as DOMRect;
+      fixture.componentRef.setInput('destaque', { texto: 'frase', inicio: 9, fim: 14 });
+      fixture.detectChanges();
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 616, behavior: 'smooth' });
+
+      // Acima da margem superior -> rola suavemente respeitando mínimo 0
+      rectAtual = { top: 20, bottom: 50, width: 120, height: 30 } as DOMRect;
+      fixture.componentRef.setInput('destaque', { texto: 'longa', inicio: 15, fim: 20 });
+      fixture.detectChanges();
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'smooth' });
+
+      // Retângulo zerado ou viewport sem altura -> não rola
+      rectAtual = { top: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
+      fixture.componentRef.setInput('destaque', { texto: 'para', inicio: 21, fim: 25 });
+      fixture.detectChanges();
+      innerHeight = 0;
+      fixture.componentRef.setInput('destaque', { texto: 'acompanhar', inicio: 26, fim: 36 });
+      fixture.detectChanges();
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    } finally {
+      if (originalRect === undefined) {
+        delete protoRange['getBoundingClientRect'];
+      } else {
+        protoRange['getBoundingClientRect'] = originalRect;
+      }
+    }
+  });
 });

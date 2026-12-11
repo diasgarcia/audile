@@ -12,6 +12,9 @@ import { SpeechSegment } from '../../../core/models/reading.model';
 import { WINDOW_TOKEN } from '../../../core/tokens/browser.tokens';
 
 const NOME_HIGHLIGHT_LEITURA = 'audile-leitura';
+const MARGEM_SUPERIOR_SCROLL = 64;
+const MARGEM_INFERIOR_SCROLL = 112;
+const FATOR_POSICAO_LEITURA = 0.38;
 
 type WindowComHighlight = Window & {
   readonly CSS?: {
@@ -160,12 +163,9 @@ export class EditorComponent {
   private aplicarDestaque(segmento: SpeechSegment | null): void {
     const highlights = this.win.CSS?.highlights;
     const HighlightCtor = this.win.Highlight;
-    if (!highlights || typeof HighlightCtor !== 'function') {
-      return;
-    }
 
     if (!segmento) {
-      highlights.delete(NOME_HIGHLIGHT_LEITURA);
+      highlights?.delete(NOME_HIGHLIGHT_LEITURA);
       return;
     }
 
@@ -175,11 +175,39 @@ export class EditorComponent {
       segmento.fim
     );
     if (!range) {
-      highlights.delete(NOME_HIGHLIGHT_LEITURA);
+      highlights?.delete(NOME_HIGHLIGHT_LEITURA);
       return;
     }
 
-    highlights.set(NOME_HIGHLIGHT_LEITURA, new HighlightCtor(range));
+    if (highlights && typeof HighlightCtor === 'function') {
+      highlights.set(NOME_HIGHLIGHT_LEITURA, new HighlightCtor(range));
+    }
+
+    this.rolarParaTrechoSeNecessario(range);
+  }
+
+  private rolarParaTrechoSeNecessario(range: Range): void {
+    if (
+      typeof this.win.scrollTo !== 'function' ||
+      typeof range.getBoundingClientRect !== 'function' ||
+      this.win.innerHeight <= 0
+    ) {
+      return;
+    }
+
+    const rect = range.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
+
+    const foraDaAreaVisivel =
+      rect.top < MARGEM_SUPERIOR_SCROLL ||
+      rect.bottom > this.win.innerHeight - MARGEM_INFERIOR_SCROLL;
+    if (!foraDaAreaVisivel) return;
+
+    const destino = Math.max(
+      0,
+      this.win.scrollY + rect.top - this.win.innerHeight * FATOR_POSICAO_LEITURA
+    );
+    this.win.scrollTo({ top: destino, behavior: 'smooth' });
   }
 
   private limparDestaque(): void {
