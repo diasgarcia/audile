@@ -37,12 +37,11 @@ function criarSetupPdf(opcoes: {
   const destroy = vi.fn(async () => undefined);
   const documento: PdfDocumentLike = {
     numPages: opcoes.paginas.length,
-    getPage: vi.fn(async (n: number) => opcoes.paginas[n - 1]!),
-    destroy
+    getPage: vi.fn(async (n: number) => opcoes.paginas[n - 1]!)
   };
   const pdfjs: PdfJsApi = {
     GlobalWorkerOptions: { workerSrc: '' },
-    getDocument: vi.fn(() => ({ promise: Promise.resolve(documento) }))
+    getDocument: vi.fn(() => ({ promise: Promise.resolve(documento), destroy }))
   };
   const loader = vi.fn(async () => pdfjs);
   const ocrMock = {
