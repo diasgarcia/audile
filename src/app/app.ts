@@ -126,12 +126,27 @@ export class AppComponent implements AfterViewInit {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       event.preventDefault();
       this.aoAlternarLeitura();
-    } else if (event.key === 'Escape') {
+      return;
+    }
+
+    if (event.key === 'Escape') {
       if (this.speech.estado() !== 'idle') {
         this.speech.parar();
       } else {
         this.limparTudo();
       }
+      return;
+    }
+
+    if (
+      this.speech.estado() !== 'idle' &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+    ) {
+      event.preventDefault();
+      this.speech.navegarSegmento(event.key === 'ArrowLeft' ? -1 : 1);
     }
   }
 

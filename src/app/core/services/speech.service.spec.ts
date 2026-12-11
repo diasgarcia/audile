@@ -210,6 +210,7 @@ describe('SpeechService', () => {
     expect(service.iniciar('   ')).toBe(false);
     expect(service.pausarOuRetomar()).toBe('idle');
     expect(service.pularParaOffset(10)).toBe(false);
+    expect(service.navegarSegmento(1)).toBe(false);
 
     service.iniciar('Primeira frase. Segunda frase. Terceira frase.');
     expect(service.estado()).toBe('playing');
@@ -367,5 +368,35 @@ describe('SpeechService', () => {
 
     expect(release).toHaveBeenCalledTimes(1);
     expect(doc.removeEventListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
+  });
+
+  it('deve navegar para a frase anterior e próxima respeitando os limites do texto', () => {
+    const { service } = criarMockSpeechEnv([{ lang: 'pt-BR', name: 'Francisca' }]);
+    service.iniciar('Primeira frase. Segunda frase. Terceira frase.');
+
+    const inicioLimitado = service.navegarSegmento(-1);
+    const segInicio = service.segmentoAtual()?.texto;
+    const avancou = service.navegarSegmento(1);
+    const segMeio = service.segmentoAtual()?.texto;
+    service.pausarOuRetomar();
+    const avancouPausado = service.navegarSegmento(1);
+    const segFim = service.segmentoAtual()?.texto;
+    const estadoAposPausa = service.estado();
+    const fimLimitado = service.navegarSegmento(1);
+    const segFimLimitado = service.segmentoAtual()?.texto;
+    const voltou = service.navegarSegmento(-1);
+    const segVoltou = service.segmentoAtual()?.texto;
+
+    expect(inicioLimitado).toBe(true);
+    expect(segInicio).toBe('Primeira frase.');
+    expect(avancou).toBe(true);
+    expect(segMeio).toBe('Segunda frase.');
+    expect(avancouPausado).toBe(true);
+    expect(segFim).toBe('Terceira frase.');
+    expect(estadoAposPausa).toBe('playing');
+    expect(fimLimitado).toBe(true);
+    expect(segFimLimitado).toBe('Terceira frase.');
+    expect(voltou).toBe(true);
+    expect(segVoltou).toBe('Segunda frase.');
   });
 });
