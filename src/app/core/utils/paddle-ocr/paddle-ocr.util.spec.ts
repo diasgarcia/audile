@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OcrTextBox } from '../models/reading.model';
+import { OcrTextBox } from '../../models/reading.model';
 import {
   calcularDimensoesDet,
   criarTensorDet,

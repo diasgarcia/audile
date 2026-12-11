@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { IDIOMA_PADRAO, ReadingLanguageCode, ReadingSpeed } from '../models/reading.model';
-import { LOCAL_STORAGE_TOKEN } from '../tokens/browser.tokens';
-import { ehIdiomaValido, ehVelocidadeValida } from '../utils/text.util';
+import { IDIOMA_PADRAO, ReadingLanguageCode, ReadingSpeed } from '../../models/reading.model';
+import { LOCAL_STORAGE_TOKEN } from '../../tokens/browser.tokens';
+import { ehIdiomaValido, ehVelocidadeValida } from '../../utils/text/text.util';
 
 const STORAGE_TEXT_KEY = 'audile:texto';
 const STORAGE_SPEED_KEY = 'audile:velocidade';

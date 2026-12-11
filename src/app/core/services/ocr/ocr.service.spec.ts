@@ -7,19 +7,19 @@ import {
   OnnxInferenceSession,
   OnnxRuntimeApi,
   OnnxTensor
-} from '../models/reading.model';
+} from '../../models/reading.model';
 import {
   IMAGE_PREPROCESSOR_TOKEN,
   OCR_ASSET_FETCHER_TOKEN,
   OCR_IDLE_TIMEOUT_MS,
   OCR_WORKER_FACTORY_TOKEN,
   ONNX_RUNTIME_LOADER_TOKEN
-} from '../tokens/browser.tokens';
+} from '../../tokens/browser.tokens';
 import {
   PADDLE_DET_MODEL_URL,
   PADDLE_DICT_URL,
   PADDLE_REC_MODEL_URL
-} from '../utils/paddle-ocr.util';
+} from '../../utils/paddle-ocr/paddle-ocr.util';
 import { OcrService } from './ocr.service';
 
 const VINTE_CINCO_MINUTOS_MS = 25 * 60 * 1000;

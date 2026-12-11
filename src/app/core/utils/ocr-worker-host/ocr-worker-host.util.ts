@@ -3,12 +3,12 @@ import {
   OcrWorkerRequest,
   OcrWorkerResponse,
   OnnxRuntimeLoader
-} from '../models/reading.model';
+} from '../../models/reading.model';
 import {
   criarMotorPaddleOcr,
   MotorPaddleOcr,
   reconhecerRgbaComPaddle
-} from './paddle-ocr.util';
+} from '../paddle-ocr/paddle-ocr.util';
 
 export interface EscopoWorkerOcr {
   onmessage: ((event: MessageEvent<OcrWorkerRequest>) => void) | null;

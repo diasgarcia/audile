@@ -8,7 +8,7 @@ import {
   signal
 } from '@angular/core';
 import { PdfInfo, PdfPageRange } from '../../../core/models/reading.model';
-import { MAX_PAGINAS_OCR_PDF } from '../../../core/services/pdf.service';
+import { MAX_PAGINAS_OCR_PDF } from '../../../core/services/pdf/pdf.service';
 
 @Component({
   selector: 'app-pdf-range',

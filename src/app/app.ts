@@ -13,17 +13,17 @@ import {
   ReadingLanguageCode,
   VELOCIDADES_LEITURA
 } from './core/models/reading.model';
-import { OcrService } from './core/services/ocr.service';
+import { OcrService } from './core/services/ocr/ocr.service';
 import {
   ehArquivoPdf,
   MAX_PAGINAS_DIRETO_PDF,
   PdfService
-} from './core/services/pdf.service';
-import { SpeechService } from './core/services/speech.service';
-import { StatusService } from './core/services/status.service';
-import { StorageService } from './core/services/storage.service';
+} from './core/services/pdf/pdf.service';
+import { SpeechService } from './core/services/speech/speech.service';
+import { StatusService } from './core/services/status/status.service';
+import { StorageService } from './core/services/storage/storage.service';
 import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
-import { calcularEstatisticas, obterConfigIdioma, tratarTexto } from './core/utils/text.util';
+import { calcularEstatisticas, obterConfigIdioma, tratarTexto } from './core/utils/text/text.util';
 import { EditorComponent } from './features/reader/editor/editor.component';
 import { ImageCropperComponent } from './features/reader/image-cropper/image-cropper.component';
 import { PdfRangeComponent } from './features/reader/pdf-range/pdf-range.component';

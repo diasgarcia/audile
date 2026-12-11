@@ -3,20 +3,20 @@ import {
   OcrWorkerLike,
   OcrWorkerResponse,
   PreprocessedImage
-} from '../models/reading.model';
+} from '../../models/reading.model';
 import {
   IMAGE_PREPROCESSOR_TOKEN,
   OCR_ASSET_FETCHER_TOKEN,
   OCR_IDLE_TIMEOUT_MS,
   OCR_WORKER_FACTORY_TOKEN,
   ONNX_RUNTIME_LOADER_TOKEN
-} from '../tokens/browser.tokens';
+} from '../../tokens/browser.tokens';
 import {
   criarMotorPaddleOcr,
   encerrarMotorPaddleOcr,
   MotorPaddleOcr,
   reconhecerRgbaComPaddle
-} from '../utils/paddle-ocr.util';
+} from '../../utils/paddle-ocr/paddle-ocr.util';
 
 @Injectable({ providedIn: 'root' })
 export class OcrService implements OnDestroy {

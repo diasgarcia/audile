@@ -6,9 +6,9 @@ import {
   PdfJsApi,
   PdfPageLike,
   PdfTextItemLike
-} from '../models/reading.model';
-import { PDF_JS_LOADER_TOKEN } from '../tokens/browser.tokens';
-import { OcrService } from './ocr.service';
+} from '../../models/reading.model';
+import { PDF_JS_LOADER_TOKEN } from '../../tokens/browser.tokens';
+import { OcrService } from '../ocr/ocr.service';
 import { ehArquivoPdf, extrairTextoDaPagina, PdfService } from './pdf.service';
 
 function criarPaginaMock(itens: readonly PdfTextItemLike[]): PdfPageLike {

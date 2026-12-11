@@ -1,4 +1,4 @@
-import { PreprocessedImage } from '../models/reading.model';
+import { PreprocessedImage } from '../../models/reading.model';
 
 const PADDING = 20;
 const MAX_DIM = 2400;

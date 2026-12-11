@@ -10,13 +10,13 @@ import {
   PdfJsLoader,
   WakeLockApi
 } from '../models/reading.model';
-import { preprocessarImagemParaOcr } from '../utils/image-preprocessor.util';
+import { preprocessarImagemParaOcr } from '../utils/image-preprocessor/image-preprocessor.util';
 import {
   buscarAssetOcrComCache,
   importarOnnxRuntime,
   ModuloOnnxRuntime,
   resolverModuloOnnxRuntime
-} from '../utils/paddle-ocr.util';
+} from '../utils/paddle-ocr/paddle-ocr.util';
 
 export { buscarAssetOcrComCache, importarOnnxRuntime, resolverModuloOnnxRuntime };
 export type { ModuloOnnxRuntime };

@@ -7,13 +7,13 @@ import {
   SpeechSegment,
   SpeechState,
   WakeLockSentinelLike
-} from '../models/reading.model';
+} from '../../models/reading.model';
 import {
   SPEECH_SYNTHESIS_TOKEN,
   WAKE_LOCK_TOKEN,
   WINDOW_TOKEN
-} from '../tokens/browser.tokens';
-import { dividirEmSegmentos, obterConfigIdioma } from '../utils/text.util';
+} from '../../tokens/browser.tokens';
+import { dividirEmSegmentos, obterConfigIdioma } from '../../utils/text/text.util';
 
 const BUFFER_PRE_ENFILEIRAMENTO = 2;
 
