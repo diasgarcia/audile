@@ -4,6 +4,7 @@ import { OnnxRuntimeApi } from '../models/reading.model';
 import { ORT_WASM_CDN_PATH, PADDLE_OCR_CACHE_NAME } from '../utils/paddle-ocr.util';
 import {
   buscarAssetOcrComCache,
+  criarWorkerOcrPadrao,
   IMAGE_PREPROCESSOR_TOKEN,
   importarOnnxRuntime,
   LOCAL_STORAGE_TOKEN,
@@ -13,6 +14,7 @@ import {
   OCR_ASSET_FETCHER_TOKEN,
   OCR_IDLE_TIMEOUT_DEFAULT_MS,
   OCR_IDLE_TIMEOUT_MS,
+  OCR_WORKER_FACTORY_TOKEN,
   ONNX_RUNTIME_LOADER_TOKEN,
   resolverModuloOnnxRuntime,
   SPEECH_SYNTHESIS_TOKEN,
@@ -38,6 +40,7 @@ describe('browser.tokens', () => {
     const wakeLock = TestBed.inject(WAKE_LOCK_TOKEN);
     const loader = TestBed.inject(ONNX_RUNTIME_LOADER_TOKEN);
     const fetcher = TestBed.inject(OCR_ASSET_FETCHER_TOKEN);
+    const workerFactory = TestBed.inject(OCR_WORKER_FACTORY_TOKEN);
     const timeout = TestBed.inject(OCR_IDLE_TIMEOUT_MS);
     const preprocessor = TestBed.inject(IMAGE_PREPROCESSOR_TOKEN);
 
@@ -47,6 +50,7 @@ describe('browser.tokens', () => {
     expect(wakeLock).toBeNull();
     expect(loader).toBe(importarOnnxRuntime);
     expect(typeof fetcher).toBe('function');
+    expect(workerFactory()).toBeNull();
     expect(timeout).toBe(OCR_IDLE_TIMEOUT_DEFAULT_MS);
     expect(typeof preprocessor).toBe('function');
   });
@@ -123,6 +127,34 @@ describe('browser.tokens', () => {
     expect(() => resolverModuloOnnxRuntime({})).toThrow(
       'Não foi possível inicializar o motor de OCR.'
     );
+  });
+
+  it('deve criar Worker de OCR quando suportado e retornar null quando indisponível', () => {
+    const instancias: { url: URL; opcoes: WorkerOptions }[] = [];
+    class WorkerMock {
+      onmessage = null;
+      onerror = null;
+      postMessage = vi.fn();
+      terminate = vi.fn();
+
+      constructor(url: URL, opcoes: WorkerOptions) {
+        instancias.push({ url, opcoes });
+      }
+    }
+    const workerGlobalOriginal = globalThis.Worker;
+    (globalThis as { Worker?: typeof Worker }).Worker = WorkerMock as unknown as typeof Worker;
+
+    try {
+      const criado = criarWorkerOcrPadrao();
+      (globalThis as { Worker?: typeof Worker }).Worker = undefined;
+      const semSuporte = criarWorkerOcrPadrao();
+
+      expect(criado).toBeInstanceOf(WorkerMock);
+      expect(instancias[0]?.opcoes).toEqual({ type: 'module' });
+      expect(semSuporte).toBeNull();
+    } finally {
+      (globalThis as { Worker?: typeof Worker }).Worker = workerGlobalOriginal;
+    }
   });
 
   it('deve buscar assets de OCR usando Cache API com fallback seguro para rede e erros', async () => {

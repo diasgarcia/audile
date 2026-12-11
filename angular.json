@@ -20,6 +20,7 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.app.json",
+            "webWorkerTsConfig": "tsconfig.worker.json",
             "inlineStyleLanguage": "scss",
             "assets": [
               {
@@ -76,7 +77,8 @@
             "coverageExclude": [
               "src/main.ts",
               "src/app/app.config.ts",
-              "src/**/*.spec.ts"
+              "src/**/*.spec.ts",
+              "src/**/*.worker.ts"
             ],
             "coverageReporters": ["text", "html", "lcov"],
             "coverageThresholds": {
