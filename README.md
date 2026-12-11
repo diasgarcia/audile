@@ -9,6 +9,8 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-8957e5?style=flat-square&labelColor=242428" alt="license GPL-3.0" /></a>
     <a href="docs/arquitetura.md"><img src="https://img.shields.io/badge/angular-21%20LTS-dd0031?style=flat-square&labelColor=242428" alt="angular 21 LTS" /></a>
     <a href="public/manifest.webmanifest"><img src="https://img.shields.io/badge/offline-PWA-3fb950?style=flat-square&labelColor=242428" alt="offline PWA" /></a>
+    <a href="https://sonarcloud.io/summary/new_code?id=diasgarcia_audile"><img src="https://sonarcloud.io/api/project_badges/measure?project=diasgarcia_audile&metric=alert_status" alt="Quality Gate Status" /></a>
+    <a href="https://sonarcloud.io/summary/new_code?id=diasgarcia_audile"><img src="https://sonarcloud.io/api/project_badges/measure?project=diasgarcia_audile&metric=coverage" alt="Coverage" /></a>
   </p>
 
   <p>
