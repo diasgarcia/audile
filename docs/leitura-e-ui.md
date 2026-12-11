@@ -2,7 +2,7 @@
 
 ## Tratamento ao colar (`tratarTexto`)
 
-Antes de inserir qualquer texto colado ou devolvido pelo OCR no editor, [`tratarTexto`](../src/app/core/utils/text.util.ts) aplica em sequência:
+Antes de inserir qualquer texto colado ou devolvido pelo OCR no editor, [`tratarTexto`](../src/app/core/utils/text/text.util.ts) aplica em sequência:
 
 1. Remoção de caracteres nulos (`\u0000`), soft hyphens (`\u00AD`) e normalização de `\r\n` e espaços não quebráveis (`\u00A0`).
 2. Substituição de ligaduras tipográficas (`ﬁ`, `ﬂ`, `ﬀ`, `ﬃ`, `ﬄ`).

@@ -6,9 +6,9 @@ import {
   PdfPageLike,
   PdfPageRange,
   PdfTextItemLike
-} from '../models/reading.model';
-import { PDF_JS_LOADER_TOKEN } from '../tokens/browser.tokens';
-import { OcrService } from './ocr.service';
+} from '../../models/reading.model';
+import { PDF_JS_LOADER_TOKEN } from '../../tokens/browser.tokens';
+import { OcrService } from '../ocr/ocr.service';
 
 export const MAX_PAGINAS_DIRETO_PDF = 15;
 export const MAX_PAGINAS_OCR_PDF = 20;

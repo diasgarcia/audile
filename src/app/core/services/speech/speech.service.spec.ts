@@ -1,12 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { WakeLockApi, WakeLockSentinelLike } from '../models/reading.model';
+import { WakeLockApi, WakeLockSentinelLike } from '../../models/reading.model';
 import {
   SPEECH_SYNTHESIS_TOKEN,
   WAKE_LOCK_TOKEN,
   WINDOW_TOKEN
-} from '../tokens/browser.tokens';
+} from '../../tokens/browser.tokens';
 import { SpeechService } from './speech.service';
 
 interface MockUtteranceInstance {

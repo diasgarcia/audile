@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { LOCAL_STORAGE_TOKEN } from '../tokens/browser.tokens';
+import { LOCAL_STORAGE_TOKEN } from '../../tokens/browser.tokens';
 import { StorageService } from './storage.service';
 
 describe('StorageService', () => {

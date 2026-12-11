@@ -6,7 +6,7 @@ import {
   SpeechSegment,
   TextStats,
   VELOCIDADES_LEITURA
-} from '../models/reading.model';
+} from '../../models/reading.model';
 
 const LIGADURAS: Readonly<Record<string, string>> = {
   'ﬁ': 'fi',

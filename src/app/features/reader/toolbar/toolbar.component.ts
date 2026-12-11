@@ -14,7 +14,7 @@ import {
   ReadingSpeed,
   SpeechState
 } from '../../../core/models/reading.model';
-import { obterConfigIdioma } from '../../../core/utils/text.util';
+import { obterConfigIdioma } from '../../../core/utils/text/text.util';
 
 @Component({
   selector: 'app-toolbar',

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { OnnxRuntimeApi } from '../models/reading.model';
-import { ORT_WASM_CDN_PATH, PADDLE_OCR_CACHE_NAME } from '../utils/paddle-ocr.util';
+import { ORT_WASM_CDN_PATH, PADDLE_OCR_CACHE_NAME } from '../utils/paddle-ocr/paddle-ocr.util';
 import {
   buscarAssetOcrComCache,
   criarWorkerOcrPadrao,

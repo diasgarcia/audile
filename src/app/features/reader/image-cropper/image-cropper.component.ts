@@ -18,7 +18,7 @@ import {
   exportarImagemRecortada,
   RECORTE_COMPLETO,
   rotacionarRecorte90
-} from '../../../core/utils/image-crop.util';
+} from '../../../core/utils/image-crop/image-crop.util';
 
 type WindowComUrl = Window & { readonly URL: typeof URL };
 

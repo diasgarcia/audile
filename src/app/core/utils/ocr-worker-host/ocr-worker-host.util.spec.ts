@@ -5,9 +5,9 @@ import {
   OnnxInferenceSession,
   OnnxRuntimeApi,
   OnnxTensor
-} from '../models/reading.model';
+} from '../../models/reading.model';
 import { EscopoWorkerOcr, registrarManipuladorWorkerOcr } from './ocr-worker-host.util';
-import { PADDLE_DICT_URL } from './paddle-ocr.util';
+import { PADDLE_DICT_URL } from '../paddle-ocr/paddle-ocr.util';
 
 function criarOrtWorkerMock() {
   const mapaVazio = new Float32Array(32 * 32);

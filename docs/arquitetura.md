@@ -51,19 +51,23 @@ flowchart LR
         ├── core/
         │   ├── models/reading.model.ts
         │   ├── tokens/browser.tokens.{ts,spec.ts}
+        │   ├── workers/ocr.worker.ts
         │   ├── utils/
-        │   │   ├── image-crop.util.{ts,spec.ts}
-        │   │   ├── image-preprocessor.util.{ts,spec.ts}
-        │   │   ├── paddle-ocr.util.{ts,spec.ts}
-        │   │   └── text.util.{ts,spec.ts}
+        │   │   ├── image-crop/image-crop.util.{ts,spec.ts}
+        │   │   ├── image-preprocessor/image-preprocessor.util.{ts,spec.ts}
+        │   │   ├── ocr-worker-host/ocr-worker-host.util.{ts,spec.ts}
+        │   │   ├── paddle-ocr/paddle-ocr.util.{ts,spec.ts}
+        │   │   └── text/text.util.{ts,spec.ts}
         │   └── services/
-        │       ├── ocr.service.{ts,spec.ts}
-        │       ├── speech.service.{ts,spec.ts}
-        │       ├── status.service.{ts,spec.ts}
-        │       └── storage.service.{ts,spec.ts}
+        │       ├── ocr/ocr.service.{ts,spec.ts}
+        │       ├── pdf/pdf.service.{ts,spec.ts}
+        │       ├── speech/speech.service.{ts,spec.ts}
+        │       ├── status/status.service.{ts,spec.ts}
+        │       └── storage/storage.service.{ts,spec.ts}
         └── features/reader/
             ├── editor/editor.component.{ts,html,scss,spec.ts}
             ├── image-cropper/image-cropper.component.{ts,html,scss,spec.ts}
+            ├── pdf-range/pdf-range.component.{ts,html,scss,spec.ts}
             ├── status-bar/status-bar.component.{ts,html,scss,spec.ts}
             └── toolbar/toolbar.component.{ts,html,scss,spec.ts}
 ```

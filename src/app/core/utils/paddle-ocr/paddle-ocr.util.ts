@@ -5,7 +5,7 @@ import {
   OnnxInferenceSession,
   OnnxRuntimeApi,
   OnnxRuntimeLoader
-} from '../models/reading.model';
+} from '../../models/reading.model';
 
 export const PADDLE_DET_MODEL_URL =
   'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/detection/v3/det.onnx';
