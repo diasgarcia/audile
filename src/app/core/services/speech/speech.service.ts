@@ -280,7 +280,11 @@ export class SpeechService implements OnDestroy {
   private falarSegmento(idSessao: number, indice: number): void {
     const segmento = this.filasSegmentos[indice]!;
     const UtteranceCtor = this.UtteranceCtor!;
-    const utterance = new UtteranceCtor(segmento.texto);
+    const textoFala =
+      segmento.texto.endsWith('.') && !segmento.texto.endsWith('..')
+        ? segmento.texto.slice(0, -1)
+        : segmento.texto;
+    const utterance = new UtteranceCtor(textoFala);
     const voz = this.vozSelecionada ?? this.atualizarVoz();
 
     if (voz) {
