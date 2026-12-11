@@ -6,6 +6,7 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChild
 } from '@angular/core';
 import { SpeechSegment } from '../../../core/models/reading.model';
@@ -31,6 +32,12 @@ type DocumentComCaret = Document & {
   readonly caretRangeFromPoint?: (x: number, y: number) => Range | null;
 };
 
+type ComandoEdicaoNativa = 'delete' | 'insertText';
+
+interface ExecutorEdicaoNativa {
+  execCommand?(commandId: ComandoEdicaoNativa, showUI?: boolean, value?: string): boolean;
+}
+
 function lerTextoElemento(el: HTMLElement): string {
   const bruto = typeof el.innerText === 'string' ? el.innerText : el.textContent!;
   return bruto.replace(/\r\n?/g, '\n');
@@ -52,6 +59,9 @@ export class EditorComponent {
   readonly textoAlterado = output<string>();
   readonly imagemSolta = output<File>();
   readonly pularLeitura = output<number>();
+
+  protected readonly vazio = signal(true);
+  private emEdicaoNativa = false;
 
   private readonly sincronizarDestaque = effect((onCleanup) => {
     this.aplicarDestaque(this.destaque());
@@ -75,6 +85,7 @@ export class EditorComponent {
 
   definirTexto(texto: string): void {
     this.editorEl().nativeElement.textContent = texto;
+    this.vazio.set(!texto.trim());
   }
 
   focar(): void {
@@ -83,9 +94,16 @@ export class EditorComponent {
 
   limpar(): void {
     const el = this.editorEl().nativeElement;
-    el.textContent = '';
-    this.textoAlterado.emit('');
     el.focus();
+    const sel = this.win.getSelection();
+    const range = el.ownerDocument.createRange();
+    range.selectNodeContents(el);
+
+    if (!this.executarComandoEdicao(el, sel, range, 'delete')) {
+      el.textContent = '';
+    }
+
+    this.emitirTexto(el);
   }
 
   inserirTexto(textoLimpo: string): void {
@@ -113,6 +131,12 @@ export class EditorComponent {
       conteudo = sufixoAtual + textoLimpo;
     }
 
+    el.focus();
+    if (this.executarComandoEdicao(el, sel, range, 'insertText', conteudo)) {
+      this.emitirTexto(el);
+      return;
+    }
+
     range.deleteContents();
     const textNode = el.ownerDocument.createTextNode(conteudo);
     range.insertNode(textNode);
@@ -120,23 +144,18 @@ export class EditorComponent {
     const novoRange = el.ownerDocument.createRange();
     novoRange.setStartAfter(textNode);
     novoRange.collapse(true);
-    el.focus();
     if (sel) {
       sel.removeAllRanges();
       sel.addRange(novoRange);
     }
 
     el.normalize();
-    this.textoAlterado.emit(lerTextoElemento(el));
+    this.emitirTexto(el);
   }
 
   protected aoDigitar(): void {
-    const el = this.editorEl().nativeElement;
-    const texto = lerTextoElemento(el);
-    if (!texto.trim() && el.innerHTML !== '') {
-      el.textContent = '';
-    }
-    this.textoAlterado.emit(texto);
+    if (this.emEdicaoNativa) return;
+    this.emitirTexto(this.editorEl().nativeElement);
   }
 
   protected aoClicar(event: MouseEvent): void {
@@ -272,6 +291,34 @@ export class EditorComponent {
     antes.selectNodeContents(el);
     antes.setEnd(node, offset);
     return antes.toString().length;
+  }
+
+  private executarComandoEdicao(
+    el: HTMLElement,
+    sel: Selection | null,
+    range: Range,
+    comando: ComandoEdicaoNativa,
+    conteudo?: string
+  ): boolean {
+    const executor = el.ownerDocument as unknown as ExecutorEdicaoNativa;
+    if (!sel || typeof executor.execCommand !== 'function') {
+      return false;
+    }
+
+    sel.removeAllRanges();
+    sel.addRange(range);
+    this.emEdicaoNativa = true;
+    try {
+      return executor.execCommand(comando, false, conteudo);
+    } finally {
+      this.emEdicaoNativa = false;
+    }
+  }
+
+  private emitirTexto(el: HTMLElement): void {
+    const texto = lerTextoElemento(el);
+    this.vazio.set(!texto.trim());
+    this.textoAlterado.emit(texto);
   }
 
   private estaNoFinal(el: HTMLElement, range: Range): boolean {

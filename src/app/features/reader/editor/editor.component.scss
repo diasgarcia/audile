@@ -12,7 +12,7 @@
   white-space: pre-wrap;
   word-wrap: break-word;
 
-  &:empty::before {
+  &.vazio::before {
     content: attr(data-placeholder);
     color: var(--text-placeholder);
     pointer-events: none;
