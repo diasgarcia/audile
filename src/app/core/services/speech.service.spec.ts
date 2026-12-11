@@ -81,6 +81,42 @@ function criarMockSpeechEnv(vozesIniciais: Partial<SpeechSynthesisVoice>[] = [])
 }
 
 describe('SpeechService', () => {
+  it('desloca o destaque, limita as extremidades e mantém o estado pausado', () => {
+    const { service, synth, utterances } = criarMockSpeechEnv();
+    service.navegarSegmento(1);
+    expect(service.segmentoAtual()).toBeNull();
+
+    service.iniciar('Primeira frase. Segunda frase. Terceira frase.');
+    const chamadasIniciais = synth.cancel.mock.calls.length;
+    service.navegarSegmento(-1);
+    expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
+    expect(synth.cancel).toHaveBeenCalledTimes(chamadasIniciais);
+
+    service.navegarSegmento(1);
+    expect(service.segmentoAtual()?.texto).toBe('Segunda frase.');
+    expect(synth.cancel).toHaveBeenCalledTimes(chamadasIniciais + 1);
+    expect(utterances[2]?.text).toBe('Segunda frase.');
+    utterances[0]?.onstart?.();
+    utterances[0]?.onend?.();
+    expect(service.segmentoAtual()?.texto).toBe('Segunda frase.');
+    expect(service.estado()).toBe('playing');
+
+    service.pausarOuRetomar();
+    const tamanhoFila = utterances.length;
+    service.navegarSegmento(1);
+    service.navegarSegmento(1);
+    expect(service.segmentoAtual()?.texto).toBe('Terceira frase.');
+    service.navegarSegmento(-1);
+    service.navegarSegmento(-1);
+    expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
+    expect(service.estado()).toBe('paused');
+    expect(utterances).toHaveLength(tamanhoFila);
+
+    service.pausarOuRetomar();
+    expect(utterances[tamanhoFila]?.text).toBe('Primeira frase.');
+    expect(service.estado()).toBe('playing');
+  });
+
   it('deve informar indisponibilidade quando SpeechSynthesis não existir', () => {
     TestBed.configureTestingModule({
       providers: [

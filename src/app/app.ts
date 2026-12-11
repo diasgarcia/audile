@@ -132,6 +132,20 @@ export class AppComponent implements AfterViewInit {
       } else {
         this.limparTudo();
       }
+    } else if (
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+      this.speech.estado() !== 'idle' &&
+      !event.defaultPrevented &&
+      !event.isComposing &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !(event.target instanceof Element &&
+        event.target.closest('input, select, textarea, [contenteditable="true"]'))
+    ) {
+      event.preventDefault();
+      this.speech.navegarSegmento(event.key === 'ArrowLeft' ? -1 : 1);
     }
   }
 

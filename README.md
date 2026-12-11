@@ -46,6 +46,7 @@ Cole trechos de PDFs e e-books, jogue um print ou fotografe a página de um livr
 | Ler print, foto ou câmera | Arrastar no editor ou `⋮ → Imagem / Câmera` | Abre recorte/rotação, pré-processa e anexa como novo parágrafo |
 | Reproduzir / Pausar | `Ctrl + Enter` ou `▶` / `⏸` | Inicia (a partir do cursor/seleção) ou pausa o player embutido |
 | Pular durante a leitura | 1 toque / clique no trecho | Pula direto para a frase tocada sem abrir o teclado no celular |
+| Voltar / avançar frase | `←` / `→` durante a leitura | Move o destaque para a frase anterior ou seguinte, mantendo a pausa se estiver pausado |
 | Velocidade | `1x` .. `2x` | Ajusta o ritmo e reinicia a frase atual na nova taxa |
 | Idioma | `⋮ → 🌐` | Expande a grade no próprio card e troca voz TTS + `lang` |
 | Parar leitura / Limpar | `Esc` (1º para, 2º limpa) ou `⋮ → Lixeira` | Para a fala mantendo o texto; pressionar `Esc` novamente limpa o editor |

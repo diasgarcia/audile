@@ -96,6 +96,19 @@ export class SpeechService implements OnDestroy {
     return true;
   }
 
+  navegarSegmento(delta: -1 | 1): void {
+    const estado = this._estado();
+    if (estado === 'idle') return;
+
+    const proximo = Math.max(0, Math.min(this.indiceAtual + delta, this.filasSegmentos.length - 1));
+    if (proximo === this.indiceAtual) return;
+
+    this.indiceAtual = proximo;
+    this.indiceProximoEnfileirado = proximo;
+    this._segmentoAtual.set(this.filasSegmentos[proximo]!);
+    if (estado === 'playing') this.reiniciarFilaAtual();
+  }
+
   pausarOuRetomar(): SpeechState {
     if (!this.suportado || !this.synth || this._estado() === 'idle') {
       return this._estado();

@@ -45,6 +45,7 @@ function criarSetupApp(opcoes?: {
       return true;
     }),
     pularParaOffset: vi.fn(() => true),
+    navegarSegmento: vi.fn(),
     pausarOuRetomar: vi.fn(() => {
       estadoSignal.set(estadoSignal() === 'playing' ? 'paused' : 'playing');
       return estadoSignal();
@@ -142,6 +143,50 @@ function abrirMenu(fixture: { nativeElement: HTMLElement; detectChanges(): void 
 }
 
 describe('AppComponent', () => {
+  it('navega pelas frases com setas sem interferir na edição ou no recorte', () => {
+    const { fixture, speechMock, estadoSignal } = criarSetupApp();
+    const tecla = (key: string, opcoes?: KeyboardEventInit) => {
+      const evento = new KeyboardEvent('keydown', { key, cancelable: true, ...opcoes });
+      document.dispatchEvent(evento);
+      return evento.defaultPrevented;
+    };
+
+    expect(tecla('ArrowLeft')).toBe(false);
+    estadoSignal.set('playing');
+    expect(tecla('ArrowRight')).toBe(true);
+    expect(speechMock.navegarSegmento).toHaveBeenLastCalledWith(1);
+    estadoSignal.set('paused');
+    expect(tecla('ArrowLeft')).toBe(true);
+    expect(speechMock.navegarSegmento).toHaveBeenLastCalledWith(-1);
+    expect(tecla('ArrowLeft', { altKey: true })).toBe(false);
+    expect(tecla('ArrowRight', { ctrlKey: true })).toBe(false);
+    expect(tecla('ArrowRight', { metaKey: true })).toBe(false);
+    expect(tecla('ArrowLeft', { shiftKey: true })).toBe(false);
+    expect(tecla('ArrowRight', { isComposing: true })).toBe(false);
+    const consumido = new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true });
+    consumido.preventDefault();
+    document.dispatchEvent(consumido);
+
+    const seletor = document.createElement('select');
+    fixture.nativeElement.appendChild(seletor);
+    const seta = new KeyboardEvent('keydown', {
+      key: 'ArrowRight', cancelable: true, bubbles: true
+    });
+    seletor.dispatchEvent(seta);
+    expect(seta.defaultPrevented).toBe(false);
+
+    const input = fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: { item: () => new File(['img'], 'page.png', { type: 'image/png' }) }
+    });
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(ImageCropperComponent))).not.toBeNull();
+    expect(tecla('ArrowRight')).toBe(false);
+    expect(speechMock.navegarSegmento).toHaveBeenCalledTimes(2);
+  });
+
   it('deve restaurar texto, velocidade e idioma salvos na inicialização e controlar leitura e idioma', async () => {
     const { fixture, speechMock, storageMock, statusMock, ocrMock, winMock, dispararErroSpeech } =
       criarSetupApp({
