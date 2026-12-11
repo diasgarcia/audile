@@ -4,7 +4,8 @@ import {
   OcrAssetFetcher,
   OcrAssetProgress,
   OnnxRuntimeApi,
-  OnnxRuntimeLoader
+  OnnxRuntimeLoader,
+  WakeLockApi
 } from '../models/reading.model';
 import { preprocessarImagemParaOcr } from '../utils/image-preprocessor.util';
 import { ORT_WASM_CDN_PATH, PADDLE_OCR_CACHE_NAME } from '../utils/paddle-ocr.util';
@@ -123,6 +124,11 @@ export function obterSpeechSynthesisPadrao(win: Window): SpeechSynthesis | null 
   return 'speechSynthesis' in win ? win.speechSynthesis : null;
 }
 
+export function obterWakeLockPadrao(win: Window): WakeLockApi | null {
+  const nav = win.navigator as Navigator & { readonly wakeLock?: WakeLockApi };
+  return nav.wakeLock && typeof nav.wakeLock.request === 'function' ? nav.wakeLock : null;
+}
+
 export const WINDOW_TOKEN = new InjectionToken<Window>('WINDOW_TOKEN', {
   providedIn: 'root',
   factory: () => window
@@ -140,6 +146,11 @@ export const SPEECH_SYNTHESIS_TOKEN = new InjectionToken<SpeechSynthesis | null>
     factory: () => obterSpeechSynthesisPadrao(window)
   }
 );
+
+export const WAKE_LOCK_TOKEN = new InjectionToken<WakeLockApi | null>('WAKE_LOCK_TOKEN', {
+  providedIn: 'root',
+  factory: () => obterWakeLockPadrao(window)
+});
 
 export const ONNX_RUNTIME_LOADER_TOKEN = new InjectionToken<OnnxRuntimeLoader>(
   'ONNX_RUNTIME_LOADER_TOKEN',

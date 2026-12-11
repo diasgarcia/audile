@@ -9,12 +9,14 @@ import {
   LOCAL_STORAGE_TOKEN,
   obterLocalStoragePadrao,
   obterSpeechSynthesisPadrao,
+  obterWakeLockPadrao,
   OCR_ASSET_FETCHER_TOKEN,
   OCR_IDLE_TIMEOUT_DEFAULT_MS,
   OCR_IDLE_TIMEOUT_MS,
   ONNX_RUNTIME_LOADER_TOKEN,
   resolverModuloOnnxRuntime,
   SPEECH_SYNTHESIS_TOKEN,
+  WAKE_LOCK_TOKEN,
   WINDOW_TOKEN
 } from './browser.tokens';
 
@@ -33,6 +35,7 @@ describe('browser.tokens', () => {
     const win = TestBed.inject(WINDOW_TOKEN);
     const storage = TestBed.inject(LOCAL_STORAGE_TOKEN);
     const synth = TestBed.inject(SPEECH_SYNTHESIS_TOKEN);
+    const wakeLock = TestBed.inject(WAKE_LOCK_TOKEN);
     const loader = TestBed.inject(ONNX_RUNTIME_LOADER_TOKEN);
     const fetcher = TestBed.inject(OCR_ASSET_FETCHER_TOKEN);
     const timeout = TestBed.inject(OCR_IDLE_TIMEOUT_MS);
@@ -41,6 +44,7 @@ describe('browser.tokens', () => {
     expect(win).toBe(window);
     expect(storage).toBe(window.localStorage);
     expect(synth).toBeNull();
+    expect(wakeLock).toBeNull();
     expect(loader).toBe(importarOnnxRuntime);
     expect(typeof fetcher).toBe('function');
     expect(timeout).toBe(OCR_IDLE_TIMEOUT_DEFAULT_MS);
@@ -54,15 +58,24 @@ describe('browser.tokens', () => {
       }
     } as unknown as Window;
     const fakeSynth = {} as SpeechSynthesis;
-    const fakeWinComSynth = { speechSynthesis: fakeSynth } as unknown as Window;
+    const fakeWakeLock = { request: vi.fn() };
+    const fakeWinComSynth = {
+      speechSynthesis: fakeSynth,
+      navigator: { wakeLock: fakeWakeLock }
+    } as unknown as Window;
+    const fakeWinSemApis = { navigator: {} } as unknown as Window;
 
     const storageBloqueado = obterLocalStoragePadrao(fakeWinSemStorage);
     const synthPresente = obterSpeechSynthesisPadrao(fakeWinComSynth);
-    const synthAusente = obterSpeechSynthesisPadrao({} as Window);
+    const synthAusente = obterSpeechSynthesisPadrao(fakeWinSemApis);
+    const wakeLockPresente = obterWakeLockPadrao(fakeWinComSynth);
+    const wakeLockAusente = obterWakeLockPadrao(fakeWinSemApis);
 
     expect(storageBloqueado).toBeNull();
     expect(synthPresente).toBe(fakeSynth);
     expect(synthAusente).toBeNull();
+    expect(wakeLockPresente).toBe(fakeWakeLock);
+    expect(wakeLockAusente).toBeNull();
   });
 
   it('deve carregar módulo onnxruntime-web/wasm sob demanda e repassar invocação dos tokens', async () => {

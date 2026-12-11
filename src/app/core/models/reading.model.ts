@@ -79,6 +79,14 @@ export interface SpeechSegment {
   readonly fim: number;
 }
 
+export interface WakeLockSentinelLike {
+  release(): Promise<void>;
+}
+
+export interface WakeLockApi {
+  request(type: 'screen'): Promise<WakeLockSentinelLike>;
+}
+
 export interface OnnxTensor {
   readonly data: Float32Array;
   readonly dims: readonly number[];

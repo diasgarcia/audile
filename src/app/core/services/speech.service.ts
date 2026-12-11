@@ -1,12 +1,18 @@
+import { DOCUMENT } from '@angular/common';
 import { inject, Injectable, OnDestroy, signal } from '@angular/core';
 import {
   IDIOMA_PADRAO,
   ReadingLanguageCode,
   ReadingSpeed,
   SpeechSegment,
-  SpeechState
+  SpeechState,
+  WakeLockSentinelLike
 } from '../models/reading.model';
-import { SPEECH_SYNTHESIS_TOKEN, WINDOW_TOKEN } from '../tokens/browser.tokens';
+import {
+  SPEECH_SYNTHESIS_TOKEN,
+  WAKE_LOCK_TOKEN,
+  WINDOW_TOKEN
+} from '../tokens/browser.tokens';
 import { dividirEmSegmentos, obterConfigIdioma } from '../utils/text.util';
 
 const BUFFER_PRE_ENFILEIRAMENTO = 2;
@@ -24,7 +30,9 @@ type WindowComUtterance = Window & {
 @Injectable({ providedIn: 'root' })
 export class SpeechService implements OnDestroy {
   private readonly win = inject(WINDOW_TOKEN) as WindowComUtterance;
+  private readonly doc = inject(DOCUMENT);
   private readonly synth = inject(SPEECH_SYNTHESIS_TOKEN);
+  private readonly wakeLock = inject(WAKE_LOCK_TOKEN);
 
   private readonly _estado = signal<SpeechState>('idle');
   private readonly _velocidade = signal<ReadingSpeed>(1);
@@ -37,12 +45,21 @@ export class SpeechService implements OnDestroy {
   private sessaoId = 0;
   private vozSelecionada: SpeechSynthesisVoice | null = null;
   private onErrorCallback: ((mensagem: string) => void) | null = null;
+  private sentinelTela: WakeLockSentinelLike | null = null;
 
   private readonly aoMudarVozes = (): void => {
     this.atualizarVoz();
   };
 
+  private readonly aoMudarVisibilidade = (): void => {
+    if (this.doc.visibilityState === 'visible' && this._estado() === 'playing') {
+      this.sentinelTela = null;
+      void this.manterTelaAcesa();
+    }
+  };
+
   private readonly aoSairDaPagina = (): void => {
+    this.liberarTelaAcesa();
     this.synth?.cancel();
   };
 
@@ -57,6 +74,7 @@ export class SpeechService implements OnDestroy {
     if (this.suportado && this.synth) {
       this.atualizarVoz();
       this.synth.addEventListener('voiceschanged', this.aoMudarVozes);
+      this.doc.addEventListener('visibilitychange', this.aoMudarVisibilidade);
       this.win.addEventListener('beforeunload', this.aoSairDaPagina);
     }
   }
@@ -77,6 +95,7 @@ export class SpeechService implements OnDestroy {
     this.indiceProximoEnfileirado = this.indiceAtual;
     this._estado.set('playing');
     this._segmentoAtual.set(this.filasSegmentos[this.indiceAtual]!);
+    void this.manterTelaAcesa();
     this.enfileirarBuffer(this.sessaoId);
     return true;
   }
@@ -92,6 +111,7 @@ export class SpeechService implements OnDestroy {
     this.indiceProximoEnfileirado = this.indiceAtual;
     this._estado.set('playing');
     this._segmentoAtual.set(this.filasSegmentos[this.indiceAtual]!);
+    void this.manterTelaAcesa();
     this.enfileirarBuffer(this.sessaoId);
     return true;
   }
@@ -105,10 +125,12 @@ export class SpeechService implements OnDestroy {
       this.sessaoId += 1;
       this.synth.cancel();
       this._estado.set('paused');
+      this.liberarTelaAcesa();
     } else {
       this.indiceProximoEnfileirado = this.indiceAtual;
       this._estado.set('playing');
       this._segmentoAtual.set(this.filasSegmentos[this.indiceAtual]!);
+      void this.manterTelaAcesa();
       this.enfileirarBuffer(this.sessaoId);
     }
 
@@ -140,19 +162,48 @@ export class SpeechService implements OnDestroy {
 
   parar(): void {
     this.sessaoId += 1;
-    this.filasSegmentos = [];
-    this.indiceAtual = 0;
-    this.indiceProximoEnfileirado = 0;
     this.synth?.cancel();
-    this._estado.set('idle');
-    this._segmentoAtual.set(null);
+    this.finalizarLeitura();
   }
 
   ngOnDestroy(): void {
     this.parar();
     if (this.suportado && this.synth) {
       this.synth.removeEventListener('voiceschanged', this.aoMudarVozes);
+      this.doc.removeEventListener('visibilitychange', this.aoMudarVisibilidade);
       this.win.removeEventListener('beforeunload', this.aoSairDaPagina);
+    }
+  }
+
+  private finalizarLeitura(): void {
+    this.filasSegmentos = [];
+    this.indiceAtual = 0;
+    this.indiceProximoEnfileirado = 0;
+    this._estado.set('idle');
+    this._segmentoAtual.set(null);
+    this.liberarTelaAcesa();
+  }
+
+  private async manterTelaAcesa(): Promise<void> {
+    if (!this.wakeLock || this.sentinelTela) return;
+
+    try {
+      const sentinel = await this.wakeLock.request('screen');
+      if (this._estado() !== 'playing') {
+        await sentinel.release().catch(() => undefined);
+        return;
+      }
+      this.sentinelTela = sentinel;
+    } catch {
+      // Ignora falhas de permissão, bateria crítica ou falta de suporte.
+    }
+  }
+
+  private liberarTelaAcesa(): void {
+    const sentinel = this.sentinelTela;
+    this.sentinelTela = null;
+    if (sentinel) {
+      void sentinel.release().catch(() => undefined);
     }
   }
 
@@ -249,11 +300,7 @@ export class SpeechService implements OnDestroy {
       if (idSessao !== this.sessaoId) return;
       const proximo = indice + 1;
       if (proximo >= this.filasSegmentos.length) {
-        this.filasSegmentos = [];
-        this.indiceAtual = 0;
-        this.indiceProximoEnfileirado = 0;
-        this._estado.set('idle');
-        this._segmentoAtual.set(null);
+        this.finalizarLeitura();
         return;
       }
       this.indiceAtual = proximo;
@@ -266,11 +313,7 @@ export class SpeechService implements OnDestroy {
       if (event.error === 'canceled' || event.error === 'interrupted') {
         return;
       }
-      this.filasSegmentos = [];
-      this.indiceAtual = 0;
-      this.indiceProximoEnfileirado = 0;
-      this._estado.set('idle');
-      this._segmentoAtual.set(null);
+      this.finalizarLeitura();
       this.onErrorCallback?.('Erro ao reproduzir áudio neste navegador.');
     };
 

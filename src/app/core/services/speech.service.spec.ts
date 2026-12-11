@@ -1,6 +1,12 @@
+import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { SPEECH_SYNTHESIS_TOKEN, WINDOW_TOKEN } from '../tokens/browser.tokens';
+import { WakeLockApi, WakeLockSentinelLike } from '../models/reading.model';
+import {
+  SPEECH_SYNTHESIS_TOKEN,
+  WAKE_LOCK_TOKEN,
+  WINDOW_TOKEN
+} from '../tokens/browser.tokens';
 import { SpeechService } from './speech.service';
 
 interface MockUtteranceInstance {
@@ -14,11 +20,16 @@ interface MockUtteranceInstance {
   onerror: ((event: SpeechSynthesisErrorEvent) => void) | null;
 }
 
-function criarMockSpeechEnv(vozesIniciais: Partial<SpeechSynthesisVoice>[] = []) {
+function criarMockSpeechEnv(
+  vozesIniciais: Partial<SpeechSynthesisVoice>[] = [],
+  wakeLock: WakeLockApi | null = null
+) {
   const utterances: MockUtteranceInstance[] = [];
   const synthListeners = new Map<string, Set<EventListener>>();
   const winListeners = new Map<string, Set<EventListener>>();
+  const docListeners = new Map<string, Set<EventListener>>();
   let vozes = vozesIniciais as SpeechSynthesisVoice[];
+  let visibilityState: DocumentVisibilityState = 'visible';
 
   const synth = {
     getVoices: vi.fn(() => vozes),
@@ -69,15 +80,38 @@ function criarMockSpeechEnv(vozesIniciais: Partial<SpeechSynthesisVoice>[] = [])
     }
   } as unknown as Window & { dispararBeforeUnload: () => void };
 
+  const doc = {
+    get visibilityState(): DocumentVisibilityState {
+      return visibilityState;
+    },
+    addEventListener: vi.fn((tipo: string, cb: EventListener) => {
+      if (!docListeners.has(tipo)) docListeners.set(tipo, new Set());
+      docListeners.get(tipo)!.add(cb);
+    }),
+    removeEventListener: vi.fn((tipo: string, cb: EventListener) => {
+      docListeners.get(tipo)?.delete(cb);
+    }),
+    dispararVisibilityChange: (novoEstado: DocumentVisibilityState) => {
+      visibilityState = novoEstado;
+      for (const cb of docListeners.get('visibilitychange') ?? []) {
+        cb(new Event('visibilitychange'));
+      }
+    }
+  } as unknown as Document & {
+    dispararVisibilityChange: (novoEstado: DocumentVisibilityState) => void;
+  };
+
   TestBed.configureTestingModule({
     providers: [
       { provide: SPEECH_SYNTHESIS_TOKEN, useValue: synth },
+      { provide: WAKE_LOCK_TOKEN, useValue: wakeLock },
+      { provide: DOCUMENT, useValue: doc },
       { provide: WINDOW_TOKEN, useValue: win }
     ]
   });
 
   const service = TestBed.inject(SpeechService);
-  return { service, synth, win, utterances };
+  return { service, synth, win, doc, utterances };
 }
 
 describe('SpeechService', () => {
@@ -270,5 +304,68 @@ describe('SpeechService', () => {
 
     expect(synth.removeEventListener).toHaveBeenCalledTimes(1);
     expect(win.removeEventListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve adquirir wake lock ao iniciar leitura e liberar ao pausar, retomar e finalizar', async () => {
+    const release = vi.fn(async () => undefined);
+    const sentinel: WakeLockSentinelLike = { release };
+    const request = vi.fn(async () => sentinel);
+    const { service, doc, utterances } = criarMockSpeechEnv([], { request });
+
+    service.iniciar('Frase única.');
+    await Promise.resolve();
+    service.pausarOuRetomar();
+    service.pausarOuRetomar();
+    await Promise.resolve();
+    doc.dispararVisibilityChange('hidden');
+    doc.dispararVisibilityChange('visible');
+    await Promise.resolve();
+    utterances.at(-1)?.onend?.();
+
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(request).toHaveBeenCalledWith('screen');
+    expect(release).toHaveBeenCalledTimes(2);
+  });
+
+  it('deve liberar wake lock pendente se leitura parar antes de resolver e ignorar falhas da API', async () => {
+    let resolverRequest!: (s: WakeLockSentinelLike) => void;
+    const releasePendente = vi.fn(async () => {
+      throw new Error('Já liberado');
+    });
+    const request = vi.fn(
+      () =>
+        new Promise<WakeLockSentinelLike>((resolve) => {
+          resolverRequest = resolve;
+        })
+    );
+    const { service } = criarMockSpeechEnv([], { request });
+
+    service.iniciar('Frase para cancelar rápido.');
+    service.parar();
+    resolverRequest({ release: releasePendente });
+    await Promise.resolve();
+
+    request.mockRejectedValueOnce(new Error('Bateria fraca'));
+    service.iniciar('Frase com falha no wake lock.');
+    await Promise.resolve();
+
+    expect(releasePendente).toHaveBeenCalledTimes(1);
+    expect(service.estado()).toBe('playing');
+  });
+
+  it('deve ignorar erro ao liberar wake lock ativo no beforeunload e remover listener no destroy', async () => {
+    const release = vi.fn(async () => {
+      throw new Error('Erro ao liberar');
+    });
+    const request = vi.fn(async () => ({ release }));
+    const { service, win, doc } = criarMockSpeechEnv([], { request });
+
+    service.iniciar('Leitura ativa.');
+    await Promise.resolve();
+    win.dispararBeforeUnload();
+    service.ngOnDestroy();
+
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(doc.removeEventListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
   });
 });
