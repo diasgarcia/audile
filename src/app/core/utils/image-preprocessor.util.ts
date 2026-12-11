@@ -2,6 +2,7 @@ import { PreprocessedImage } from '../models/reading.model';
 
 const PADDING = 20;
 const MAX_DIM = 2400;
+const LIMIAR_MODO_ESCURO = 110;
 const FAIXAS_CURVATURA: readonly (readonly [number, number])[] = [
   [0.1, 0.3],
   [0.3, 0.5],
@@ -118,7 +119,7 @@ export function nivelarIluminacao(
     }
   }
 
-  if (bgMax - bgMin < 20 || bgMin < 25) {
+  if (bgMax - bgMin < 20 || bgMin < 25 || bgMax < LIMIAR_MODO_ESCURO) {
     return null;
   }
 
@@ -144,11 +145,9 @@ export function nivelarIluminacao(
 
       const fundo = (b00 * (1 - fx) + b10 * fx) * (1 - fy) + (b01 * (1 - fx) + b11 * fx) * fy;
 
-      let val = (luminancias[rowOffset + x]! / fundo) * 235;
-      val = (val - 180) * 1.8 + 180;
-      if (val > 245) val = 255;
-      if (val < 0) val = 0;
-      saida[rowOffset + x] = Math.round(val);
+      const normalizado = (luminancias[rowOffset + x]! / fundo) * 240;
+      const ajustado = (normalizado - 190) * 1.25 + 190;
+      saida[rowOffset + x] = Math.max(0, Math.min(255, Math.round(ajustado)));
     }
   }
 
@@ -315,9 +314,11 @@ export function alinharCurvaturaPorFaixas(
 }
 
 /**
- * Pré-processa a imagem em canvas offscreen (redimensionamento, margem branca,
- * escala de cinza, nivelamento de iluminação quando há sombra, alinhamento de
- * curvatura por faixas e contraste) antes do OCR.
+ * Pré-processa a imagem em canvas offscreen para o PaddleOCR:
+ * - Redimensiona com margem proporcional.
+ * - Preserva RGB natural em prints limpos e imagens em dark mode (sem alterar contraste).
+ * - Aplica nivelamento suave de sombra (flat-field) e/ou alinhamento de curvatura apenas
+ *   quando detecta iluminação desigual ou inclinação em documentos claros.
  */
 export async function preprocessarImagemParaOcr(
   arquivoOuBlob: Blob,
@@ -368,61 +369,35 @@ export async function preprocessarImagemParaOcr(
     const data = imageData.data;
     const totalPixels = targetW * targetH;
     const luminancias = new Uint8Array(totalPixels);
-    const hist = new Uint32Array(256);
+    let somaLum = 0;
 
     for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
       const lum = Math.round(0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!);
       luminancias[p] = lum;
-      hist[lum] = hist[lum]! + 1;
+      somaLum += lum;
+    }
+
+    const mediaLum = somaLum / totalPixels;
+    if (mediaLum < LIMIAR_MODO_ESCURO) {
+      const tomBorda = Math.round(mediaLum);
+      ctx.fillStyle = `rgb(${tomBorda}, ${tomBorda}, ${tomBorda})`;
+      ctx.fillRect(0, 0, canvas.width, PADDING);
+      ctx.fillRect(0, PADDING + targetH, canvas.width, PADDING);
+      ctx.fillRect(0, PADDING, PADDING, targetH);
+      ctx.fillRect(PADDING + targetW, PADDING, PADDING, targetH);
+      return { canvas, liberar: liberarCanvas };
     }
 
     const nivelada = nivelarIluminacao(luminancias, targetW, targetH);
-    let processada: Uint8Array;
+    const alinhada = alinharCurvaturaPorFaixas(nivelada ?? luminancias, targetW, targetH);
+    const processada = alinhada ?? nivelada;
 
-    if (nivelada) {
-      processada = nivelada;
-    } else {
-      const limiteP2 = Math.floor(totalPixels * 0.02);
-      const limiteP98 = Math.floor(totalPixels * 0.98);
-      let acumulado = 0;
-      let p2 = 0;
-      let p98 = 255;
-      let achouP2 = false;
-
-      for (let v = 0; v < 256; v += 1) {
-        acumulado += hist[v]!;
-        if (!achouP2 && acumulado >= limiteP2) {
-          p2 = v;
-          achouP2 = true;
-        }
-        if (acumulado >= limiteP98) {
-          p98 = v;
-          break;
-        }
-      }
-
-      const faixa = p98 - p2;
-      const normalizar = faixa > 20;
-      const normalizada = new Uint8Array(totalPixels);
-
-      for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
-        let val = luminancias[p]!;
-        if (normalizar) {
-          val = ((val - p2) * 255) / faixa;
-        }
-        val = (val - 128) * 1.15 + 128;
-        if (val > 238) val = 255;
-        if (val < 0) val = 0;
-        normalizada[p] = Math.round(val);
-      }
-
-      processada = normalizada;
+    if (!processada) {
+      return { canvas, liberar: liberarCanvas };
     }
 
-    const alinhada = alinharCurvaturaPorFaixas(processada, targetW, targetH) ?? processada;
-
     for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
-      const final = alinhada[p]!;
+      const final = processada[p]!;
       data[i] = final;
       data[i + 1] = final;
       data[i + 2] = final;

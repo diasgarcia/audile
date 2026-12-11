@@ -154,13 +154,15 @@ describe('image-preprocessor.util', () => {
     );
   });
 
-  it('deve retornar null em nivelarIluminacao para imagens pequenas, uniformes ou muito escuras', () => {
+  it('deve retornar null em nivelarIluminacao para imagens pequenas, uniformes, muito escuras ou em dark mode', () => {
     const pixelsPequenos = new Uint8Array(12).fill(150);
     const pixelsUniformes = new Uint8Array(16).fill(180);
     const pixelsEscuros = new Uint8Array(16);
+    const pixelsDarkMode = new Uint8Array(16);
     for (let y = 0; y < 4; y += 1) {
       for (let x = 0; x < 4; x += 1) {
         pixelsEscuros[y * 4 + x] = x < 2 ? 10 : 120;
+        pixelsDarkMode[y * 4 + x] = x < 2 ? 35 : 75;
       }
     }
 
@@ -168,14 +170,16 @@ describe('image-preprocessor.util', () => {
     const pequenaAltura = nivelarIluminacao(pixelsPequenos, 4, 3);
     const uniforme = nivelarIluminacao(pixelsUniformes, 4, 4);
     const escura = nivelarIluminacao(pixelsEscuros, 4, 4);
+    const darkMode = nivelarIluminacao(pixelsDarkMode, 4, 4);
 
     expect(pequenaLargura).toBeNull();
     expect(pequenaAltura).toBeNull();
     expect(uniforme).toBeNull();
     expect(escura).toBeNull();
+    expect(darkMode).toBeNull();
   });
 
-  it('deve nivelar gradiente de sombra preservando tinta, meio-tom e papel em ambos os lados', () => {
+  it('deve nivelar gradiente de sombra suavemente preservando tinta, meio-tom e papel em ambos os lados', () => {
     const largura = 32;
     const altura = 32;
     const pixels = new Uint8Array(largura * altura);
@@ -191,12 +195,12 @@ describe('image-preprocessor.util', () => {
     const nivelada = nivelarIluminacao(pixels, largura, altura);
 
     expect(nivelada).not.toBeNull();
-    expect(nivelada![0]).toBe(255);
-    expect(nivelada![20]).toBe(255);
-    expect(nivelada![1 * largura + 1]).toBe(0);
-    expect(nivelada![1 * largura + 25]).toBe(0);
-    expect(nivelada![5 * largura + 23]).toBeGreaterThan(100);
-    expect(nivelada![5 * largura + 23]).toBeLessThan(220);
+    expect(nivelada![0]).toBeGreaterThanOrEqual(250);
+    expect(nivelada![20]).toBeGreaterThanOrEqual(250);
+    expect(nivelada![1 * largura + 1]).toBeLessThan(35);
+    expect(nivelada![1 * largura + 25]).toBeLessThan(35);
+    expect(nivelada![5 * largura + 23]).toBeGreaterThan(140);
+    expect(nivelada![5 * largura + 23]).toBeLessThan(210);
   });
 
   it('deve aplicar nivelamento de iluminação em preprocessarImagemParaOcr quando houver sombra', async () => {
@@ -217,7 +221,7 @@ describe('image-preprocessor.util', () => {
     rgba[tintaIdx] = 20;
     rgba[tintaIdx + 1] = 20;
     rgba[tintaIdx + 2] = 20;
-    const { doc, data } = criarDocumentoComCanvasMock(rgba);
+    const { doc, data, ctx } = criarDocumentoComCanvasMock(rgba);
     const win = {
       createImageBitmap: vi.fn(async () => ({ width: 16, height: 16, close: vi.fn() })),
       URL
@@ -226,24 +230,26 @@ describe('image-preprocessor.util', () => {
 
     await preprocessarImagemParaOcr(blob, doc, win);
 
-    expect(data[0]).toBe(255);
-    expect(data[20 * 4]).toBe(255);
-    expect(data[tintaIdx]).toBe(0);
+    expect(ctx.putImageData).toHaveBeenCalledTimes(1);
+    expect(data[0]).toBeGreaterThanOrEqual(250);
+    expect(data[20 * 4]).toBeGreaterThanOrEqual(250);
+    expect(data[tintaIdx]).toBeLessThan(35);
   });
 
-  it('deve ampliar imagem pequena via createImageBitmap sem inverter tons e liberar o canvas', async () => {
-    const { doc, canvas, data } = criarDocumentoComCanvasMock([
-      10, 10, 10, 255, // escuro permanece escuro
-      245, 245, 245, 255, // claro permanece claro
-      120, 120, 120, 255,
-      20, 20, 20, 255
-    ]);
+  it('deve preservar RGB natural e aplicar borda escura em prints em dark mode', async () => {
+    const rgba = [
+      30, 35, 45, 255, // fundo escuro colorido
+      230, 235, 240, 255, // texto claro
+      25, 30, 40, 255,
+      20, 25, 35, 255
+    ];
+    const { doc, canvas, data, ctx } = criarDocumentoComCanvasMock(rgba);
     const closeSpy = vi.fn();
     const win = {
       createImageBitmap: vi.fn(async () => ({ width: 2, height: 1, close: closeSpy })),
       URL
     } as unknown as Window;
-    const blob = new Blob(['img'], { type: 'image/png' });
+    const blob = new Blob(['dark'], { type: 'image/png' });
 
     const resultado = await preprocessarImagemParaOcr(blob, doc, win);
 
@@ -251,27 +257,28 @@ describe('image-preprocessor.util', () => {
     expect(canvas.width).toBe(44); // 2 * 2 + 20 * 2
     expect(canvas.height).toBe(42); // 1 * 2 + 20 * 2
     expect(closeSpy).toHaveBeenCalledTimes(1);
-    expect(data[0]).toBe(0);
-    expect(data[4]).toBe(255);
+    expect(ctx.putImageData).not.toHaveBeenCalled();
+    expect(ctx.fillStyle).toMatch(/^rgb\(/);
+    expect(ctx.fillRect).toHaveBeenCalledTimes(5);
+    expect(Array.from(data.slice(0, 8))).toEqual([30, 35, 45, 255, 230, 235, 240, 255]);
 
     resultado.liberar();
     expect(canvas.width).toBe(0);
     expect(canvas.height).toBe(0);
   });
 
-  it('deve manter escala 1x em imagem grande em modo claro e normalizar imagem uniforme sem erro', async () => {
+  it('deve manter escala 1x e preservar RGB natural em print claro limpo sem sombra', async () => {
     const total = 1000 * 600;
     const rgba = new Array<number>(total * 4);
     for (let i = 0; i < rgba.length; i += 4) {
       rgba[i] = 200;
-      rgba[i + 1] = 200;
-      rgba[i + 2] = 200;
+      rgba[i + 1] = 210;
+      rgba[i + 2] = 220;
       rgba[i + 3] = 255;
     }
-    const { doc, canvas, data } = criarDocumentoComCanvasMock(rgba);
-    const closeSpy = vi.fn();
+    const { doc, data, ctx } = criarDocumentoComCanvasMock(rgba);
     const win = {
-      createImageBitmap: vi.fn(async () => ({ width: 1000, height: 600, close: closeSpy })),
+      createImageBitmap: vi.fn(async () => ({ width: 1000, height: 600, close: vi.fn() })),
       URL
     } as unknown as Window;
     const blob = new Blob(['img'], { type: 'image/png' });
@@ -280,7 +287,8 @@ describe('image-preprocessor.util', () => {
 
     expect(resultado.canvas.width).toBe(1040);
     expect(resultado.canvas.height).toBe(640);
-    expect(data[0]).toBe(211); // (200 - 128) * 1.15 + 128 = 210.8 -> 211
+    expect(ctx.putImageData).not.toHaveBeenCalled();
+    expect(Array.from(data.slice(0, 4))).toEqual([200, 210, 220, 255]);
   });
 
   it('deve reduzir fotos grandes acima de 2400px mantendo a proporção', async () => {
