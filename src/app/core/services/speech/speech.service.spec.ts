@@ -215,10 +215,10 @@ describe('SpeechService', () => {
     service.iniciar('Primeira frase. Segunda frase. Terceira frase.');
     expect(service.estado()).toBe('playing');
     expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
-    // Pré-enfileira 2 frases no buffer
+    // Pré-enfileira 2 frases no buffer (omite ponto final simples para evitar pausa dupla)
     expect(utterances).toHaveLength(2);
-    expect(utterances[0]?.text).toBe('Primeira frase.');
-    expect(utterances[1]?.text).toBe('Segunda frase.');
+    expect(utterances[0]?.text).toBe('Primeira frase');
+    expect(utterances[1]?.text).toBe('Segunda frase');
     expect(utterances[0]?.rate).toBe(1);
 
     service.definirVelocidade(1.75);
@@ -233,7 +233,7 @@ describe('SpeechService', () => {
     expect(service.pausarOuRetomar()).toBe('paused');
     expect(service.pausarOuRetomar()).toBe('playing');
     expect(utterances).toHaveLength(8);
-    expect(utterances[6]?.text).toBe('Primeira frase.');
+    expect(utterances[6]?.text).toBe('Primeira frase');
 
     // Callbacks obsoletos de sessões anteriores devem ser ignorados
     utterances[0]?.onstart?.();
@@ -260,7 +260,7 @@ describe('SpeechService', () => {
     utterances[6]?.onend?.();
     expect(service.segmentoAtual()?.texto).toBe('Segunda frase.');
     expect(utterances).toHaveLength(9);
-    expect(utterances[8]?.text).toBe('Terceira frase.');
+    expect(utterances[8]?.text).toBe('Terceira frase');
 
     // Pula direto para o final (limita ao último segmento) e depois para o início
     expect(service.pularParaOffset(999)).toBe(true);
@@ -398,5 +398,14 @@ describe('SpeechService', () => {
     expect(segFimLimitado).toBe('Terceira frase.');
     expect(voltou).toBe(true);
     expect(segVoltou).toBe('Segunda frase.');
+  });
+
+  it('deve preservar reticências e interrogação ao enviar frases ao sintetizador', () => {
+    const { service, utterances } = criarMockSpeechEnv([{ lang: 'pt-BR', name: 'Francisca' }]);
+
+    service.iniciar('Qual dos deuses? Peste cruel...');
+
+    expect(utterances[0]?.text).toBe('Qual dos deuses?');
+    expect(utterances[1]?.text).toBe('Peste cruel...');
   });
 });
