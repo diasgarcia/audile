@@ -1,7 +1,9 @@
-import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  OcrWorkerLike,
+  OcrWorkerRequest,
+  OcrWorkerResponse,
   OnnxInferenceSession,
   OnnxRuntimeApi,
   OnnxTensor
@@ -10,6 +12,7 @@ import {
   IMAGE_PREPROCESSOR_TOKEN,
   OCR_ASSET_FETCHER_TOKEN,
   OCR_IDLE_TIMEOUT_MS,
+  OCR_WORKER_FACTORY_TOKEN,
   ONNX_RUNTIME_LOADER_TOKEN
 } from '../tokens/browser.tokens';
 import {
@@ -21,26 +24,20 @@ import { OcrService } from './ocr.service';
 
 const VINTE_CINCO_MINUTOS_MS = 25 * 60 * 1000;
 
-function criarDocCanvasMock(): Document {
+function criarCanvasMock(comCtx = true): HTMLCanvasElement {
   return {
-    createElement: vi.fn(() => {
-      const canvas = {
-        width: 0,
-        height: 0,
-        getContext: vi.fn(() => ({
-          fillStyle: '',
-          imageSmoothingEnabled: true,
-          imageSmoothingQuality: 'high',
-          fillRect: vi.fn(),
-          drawImage: vi.fn(),
-          getImageData: vi.fn((_x: number, _y: number, w: number, h: number) => ({
-            data: new Uint8ClampedArray(w * h * 4).fill(255)
-          }))
-        }))
-      };
-      return canvas as unknown as HTMLCanvasElement;
-    })
-  } as unknown as Document;
+    width: 32,
+    height: 32,
+    getContext: vi.fn(() =>
+      comCtx
+        ? {
+            getImageData: vi.fn((_x: number, _y: number, w: number, h: number) => ({
+              data: new Uint8ClampedArray(w * h * 4).fill(255)
+            }))
+          }
+        : null
+    )
+  } as unknown as HTMLCanvasElement;
 }
 
 function criarMapaDetComCaixas(
@@ -68,10 +65,11 @@ function criarSaidaRec(indices: readonly number[], numClasses: number, prob = 0.
   return { data, dims: [1, seqLen, numClasses] };
 }
 
-function criarSetupOcr(opcoes?: {
+function criarSetupOcrLocal(opcoes?: {
   retangulosDet?: readonly { x0: number; y0: number; x1: number; y1: number }[];
   saidasRec?: readonly OnnxTensor[];
   dictConteudo?: string;
+  comCtx?: boolean;
 }) {
   const dictConteudo = opcoes?.dictConteudo ?? 'O\nl\ná\nm\nu\nn\nd\no\n';
   const numClasses = dictConteudo.split(/\r?\n/).filter(Boolean).length + 2;
@@ -137,16 +135,18 @@ function criarSetupOcr(opcoes?: {
   });
 
   const liberarSpy = vi.fn();
-  const canvasMock = { width: 32, height: 32 } as HTMLCanvasElement;
-  const preprocessor = vi.fn(async () => ({ canvas: canvasMock, liberar: liberarSpy }));
+  const preprocessor = vi.fn(async () => ({
+    canvas: criarCanvasMock(opcoes?.comCtx ?? true),
+    liberar: liberarSpy
+  }));
 
   TestBed.configureTestingModule({
     providers: [
       { provide: ONNX_RUNTIME_LOADER_TOKEN, useValue: loader },
       { provide: OCR_ASSET_FETCHER_TOKEN, useValue: fetcher },
+      { provide: OCR_WORKER_FACTORY_TOKEN, useValue: () => null },
       { provide: IMAGE_PREPROCESSOR_TOKEN, useValue: preprocessor },
-      { provide: OCR_IDLE_TIMEOUT_MS, useValue: VINTE_CINCO_MINUTOS_MS },
-      { provide: DOCUMENT, useValue: criarDocCanvasMock() }
+      { provide: OCR_IDLE_TIMEOUT_MS, useValue: VINTE_CINCO_MINUTOS_MS }
     ]
   });
 
@@ -161,8 +161,7 @@ function criarSetupOcr(opcoes?: {
     detRun,
     recRun,
     detRelease,
-    recRelease,
-    numClasses
+    recRelease
   };
 }
 
@@ -175,25 +174,98 @@ describe('OcrService', () => {
     vi.useRealTimers();
   });
 
-  it('deve carregar PaddleOCR ONNX sob demanda, reutilizar sessões e reportar progresso', async () => {
+  it('deve executar OCR no Web Worker com Transferable, reportar progresso, tratar erros e encerrar após inatividade', async () => {
+    const mensagensEnviadas: { req: OcrWorkerRequest; transfer?: Transferable[] }[] = [];
+    const terminate = vi.fn();
+    let workerAtual: OcrWorkerLike | null = null;
+    const criarWorker = vi.fn((): OcrWorkerLike => {
+      const worker: OcrWorkerLike = {
+        onmessage: null,
+        onerror: null,
+        postMessage: vi.fn((req: OcrWorkerRequest, transfer?: Transferable[]) => {
+          mensagensEnviadas.push({ req, transfer });
+        }),
+        terminate
+      };
+      workerAtual = worker;
+      return worker;
+    });
+    const liberarSpy = vi.fn();
+    const preprocessor = vi.fn(async () => ({ canvas: criarCanvasMock(), liberar: liberarSpy }));
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: OCR_WORKER_FACTORY_TOKEN, useValue: criarWorker },
+        { provide: IMAGE_PREPROCESSOR_TOKEN, useValue: preprocessor },
+        { provide: OCR_IDLE_TIMEOUT_MS, useValue: VINTE_CINCO_MINUTOS_MS }
+      ]
+    });
+    const service = TestBed.inject(OcrService);
+    const progresso = vi.fn();
+    const blob = new Blob(['img'], { type: 'image/png' });
+
+    const p1 = service.extrairTexto(blob, progresso);
+    await Promise.resolve();
+    const id1 = mensagensEnviadas[0]!.req.id;
+    workerAtual!.onmessage!({
+      data: { tipo: 'progresso', id: 999, mensagem: 'Ignorar' }
+    } as MessageEvent<OcrWorkerResponse>);
+    workerAtual!.onmessage!({
+      data: { tipo: 'progresso', id: id1, mensagem: 'Lendo imagem… 50%' }
+    } as MessageEvent<OcrWorkerResponse>);
+    workerAtual!.onmessage!({
+      data: { tipo: 'resultado', id: id1, texto: 'Texto do worker' }
+    } as MessageEvent<OcrWorkerResponse>);
+    const texto1 = await p1;
+
+    const p2 = service.extrairTexto(blob);
+    await Promise.resolve();
+    const id2 = mensagensEnviadas[1]!.req.id;
+    workerAtual!.onmessage!({
+      data: { tipo: 'erro', id: id2, mensagem: 'Falha no OCR' }
+    } as MessageEvent<OcrWorkerResponse>);
+    await expect(p2).rejects.toThrow('Falha no OCR');
+
+    const p3 = service.extrairTexto(blob);
+    await Promise.resolve();
+    workerAtual!.onerror!(new Event('error') as ErrorEvent);
+    await expect(p3).rejects.toThrow('Erro interno no worker de OCR.');
+
+    const p4 = service.extrairTexto(blob);
+    await Promise.resolve();
+    const id4 = mensagensEnviadas[3]!.req.id;
+    workerAtual!.onmessage!({
+      data: { tipo: 'resultado', id: id4, texto: 'Recuperado' }
+    } as MessageEvent<OcrWorkerResponse>);
+    const texto4 = await p4;
+    await vi.advanceTimersByTimeAsync(VINTE_CINCO_MINUTOS_MS);
+
+    expect(texto1).toBe('Texto do worker');
+    expect(texto4).toBe('Recuperado');
+    expect(mensagensEnviadas[0]!.transfer).toHaveLength(1);
+    expect(progresso).toHaveBeenCalledWith('Lendo imagem… 50%');
+    expect(progresso).not.toHaveBeenCalledWith('Ignorar');
+    expect(criarWorker).toHaveBeenCalledTimes(2);
+    expect(terminate).toHaveBeenCalledTimes(2);
+    expect(liberarSpy).toHaveBeenCalledTimes(4);
+  });
+
+  it('deve usar fallback local quando Worker não existir, reutilizar sessões e reportar progresso', async () => {
     const dict = 'O\nl\ná\nm\nu\nn\nd\no\n';
     const numClasses = 10;
-    const { service, loader, fetcher, createSession, liberarSpy } = criarSetupOcr({
+    const { service, loader, fetcher, createSession, liberarSpy } = criarSetupOcrLocal({
       dictConteudo: dict,
       retangulosDet: [
-        // Mesma linha visual com y0/y1 levemente diferentes para cobrir atualização de limites da linha
         { x0: 2, y0: 4, x1: 10, y1: 8 },
         { x0: 14, y0: 3, x1: 22, y1: 9 },
-        // Segunda linha com confiança baixa (deve ser filtrada e gerar linha vazia)
         { x0: 2, y0: 22, x1: 12, y1: 26 }
       ],
       saidasRec: [
-        criarSaidaRec([1, 2, 3], numClasses, 0.95), // "Olá"
-        criarSaidaRec([4, 5, 6, 7, 8], numClasses, 0.92), // "mundo"
-        criarSaidaRec([1], numClasses, 0.2) // baixa confiança -> ignorado
+        criarSaidaRec([1, 2, 3], numClasses, 0.95),
+        criarSaidaRec([4, 5, 6, 7, 8], numClasses, 0.92),
+        criarSaidaRec([1], numClasses, 0.2)
       ]
     });
-
     const progresso = vi.fn();
     const blob = new Blob(['img'], { type: 'image/png' });
 
@@ -218,47 +290,51 @@ describe('OcrService', () => {
     expect(service.emAndamento()).toBe(false);
   });
 
-  it('deve retornar vazio quando detector não encontra caixas de texto', async () => {
-    const { service, recRun } = criarSetupOcr({ retangulosDet: [] });
+  it('deve retornar vazio sem caixas e rejeitar quando contexto 2D do canvas estiver indisponível', async () => {
+    const { service, recRun } = criarSetupOcrLocal({ retangulosDet: [] });
     const blob = new Blob(['vazio'], { type: 'image/png' });
 
     const texto = await service.extrairTexto(blob);
 
     expect(texto).toBe('');
     expect(recRun).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    const setupSemCtx = criarSetupOcrLocal({ comCtx: false });
+
+    await expect(setupSemCtx.service.extrairTexto(blob)).rejects.toThrow(
+      'Contexto 2D indisponível para OCR.'
+    );
+    expect(setupSemCtx.liberarSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('deve manter sessões ativas antes de 25 minutos, reiniciar timer em novo OCR e liberar aos 25 minutos', async () => {
-    const { service, loader, detRelease, recRelease } = criarSetupOcr();
+  it('deve manter sessões locais antes de 25 minutos, reiniciar timer e liberar aos 25 minutos', async () => {
+    const { service, loader, detRelease, recRelease } = criarSetupOcrLocal();
     const blob = new Blob(['img'], { type: 'image/png' });
 
     await service.extrairTexto(blob);
     await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
-    expect(detRelease).not.toHaveBeenCalled();
-
     await service.extrairTexto(blob);
     await vi.advanceTimersByTimeAsync(24 * 60 * 1000);
-    expect(detRelease).not.toHaveBeenCalled();
-
+    const liberadoAntes = detRelease.mock.calls.length;
     await vi.advanceTimersByTimeAsync(1 * 60 * 1000);
+    await service.extrairTexto(blob);
+
+    expect(liberadoAntes).toBe(0);
     expect(detRelease).toHaveBeenCalledTimes(1);
     expect(recRelease).toHaveBeenCalledTimes(1);
-
-    await service.extrairTexto(blob);
     expect(loader).toHaveBeenCalledTimes(2);
   });
 
   it('deve bloquear OCR simultâneo, permitir retry após falha de carga e liberar sessões no destroy', async () => {
-    const { service, loader, detRun, detRelease, recRelease } = criarSetupOcr();
+    const { service, loader, detRun, detRelease, recRelease } = criarSetupOcrLocal();
     const blob = new Blob(['img'], { type: 'image/png' });
 
     loader.mockRejectedValueOnce(new Error('Sem internet'));
     await expect(service.extrairTexto(blob)).rejects.toThrow('Sem internet');
 
-    // Retry após falha de carga
-    expect(await service.extrairTexto(blob)).toBe('Olá');
+    const textoRetry = await service.extrairTexto(blob);
 
-    // Bloqueio de OCR simultâneo
     let resolverLento!: (v: Readonly<Record<string, OnnxTensor>>) => void;
     detRun.mockImplementationOnce(
       () =>
@@ -270,13 +346,15 @@ describe('OcrService', () => {
     await Promise.resolve();
     await expect(service.extrairTexto(blob)).rejects.toThrow('Aguarde o OCR atual terminar…');
     resolverLento({ out: { data: new Float32Array(32 * 32), dims: [1, 1, 32, 32] } });
-    expect(await emCurso).toBe('');
+    const textoLento = await emCurso;
 
-    // Destroy ignorando erro ao liberar sessões
     detRelease.mockRejectedValueOnce(new Error('Já liberada'));
     recRelease.mockRejectedValueOnce(new Error('Já liberada'));
     service.ngOnDestroy();
     await Promise.resolve();
+
+    expect(textoRetry).toBe('Olá');
+    expect(textoLento).toBe('');
     expect(detRelease).toHaveBeenCalledTimes(1);
     expect(recRelease).toHaveBeenCalledTimes(1);
   });

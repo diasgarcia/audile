@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { OcrTextBox } from '../models/reading.model';
 import {
   calcularDimensoesDet,
@@ -6,10 +6,10 @@ import {
   criarTensorRec,
   decodificarCtc,
   extrairCaixasTexto,
-  extrairPixelsRedimensionados,
   montarTextoDeLinhas,
   ordenarCaixasLeitura,
-  parsearDicionarioPaddle
+  parsearDicionarioPaddle,
+  redimensionarRgba
 } from './paddle-ocr.util';
 
 describe('paddle-ocr.util', () => {
@@ -158,49 +158,18 @@ describe('paddle-ocr.util', () => {
     expect(texto).toBe('Primeira linha\nSegunda linha\n\nNovo parágrafo');
   });
 
-  it('deve extrair pixels redimensionados liberando o canvas temporário e tratar contexto indisponível', () => {
-    const pixels = new Uint8ClampedArray([10, 20, 30, 255]);
-    const drawImage = vi.fn();
-    const fillRect = vi.fn();
-    const getImageData = vi.fn(() => ({ data: pixels }) as unknown as ImageData);
-    const ctxMock = {
-      fillStyle: '',
-      imageSmoothingEnabled: false,
-      imageSmoothingQuality: 'low',
-      fillRect,
-      drawImage,
-      getImageData
-    };
-    const tempCanvas = {
-      width: 0,
-      height: 0,
-      getContext: vi.fn(() => ctxMock)
-    } as unknown as HTMLCanvasElement;
-    const docMock = {
-      createElement: vi.fn(() => tempCanvas)
-    } as unknown as Document;
+  it('deve recortar e redimensionar pixels RGBA com interpolação bilinear sem depender de DOM', () => {
+    const origem = new Uint8ClampedArray([
+      0, 0, 0, 255, 255, 255, 255, 255,
+      255, 255, 255, 255, 0, 0, 0, 255
+    ]);
 
-    const origem = {} as HTMLCanvasElement;
-    const saida = extrairPixelsRedimensionados(origem, 1, 2, 10, 20, 4, 8, docMock);
-
-    expect(saida).toBe(pixels);
-    expect(drawImage).toHaveBeenCalledWith(origem, 1, 2, 10, 20, 0, 0, 4, 8);
-    expect(tempCanvas.width).toBe(0);
-    expect(tempCanvas.height).toBe(0);
-
-    const tempSemCtx = {
-      width: 0,
-      height: 0,
-      getContext: vi.fn(() => null)
-    } as unknown as HTMLCanvasElement;
-    const docSemCtx = {
-      createElement: vi.fn(() => tempSemCtx)
-    } as unknown as Document;
-
-    expect(() => extrairPixelsRedimensionados(origem, 0, 0, 10, 10, 4, 4, docSemCtx)).toThrow(
-      'Contexto 2D indisponível para OCR.'
+    const saida = redimensionarRgba(
+      { dados: origem, largura: 2, altura: 2 },
+      { x: 0, y: 0, largura: 2, altura: 2 },
+      { largura: 1, altura: 1 }
     );
-    expect(tempSemCtx.width).toBe(0);
-    expect(tempSemCtx.height).toBe(0);
+
+    expect(saida).toEqual(new Uint8ClampedArray([128, 128, 128, 255]));
   });
 });
