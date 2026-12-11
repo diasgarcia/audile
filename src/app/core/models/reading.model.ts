@@ -22,6 +22,13 @@ export interface ReadingLanguage {
 
 export const IDIOMA_PADRAO: ReadingLanguageCode = 'pt-BR';
 
+export const TEXTO_BOAS_VINDAS = [
+  'Canta, ó Musa, a ira funesta de Aquiles, filho de Peleu, que trouxe dores sem conta aos aqueus e lançou ao Hades tantas almas valorosas de heróis, deixando seus corpos como presa para os cães e todas as aves. Cumpria-se assim a vontade de Zeus, desde o dia em que a discórdia separou Agamêmnon, senhor dos homens, e o divino Aquiles.',
+  'Qual dos deuses os lançou à contenda feroz? O filho de Zeus e de Leto: irado com o rei, espalhou pelo acampamento uma peste cruel, e os guerreiros caíam sem cessar, porque o filho de Atreu havia desonrado Crises, seu sacerdote.',
+  'Pois ele viera às velozes naus dos aqueus para resgatar a filha, trazendo consigo um resgate sem fim e empunhando, no cetro de ouro, as faixas do arqueiro Apolo. E suplicou a todos os aqueus, sobretudo aos dois filhos de Atreu, condutores dos povos: que os deuses do Olimpo lhes concedessem destruir a cidade de Príamo e retornar em paz para casa, mas que lhe devolvessem a filha amada, aceitando o resgate, por temor ao filho de Zeus, o flecheiro Apolo.',
+  '— Homero, Ilíada (Canto I)'
+].join('\n\n');
+
 export const IDIOMAS_LEITURA: readonly ReadingLanguage[] = [
   {
     codigo: 'pt-BR',

@@ -6,6 +6,7 @@ import { ehIdiomaValido, ehVelocidadeValida } from '../../utils/text/text.util';
 const STORAGE_TEXT_KEY = 'audile:texto';
 const STORAGE_SPEED_KEY = 'audile:velocidade';
 const STORAGE_LANG_KEY = 'audile:idioma';
+const STORAGE_VISITED_KEY = 'audile:visitado';
 
 @Injectable({ providedIn: 'root' })
 export class StorageService {
@@ -68,6 +69,19 @@ export class StorageService {
       this.storage.setItem(STORAGE_LANG_KEY, idioma);
     } catch {
       // Ignora falhas de storage em modo privado restrito.
+    }
+  }
+
+  ehPrimeiraVisita(): boolean {
+    if (!this.storage) return false;
+    try {
+      if (this.storage.getItem(STORAGE_VISITED_KEY)) {
+        return false;
+      }
+      this.storage.setItem(STORAGE_VISITED_KEY, '1');
+      return this.storage.getItem(STORAGE_TEXT_KEY) === null;
+    } catch {
+      return false;
     }
   }
 }
