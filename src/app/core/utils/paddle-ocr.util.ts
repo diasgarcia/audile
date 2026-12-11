@@ -1,4 +1,11 @@
-import { OcrTextBox } from '../models/reading.model';
+import {
+  OcrAssetFetcher,
+  OcrAssetProgress,
+  OcrTextBox,
+  OnnxInferenceSession,
+  OnnxRuntimeApi,
+  OnnxRuntimeLoader
+} from '../models/reading.model';
 
 export const PADDLE_DET_MODEL_URL =
   'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/detection/v3/det.onnx';
@@ -24,8 +31,22 @@ const DET_MEAN_R = 0.406;
 const DET_STD_B = 0.229;
 const DET_STD_G = 0.224;
 const DET_STD_R = 0.225;
+const TAMANHOS_ESTIMADOS_OCR: readonly [number, number, number] = [2_429_873, 7_862_832, 1_634];
 
 export interface Dimensoes {
+  readonly largura: number;
+  readonly altura: number;
+}
+
+export interface ImagemRgba {
+  readonly dados: Uint8ClampedArray;
+  readonly largura: number;
+  readonly altura: number;
+}
+
+export interface RegiaoRecorte {
+  readonly x: number;
+  readonly y: number;
   readonly largura: number;
   readonly altura: number;
 }
@@ -39,6 +60,121 @@ export interface LinhaReconhecida {
 export interface ResultadoCtc {
   readonly texto: string;
   readonly confianca: number;
+}
+
+export interface ModuloOnnxRuntime {
+  readonly env?: OnnxRuntimeApi['env'];
+  readonly InferenceSession?: OnnxRuntimeApi['InferenceSession'];
+  readonly Tensor?: OnnxRuntimeApi['Tensor'];
+  readonly default?: OnnxRuntimeApi;
+}
+
+export interface MotorPaddleOcr {
+  readonly ort: OnnxRuntimeApi;
+  readonly detSession: OnnxInferenceSession;
+  readonly recSession: OnnxInferenceSession;
+  readonly dicionario: readonly string[];
+}
+
+export function resolverModuloOnnxRuntime(modulo: ModuloOnnxRuntime): OnnxRuntimeApi {
+  if (
+    modulo.env &&
+    modulo.InferenceSession &&
+    typeof modulo.InferenceSession.create === 'function' &&
+    typeof modulo.Tensor === 'function'
+  ) {
+    return modulo as OnnxRuntimeApi;
+  }
+  if (
+    modulo.default &&
+    modulo.default.env &&
+    modulo.default.InferenceSession &&
+    typeof modulo.default.InferenceSession.create === 'function' &&
+    typeof modulo.default.Tensor === 'function'
+  ) {
+    return modulo.default;
+  }
+  throw new Error('Não foi possível inicializar o motor de OCR.');
+}
+
+export async function importarOnnxRuntime(): Promise<OnnxRuntimeApi> {
+  const modulo = (await import('onnxruntime-web/wasm')) as unknown as ModuloOnnxRuntime;
+  const ort = resolverModuloOnnxRuntime(modulo);
+  ort.env.wasm.wasmPaths = ORT_WASM_CDN_PATH;
+  ort.env.wasm.numThreads = 1;
+  return ort;
+}
+
+async function lerStreamComProgresso(
+  body: ReadableStream<Uint8Array>,
+  total: number,
+  aoProgredir: OcrAssetProgress
+): Promise<ArrayBuffer> {
+  const reader = body.getReader();
+  const partes: Uint8Array[] = [];
+  let carregados = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    partes.push(value);
+    carregados += value.byteLength;
+    aoProgredir(carregados, total);
+  }
+
+  const combinado = new Uint8Array(carregados);
+  let offset = 0;
+  for (const parte of partes) {
+    combinado.set(parte, offset);
+    offset += parte.byteLength;
+  }
+  return combinado.buffer;
+}
+
+export async function buscarAssetOcrComCache(
+  url: string,
+  aoProgredir?: OcrAssetProgress,
+  fetchFn: typeof fetch = fetch,
+  cacheStorage: CacheStorage | null = typeof caches !== 'undefined' ? caches : null
+): Promise<ArrayBuffer> {
+  let cache: Cache | null = null;
+  if (cacheStorage) {
+    try {
+      cache = await cacheStorage.open(PADDLE_OCR_CACHE_NAME);
+      const emCache = await cache.match(url);
+      if (emCache) {
+        const bufferCache = await emCache.arrayBuffer();
+        aoProgredir?.(bufferCache.byteLength, bufferCache.byteLength);
+        return bufferCache;
+      }
+    } catch {
+      cache = null;
+    }
+  }
+
+  const resposta = await fetchFn(url);
+  if (!resposta.ok) {
+    throw new Error(`Não foi possível baixar o modelo de OCR (HTTP ${resposta.status}).`);
+  }
+
+  if (cache) {
+    try {
+      await cache.put(url, resposta.clone());
+    } catch {
+      // Continua mesmo se o navegador negar persistência em cache.
+    }
+  }
+
+  const total = Number(resposta.headers?.get('content-length') ?? 0);
+  if (aoProgredir && total > 0 && resposta.body && typeof resposta.body.getReader === 'function') {
+    return lerStreamComProgresso(resposta.body, total, aoProgredir);
+  }
+
+  const buffer = await resposta.arrayBuffer();
+  aoProgredir?.(buffer.byteLength, buffer.byteLength);
+  return buffer;
 }
 
 /**
@@ -66,6 +202,52 @@ export function calcularDimensoesDet(
   const w = Math.max(32, Math.round((largura * escala) / 32) * 32);
   const h = Math.max(32, Math.round((altura * escala) / 32) * 32);
   return { largura: w, altura: h };
+}
+
+/**
+ * Recorta e redimensiona uma região RGBA usando interpolação bilinear pura,
+ * sem depender de DOM/Canvas (compatível com Web Worker).
+ */
+export function redimensionarRgba(
+  origem: ImagemRgba,
+  recorte: RegiaoRecorte,
+  destino: Dimensoes
+): Uint8ClampedArray {
+  const { dados, largura: origW, altura: origH } = origem;
+  const { x: sx, y: sy, largura: sw, altura: sh } = recorte;
+  const { largura: dw, altura: dh } = destino;
+  const saida = new Uint8ClampedArray(dw * dh * 4);
+  const maxX = origW - 1;
+  const maxY = origH - 1;
+
+  for (let y = 0; y < dh; y += 1) {
+    const srcY = sy + ((y + 0.5) * sh) / dh - 0.5;
+    const y0 = Math.max(0, Math.min(maxY, Math.floor(srcY)));
+    const y1 = Math.min(maxY, y0 + 1);
+    const fy = Math.max(0, Math.min(1, srcY - y0));
+
+    for (let x = 0; x < dw; x += 1) {
+      const srcX = sx + ((x + 0.5) * sw) / dw - 0.5;
+      const x0 = Math.max(0, Math.min(maxX, Math.floor(srcX)));
+      const x1 = Math.min(maxX, x0 + 1);
+      const fx = Math.max(0, Math.min(1, srcX - x0));
+
+      const i00 = (y0 * origW + x0) * 4;
+      const i10 = (y0 * origW + x1) * 4;
+      const i01 = (y1 * origW + x0) * 4;
+      const i11 = (y1 * origW + x1) * 4;
+      const out = (y * dw + x) * 4;
+
+      for (let c = 0; c < 3; c += 1) {
+        const topo = dados[i00 + c]! * (1 - fx) + dados[i10 + c]! * fx;
+        const base = dados[i01 + c]! * (1 - fx) + dados[i11 + c]! * fx;
+        saida[out + c] = Math.round(topo * (1 - fy) + base * fy);
+      }
+      saida[out + 3] = 255;
+    }
+  }
+
+  return saida;
 }
 
 /**
@@ -322,38 +504,149 @@ export function montarTextoDeLinhas(linhas: readonly LinhaReconhecida[]): string
 }
 
 /**
- * Recorta e redimensiona uma região do canvas de origem para `(dw, dh)` e devolve os pixels RGBA,
- * liberando imediatamente o canvas temporário.
+ * Baixa (com cache) e inicializa as sessões ONNX de detecção e reconhecimento do PaddleOCR.
  */
-export function extrairPixelsRedimensionados(
-  origem: HTMLCanvasElement,
-  sx: number,
-  sy: number,
-  sw: number,
-  sh: number,
-  dw: number,
-  dh: number,
-  doc: Document
-): Uint8ClampedArray {
-  const temp = doc.createElement('canvas');
-  temp.width = dw;
-  temp.height = dh;
+export async function criarMotorPaddleOcr(
+  carregarOrt: OnnxRuntimeLoader,
+  buscarAsset: OcrAssetFetcher,
+  aoProgredir?: (mensagem: string) => void
+): Promise<MotorPaddleOcr> {
+  aoProgredir?.('Baixando OCR… 0%');
+  const carregados = [0, 0, 0];
+  const totais = [...TAMANHOS_ESTIMADOS_OCR];
+  const atualizarProgressoCarga = (indice: number, bytes: number, total: number): void => {
+    carregados[indice] = bytes;
+    totais[indice] = total;
+    const somaTotal = totais[0]! + totais[1]! + totais[2]!;
+    const somaCarregados = carregados[0]! + carregados[1]! + carregados[2]!;
+    const pct = Math.min(100, Math.round((somaCarregados / somaTotal) * 100));
+    aoProgredir?.(`Baixando OCR… ${pct}%`);
+  };
 
-  try {
-    const ctx = temp.getContext('2d', { willReadFrequently: true });
-    if (!ctx) {
-      throw new Error('Contexto 2D indisponível para OCR.');
+  const [ort, detBuffer, recBuffer, dictBuffer] = await Promise.all([
+    carregarOrt(),
+    buscarAsset(PADDLE_DET_MODEL_URL, (b, t) => atualizarProgressoCarga(0, b, t)),
+    buscarAsset(PADDLE_REC_MODEL_URL, (b, t) => atualizarProgressoCarga(1, b, t)),
+    buscarAsset(PADDLE_DICT_URL, (b, t) => atualizarProgressoCarga(2, b, t))
+  ]);
+
+  aoProgredir?.('Inicializando OCR…');
+  const [detSession, recSession] = await Promise.all([
+    ort.InferenceSession.create(detBuffer, { executionProviders: ['wasm'] }),
+    ort.InferenceSession.create(recBuffer, { executionProviders: ['wasm'] })
+  ]);
+  const dictTexto = new TextDecoder('utf-8').decode(dictBuffer);
+  const dicionario = parsearDicionarioPaddle(dictTexto);
+
+  return { ort, detSession, recSession, dicionario };
+}
+
+/**
+ * Executa o pipeline completo (DBNet + PP-OCRv5 latin) sobre pixels RGBA,
+ * sem dependência de DOM.
+ */
+export async function reconhecerRgbaComPaddle(
+  motor: MotorPaddleOcr,
+  rgba: Uint8ClampedArray,
+  largura: number,
+  altura: number,
+  aoProgredir?: (mensagem: string) => void
+): Promise<string> {
+  aoProgredir?.('Detectando texto…');
+
+  const imagem: ImagemRgba = { dados: rgba, largura, altura };
+  const { largura: detW, altura: detH } = calcularDimensoesDet(largura, altura);
+  const pixelsDet = redimensionarRgba(
+    imagem,
+    { x: 0, y: 0, largura, altura },
+    { largura: detW, altura: detH }
+  );
+  const tensorDet = new motor.ort.Tensor(
+    'float32',
+    criarTensorDet(pixelsDet, detW, detH),
+    [1, 3, detH, detW]
+  );
+  const detInputName = motor.detSession.inputNames[0]!;
+  const detOutputName = motor.detSession.outputNames[0]!;
+  const detSaida = await motor.detSession.run({ [detInputName]: tensorDet });
+  const probMap = detSaida[detOutputName]!.data;
+
+  const caixas = extrairCaixasTexto(probMap, detW, detH, largura, altura);
+  const linhasCaixas = ordenarCaixasLeitura(caixas);
+  if (linhasCaixas.length === 0) {
+    return '';
+  }
+
+  const totalCaixas = caixas.length;
+  let processadas = 0;
+  const linhasReconhecidas: LinhaReconhecida[] = [];
+  const recInputName = motor.recSession.inputNames[0]!;
+  const recOutputName = motor.recSession.outputNames[0]!;
+
+  for (const linha of linhasCaixas) {
+    const trechos: string[] = [];
+    let y0Linha = linha[0]!.y0;
+    let y1Linha = linha[0]!.y1;
+
+    for (const caixa of linha) {
+      y0Linha = Math.min(y0Linha, caixa.y0);
+      y1Linha = Math.max(y1Linha, caixa.y1);
+
+      const sw = Math.max(1, caixa.x1 - caixa.x0);
+      const sh = Math.max(1, caixa.y1 - caixa.y0);
+      const recW = Math.max(
+        REC_IMG_HEIGHT,
+        Math.min(REC_MAX_WIDTH, Math.round(sw * (REC_IMG_HEIGHT / sh)))
+      );
+
+      const pixelsRec = redimensionarRgba(
+        imagem,
+        { x: caixa.x0, y: caixa.y0, largura: sw, altura: sh },
+        { largura: recW, altura: REC_IMG_HEIGHT }
+      );
+      const tensorRec = new motor.ort.Tensor(
+        'float32',
+        criarTensorRec(pixelsRec, recW, REC_IMG_HEIGHT),
+        [1, 3, REC_IMG_HEIGHT, recW]
+      );
+      const recSaida = await motor.recSession.run({ [recInputName]: tensorRec });
+      const output = recSaida[recOutputName]!;
+      const seqLen = output.dims[1]!;
+      const numClasses = output.dims[2]!;
+      const { texto, confianca } = decodificarCtc(
+        output.data,
+        seqLen,
+        numClasses,
+        motor.dicionario
+      );
+
+      if (texto && confianca >= REC_MIN_CONFIDENCE) {
+        trechos.push(texto);
+      }
+
+      processadas += 1;
+      const pct = Math.round((processadas / totalCaixas) * 100);
+      aoProgredir?.(`Lendo imagem… ${pct}%`);
     }
 
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, dw, dh);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(origem, sx, sy, sw, sh, 0, 0, dw, dh);
-
-    return ctx.getImageData(0, 0, dw, dh).data;
-  } finally {
-    temp.width = 0;
-    temp.height = 0;
+    if (trechos.length > 0) {
+      linhasReconhecidas.push({
+        texto: trechos.join(' '),
+        y0: y0Linha,
+        y1: y1Linha
+      });
+    }
   }
+
+  return montarTextoDeLinhas(linhasReconhecidas);
+}
+
+/**
+ * Libera as sessões ONNX de forma segura, ignorando erros caso já tenham sido liberadas.
+ */
+export async function encerrarMotorPaddleOcr(motor: MotorPaddleOcr): Promise<void> {
+  await Promise.all([
+    motor.detSession.release().catch(() => undefined),
+    motor.recSession.release().catch(() => undefined)
+  ]);
 }

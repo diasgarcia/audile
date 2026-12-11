@@ -133,6 +133,28 @@ export interface OcrTextBox {
   readonly score: number;
 }
 
+export interface OcrWorkerRequest {
+  readonly tipo: 'reconhecer';
+  readonly id: number;
+  readonly buffer: ArrayBuffer;
+  readonly largura: number;
+  readonly altura: number;
+}
+
+export type OcrWorkerResponse =
+  | { readonly tipo: 'progresso'; readonly id: number; readonly mensagem: string }
+  | { readonly tipo: 'resultado'; readonly id: number; readonly texto: string }
+  | { readonly tipo: 'erro'; readonly id: number; readonly mensagem: string };
+
+export interface OcrWorkerLike {
+  onmessage: ((event: MessageEvent<OcrWorkerResponse>) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
+  postMessage(message: OcrWorkerRequest, transfer?: Transferable[]): void;
+  terminate(): void;
+}
+
+export type OcrWorkerFactory = () => OcrWorkerLike | null;
+
 export interface PreprocessedImage {
   readonly canvas: HTMLCanvasElement;
   readonly liberar: () => void;
