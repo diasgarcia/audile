@@ -341,21 +341,45 @@ describe('AppComponent', () => {
     ocrEmAndamento.set(false);
 
     ocrMock.extrairTexto.mockResolvedValueOnce('');
+    const dragArquivos = new Event('dragover', { cancelable: true }) as DragEvent;
+    const dtDrag = { types: ['Files'], dropEffect: 'none' };
+    Object.defineProperty(dragArquivos, 'dataTransfer', { value: dtDrag });
+    document.dispatchEvent(dragArquivos);
+    expect(dragArquivos.defaultPrevented).toBe(true);
+    expect(dtDrag.dropEffect).toBe('copy');
+
+    const dragSemArquivos = new Event('dragover', { cancelable: true }) as DragEvent;
+    document.dispatchEvent(dragSemArquivos);
+    expect(dragSemArquivos.defaultPrevented).toBe(false);
+
+    const dropSemArquivos = new Event('drop', { cancelable: true }) as DragEvent;
+    document.dispatchEvent(dropSemArquivos);
+    expect(dropSemArquivos.defaultPrevented).toBe(false);
+
+    const dropTextoIgnorado = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropTextoIgnorado, 'dataTransfer', {
+      value: { files: [new File(['oi'], 'nota.txt', { type: 'text/plain' })] }
+    });
+    document.dispatchEvent(dropTextoIgnorado);
+    expect(dropTextoIgnorado.defaultPrevented).toBe(true);
+
     const dropEvento = new Event('drop', { cancelable: true }) as DragEvent;
     Object.defineProperty(dropEvento, 'dataTransfer', { value: { files: [imagem] } });
-    editorEl.dispatchEvent(dropEvento);
+    document.dispatchEvent(dropEvento);
+    // Drop com overlay aberto é ignorado
+    document.dispatchEvent(dropEvento);
     confirmarRecorteAberto(fixture);
     await vi.waitFor(() =>
       expect(statusMock.mostrar).toHaveBeenCalledWith('Nenhum texto encontrado na imagem', 2500)
     );
 
     ocrMock.extrairTexto.mockRejectedValueOnce(new Error('Erro OCR custom'));
-    editorEl.dispatchEvent(dropEvento);
+    document.dispatchEvent(dropEvento);
     confirmarRecorteAberto(fixture);
     await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Erro OCR custom', 3500));
 
     ocrMock.extrairTexto.mockRejectedValueOnce('falha desconhecida');
-    editorEl.dispatchEvent(dropEvento);
+    document.dispatchEvent(dropEvento);
     confirmarRecorteAberto(fixture);
     await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao ler a imagem.', 3500));
 
@@ -544,7 +568,7 @@ describe('AppComponent', () => {
     Object.defineProperty(dropPdf, 'dataTransfer', { value: { files: [arquivoPdf] } });
 
     // PDF curto pesquisável extrai direto sem abrir seletor
-    editorEl.dispatchEvent(dropPdf);
+    document.dispatchEvent(dropPdf);
     await vi.waitFor(() =>
       expect(statusMock.mostrar).toHaveBeenCalledWith('Texto extraído do PDF', 2000)
     );
@@ -557,7 +581,7 @@ describe('AppComponent', () => {
       escaneado: false
     });
     pdfMock.extrairTexto.mockResolvedValueOnce('');
-    editorEl.dispatchEvent(dropPdf);
+    document.dispatchEvent(dropPdf);
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(fixture.debugElement.query(By.directive(PdfRangeComponent))).not.toBeNull();
@@ -573,7 +597,7 @@ describe('AppComponent', () => {
       totalPaginas: 8,
       escaneado: true
     });
-    editorEl.dispatchEvent(dropPdf);
+    document.dispatchEvent(dropPdf);
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(fixture.debugElement.query(By.directive(PdfRangeComponent))).not.toBeNull();
@@ -585,27 +609,27 @@ describe('AppComponent', () => {
 
     // Bloqueia concorrência quando PDF já está em andamento
     pdfEmAndamento.set(true);
-    editorEl.dispatchEvent(dropPdf);
+    document.dispatchEvent(dropPdf);
     expect(statusMock.mostrar).toHaveBeenCalledWith('Aguarde a leitura atual terminar…', 2500);
     pdfEmAndamento.set(false);
 
     // Trata erros na inspeção e na extração (Error e desconhecido)
     pdfMock.inspecionar.mockRejectedValueOnce(new Error('PDF corrompido'));
-    editorEl.dispatchEvent(dropPdf);
+    document.dispatchEvent(dropPdf);
     await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('PDF corrompido', 3500));
 
     pdfMock.inspecionar.mockRejectedValueOnce('falha');
-    editorEl.dispatchEvent(dropPdf);
+    document.dispatchEvent(dropPdf);
     await vi.waitFor(() =>
       expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao ler o PDF.', 3500)
     );
 
     pdfMock.extrairTexto.mockRejectedValueOnce(new Error('Erro na página'));
-    editorEl.dispatchEvent(dropPdf);
+    document.dispatchEvent(dropPdf);
     await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Erro na página', 3500));
 
     pdfMock.extrairTexto.mockRejectedValueOnce('falha desconhecida');
-    editorEl.dispatchEvent(dropPdf);
+    document.dispatchEvent(dropPdf);
     await vi.waitFor(() =>
       expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao ler o PDF.', 3500)
     );
