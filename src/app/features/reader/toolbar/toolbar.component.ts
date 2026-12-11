@@ -9,12 +9,19 @@ import {
   signal
 } from '@angular/core';
 import {
+  AppTheme,
+  FontSizePreset,
   IDIOMAS_LEITURA,
   ReadingLanguageCode,
   ReadingSpeed,
   SpeechState
 } from '../../../core/models/reading.model';
-import { obterConfigIdioma } from '../../../core/utils/text/text.util';
+
+const OPCOES_FONTE: readonly { readonly id: FontSizePreset; readonly label: string }[] = [
+  { id: 'sm', label: 'A-' },
+  { id: 'md', label: 'A' },
+  { id: 'lg', label: 'A+' }
+];
 
 @Component({
   selector: 'app-toolbar',
@@ -33,25 +40,30 @@ export class ToolbarComponent {
   readonly estadoLeitura = input.required<SpeechState>();
   readonly velocidade = input.required<ReadingSpeed>();
   readonly idioma = input.required<ReadingLanguageCode>();
+  readonly tema = input.required<AppTheme>();
+  readonly tamanhoFonte = input.required<FontSizePreset>();
   readonly mostrarCamera = input.required<boolean>();
 
   readonly alternarLeitura = output<void>();
   readonly pararLeitura = output<void>();
   readonly alternarVelocidade = output<void>();
   readonly idiomaAlterado = output<ReadingLanguageCode>();
+  readonly alternarTema = output<void>();
+  readonly tamanhoFonteAlterado = output<FontSizePreset>();
   readonly colar = output<void>();
   readonly imagemSelecionada = output<File>();
   readonly limpar = output<void>();
 
   protected readonly idiomas = IDIOMAS_LEITURA;
+  protected readonly opcoesFonte = OPCOES_FONTE;
   protected readonly menuAberto = signal(false);
-  protected readonly menuIdiomaAberto = signal(false);
+  protected readonly menuPreferenciasAberto = signal(false);
 
   protected readonly estaLendo = computed(() => this.estadoLeitura() === 'playing');
   protected readonly leituraAtiva = computed(() => this.estadoLeitura() !== 'idle');
   protected readonly labelVelocidade = computed(() => `${this.velocidade()}x`);
-  protected readonly tooltipIdioma = computed(
-    () => `Idioma (${obterConfigIdioma(this.idioma()).sigla})`
+  protected readonly tooltipTema = computed(() =>
+    this.tema() === 'dark' ? 'Tema claro' : 'Tema escuro'
   );
   protected readonly tooltipPlay = computed(() => {
     const estado = this.estadoLeitura();
@@ -62,33 +74,33 @@ export class ToolbarComponent {
 
   protected abrirMenu(): void {
     this.menuAberto.set(true);
-    this.menuIdiomaAberto.set(false);
+    this.menuPreferenciasAberto.set(false);
   }
 
-  protected alternarMenuIdioma(): void {
-    this.menuIdiomaAberto.update((aberto) => !aberto);
+  protected alternarMenuPreferencias(): void {
+    this.menuPreferenciasAberto.update((aberto) => !aberto);
   }
 
   protected selecionarIdioma(codigo: ReadingLanguageCode): void {
-    this.menuIdiomaAberto.set(false);
+    this.menuPreferenciasAberto.set(false);
     this.menuAberto.set(false);
     this.idiomaAlterado.emit(codigo);
   }
 
   protected acionarColar(): void {
-    this.menuIdiomaAberto.set(false);
+    this.menuPreferenciasAberto.set(false);
     this.menuAberto.set(false);
     this.colar.emit();
   }
 
   protected acionarLimpar(): void {
-    this.menuIdiomaAberto.set(false);
+    this.menuPreferenciasAberto.set(false);
     this.menuAberto.set(false);
     this.limpar.emit();
   }
 
   protected acionarSeletorArquivo(input: HTMLInputElement): void {
-    this.menuIdiomaAberto.set(false);
+    this.menuPreferenciasAberto.set(false);
     this.menuAberto.set(false);
     input.click();
   }
@@ -98,7 +110,7 @@ export class ToolbarComponent {
       return;
     }
     this.menuAberto.set(false);
-    this.menuIdiomaAberto.set(false);
+    this.menuPreferenciasAberto.set(false);
   }
 
   protected aoSelecionarImagem(event: Event): void {

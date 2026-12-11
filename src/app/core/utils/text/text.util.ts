@@ -1,9 +1,12 @@
 import {
+  AppTheme,
+  FontSizePreset,
   IDIOMAS_LEITURA,
   ReadingLanguage,
   ReadingLanguageCode,
   ReadingSpeed,
   SpeechSegment,
+  TAMANHOS_FONTE,
   TextStats,
   VELOCIDADES_LEITURA
 } from '../../models/reading.model';
@@ -30,6 +33,14 @@ export function ehVelocidadeValida(valor: number): valor is ReadingSpeed {
 
 export function ehIdiomaValido(valor: string): valor is ReadingLanguageCode {
   return IDIOMAS_LEITURA.some((item) => item.codigo === valor);
+}
+
+export function ehTemaValido(valor: string): valor is AppTheme {
+  return valor === 'dark' || valor === 'light';
+}
+
+export function ehTamanhoFonteValido(valor: string): valor is FontSizePreset {
+  return (TAMANHOS_FONTE as readonly string[]).includes(valor);
 }
 
 export function obterConfigIdioma(codigo: ReadingLanguageCode): ReadingLanguage {

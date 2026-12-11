@@ -1,11 +1,25 @@
 import { inject, Injectable } from '@angular/core';
-import { IDIOMA_PADRAO, ReadingLanguageCode, ReadingSpeed } from '../../models/reading.model';
+import {
+  AppTheme,
+  FontSizePreset,
+  IDIOMA_PADRAO,
+  ReadingLanguageCode,
+  ReadingSpeed,
+  TAMANHO_FONTE_PADRAO
+} from '../../models/reading.model';
 import { LOCAL_STORAGE_TOKEN } from '../../tokens/browser.tokens';
-import { ehIdiomaValido, ehVelocidadeValida } from '../../utils/text/text.util';
+import {
+  ehIdiomaValido,
+  ehTamanhoFonteValido,
+  ehTemaValido,
+  ehVelocidadeValida
+} from '../../utils/text/text.util';
 
 const STORAGE_TEXT_KEY = 'audile:texto';
 const STORAGE_SPEED_KEY = 'audile:velocidade';
 const STORAGE_LANG_KEY = 'audile:idioma';
+const STORAGE_THEME_KEY = 'audile:tema';
+const STORAGE_FONT_KEY = 'audile:fonte';
 const STORAGE_VISITED_KEY = 'audile:visitado';
 
 @Injectable({ providedIn: 'root' })
@@ -67,6 +81,44 @@ export class StorageService {
     if (!this.storage) return;
     try {
       this.storage.setItem(STORAGE_LANG_KEY, idioma);
+    } catch {
+      // Ignora falhas de storage em modo privado restrito.
+    }
+  }
+
+  carregarTema(padrao: AppTheme = 'dark'): AppTheme {
+    if (!this.storage) return padrao;
+    try {
+      const salvo = this.storage.getItem(STORAGE_THEME_KEY) ?? '';
+      return ehTemaValido(salvo) ? salvo : padrao;
+    } catch {
+      return padrao;
+    }
+  }
+
+  salvarTema(tema: AppTheme): void {
+    if (!this.storage) return;
+    try {
+      this.storage.setItem(STORAGE_THEME_KEY, tema);
+    } catch {
+      // Ignora falhas de storage em modo privado restrito.
+    }
+  }
+
+  carregarTamanhoFonte(): FontSizePreset {
+    if (!this.storage) return TAMANHO_FONTE_PADRAO;
+    try {
+      const salvo = this.storage.getItem(STORAGE_FONT_KEY) ?? '';
+      return ehTamanhoFonteValido(salvo) ? salvo : TAMANHO_FONTE_PADRAO;
+    } catch {
+      return TAMANHO_FONTE_PADRAO;
+    }
+  }
+
+  salvarTamanhoFonte(tamanho: FontSizePreset): void {
+    if (!this.storage) return;
+    try {
+      this.storage.setItem(STORAGE_FONT_KEY, tamanho);
     } catch {
       // Ignora falhas de storage em modo privado restrito.
     }

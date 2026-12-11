@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { ReadingLanguageCode } from '../../../core/models/reading.model';
+import { FontSizePreset, ReadingLanguageCode } from '../../../core/models/reading.model';
 import { ToolbarComponent } from './toolbar.component';
 
 describe('ToolbarComponent', () => {
@@ -15,32 +15,36 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1.25);
     fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', false);
 
     fixture.detectChanges();
     const toolbar = fixture.nativeElement.querySelector('.toolbar') as HTMLElement;
     const drawer = toolbar.querySelector('.toolbar-drawer') as HTMLElement;
-    const langDrawer = toolbar.querySelector('.lang-drawer') as HTMLElement;
+    const settingsDrawer = toolbar.querySelector('.settings-drawer') as HTMLElement;
     const moreToggle = toolbar.querySelector('.more-toggle') as HTMLElement;
     const botoes = Array.from(toolbar.querySelectorAll('button'));
 
     expect(toolbar.getAttribute('aria-hidden')).toBe('true');
     expect(drawer.classList.contains('is-open')).toBe(false);
-    expect(langDrawer.classList.contains('is-open')).toBe(false);
+    expect(settingsDrawer.classList.contains('is-open')).toBe(false);
     expect(moreToggle.classList.contains('is-collapsed')).toBe(false);
-    expect(botoes).toHaveLength(13); // 6 idiomas + play, speed, lang, paste, image, clear, more
+    expect(botoes).toHaveLength(17); // 3 fontes + theme + 6 idiomas + play, speed, settings, paste, image, clear, more
     for (const botao of botoes) {
       const clone = botao.cloneNode(true) as HTMLElement;
       clone.querySelectorAll('svg').forEach((svg) => svg.remove());
       expect(clone.textContent?.trim()).toBe('');
     }
     expect(toolbar.querySelector('#btn-speed')?.getAttribute('data-label')).toBe('1.25x');
-    expect(toolbar.querySelector('#btn-lang')?.getAttribute('data-tooltip')).toBe('Idioma (PT)');
+    expect(toolbar.querySelector('#btn-settings')?.getAttribute('data-tooltip')).toBe('Preferências');
+    expect(toolbar.querySelector('#btn-theme')?.getAttribute('data-tooltip')).toBe('Tema claro');
     expect(toolbar.querySelector('#btn-more')?.getAttribute('data-tooltip')).toBe('Mais opções');
     expect(toolbar.querySelector('#btn-more')?.getAttribute('tabindex')).toBeNull();
     expect(toolbar.querySelector('#btn-play')?.getAttribute('data-tooltip')).toBe('Ler agora');
     expect(toolbar.querySelector('#btn-paste')?.getAttribute('tabindex')).toBe('-1');
     expect(toolbar.querySelector('.lang-option')?.getAttribute('tabindex')).toBe('-1');
+    expect(toolbar.querySelector('.font-option')?.getAttribute('tabindex')).toBe('-1');
   });
 
   it('deve expandir sanfona ocultando botão de menu e recolher ao acionar botões', () => {
@@ -54,11 +58,15 @@ describe('ToolbarComponent', () => {
     const onPlay = vi.fn();
     const onStop = vi.fn();
     const onSpeed = vi.fn();
+    const onTheme = vi.fn();
+    const fontes: FontSizePreset[] = [];
     const onPaste = vi.fn();
     const onClear = vi.fn();
     comp.alternarLeitura.subscribe(onPlay);
     comp.pararLeitura.subscribe(onStop);
     comp.alternarVelocidade.subscribe(onSpeed);
+    comp.alternarTema.subscribe(onTheme);
+    comp.tamanhoFonteAlterado.subscribe((tamanho) => fontes.push(tamanho));
     comp.colar.subscribe(onPaste);
     comp.limpar.subscribe(onClear);
 
@@ -66,6 +74,8 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'playing');
     fixture.componentRef.setInput('velocidade', 1);
     fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'light');
+    fixture.componentRef.setInput('tamanhoFonte', 'sm');
     fixture.componentRef.setInput('mostrarCamera', false);
     fixture.detectChanges();
 
@@ -73,6 +83,11 @@ describe('ToolbarComponent', () => {
     const btnStop = fixture.nativeElement.querySelector('#btn-stop') as HTMLButtonElement;
     const btnSpeed = fixture.nativeElement.querySelector('#btn-speed') as HTMLButtonElement;
     const btnMore = fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement;
+    const btnSettings = fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement;
+    const btnTheme = fixture.nativeElement.querySelector('#btn-theme') as HTMLButtonElement;
+    const opcoesFonte = Array.from(
+      fixture.nativeElement.querySelectorAll('.font-option')
+    ) as HTMLButtonElement[];
     const btnPaste = fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
     const btnClear = fixture.nativeElement.querySelector('#btn-clear') as HTMLButtonElement;
     const drawer = fixture.nativeElement.querySelector('.toolbar-drawer') as HTMLElement;
@@ -88,6 +103,15 @@ describe('ToolbarComponent', () => {
     expect(moreToggle.classList.contains('is-collapsed')).toBe(true);
     expect(btnMore.getAttribute('tabindex')).toBe('-1');
     expect(btnPaste.getAttribute('tabindex')).toBeNull();
+
+    btnSettings.click();
+    fixture.detectChanges();
+    expect(opcoesFonte[0]?.classList.contains('is-selected')).toBe(true);
+    expect(btnTheme.getAttribute('data-tooltip')).toBe('Tema escuro');
+    opcoesFonte[2]!.click();
+    btnTheme.click();
+    expect(fontes).toEqual(['lg']);
+    expect(onTheme).toHaveBeenCalledTimes(1);
 
     btnPaste.click();
     fixture.detectChanges();
@@ -125,6 +149,8 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
     fixture.componentRef.setInput('idioma', 'en-US');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', false);
 
     fixture.detectChanges();
@@ -133,8 +159,8 @@ describe('ToolbarComponent', () => {
     expect(fixture.nativeElement.querySelector('#btn-stop')).toBeNull();
     expect(fixture.nativeElement.querySelector('#btn-speed')).toBeNull();
     expect(fixture.nativeElement.querySelector('#btn-more')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('#btn-lang')?.getAttribute('data-tooltip')).toBe(
-      'Idioma (EN)'
+    expect(fixture.nativeElement.querySelector('#btn-settings')?.getAttribute('data-tooltip')).toBe(
+      'Preferências'
     );
     expect(fixture.nativeElement.querySelector('#btn-paste')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('#btn-image')).not.toBeNull();
@@ -154,29 +180,31 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
     fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', false);
     document.body.appendChild(fixture.nativeElement);
     fixture.detectChanges();
 
     try {
       const btnMore = fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement;
-      const btnLang = fixture.nativeElement.querySelector('#btn-lang') as HTMLButtonElement;
+      const btnSettings = fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement;
       const drawer = fixture.nativeElement.querySelector('.toolbar-drawer') as HTMLElement;
-      const langDrawer = fixture.nativeElement.querySelector('.lang-drawer') as HTMLElement;
+      const settingsDrawer = fixture.nativeElement.querySelector('.settings-drawer') as HTMLElement;
       const opcoes = Array.from(
         fixture.nativeElement.querySelectorAll('.lang-option')
       ) as HTMLButtonElement[];
 
       document.body.click();
       expect(drawer.classList.contains('is-open')).toBe(false);
-      expect(langDrawer.classList.contains('is-open')).toBe(false);
+      expect(settingsDrawer.classList.contains('is-open')).toBe(false);
 
       btnMore.click();
       fixture.detectChanges();
-      btnLang.click();
+      btnSettings.click();
       fixture.detectChanges();
 
-      expect(langDrawer.classList.contains('is-open')).toBe(true);
+      expect(settingsDrawer.classList.contains('is-open')).toBe(true);
       expect(opcoes).toHaveLength(6);
       expect(opcoes[0]?.getAttribute('data-code')).toBe('PT');
       expect(opcoes[0]?.getAttribute('data-name')).toBe('Português');
@@ -185,28 +213,28 @@ describe('ToolbarComponent', () => {
         expect(opcao.textContent?.trim()).toBe('');
       }
 
-      btnLang.click();
+      btnSettings.click();
       fixture.detectChanges();
-      expect(langDrawer.classList.contains('is-open')).toBe(false);
+      expect(settingsDrawer.classList.contains('is-open')).toBe(false);
 
-      btnLang.click();
+      btnSettings.click();
       fixture.detectChanges();
-      expect(langDrawer.classList.contains('is-open')).toBe(true);
+      expect(settingsDrawer.classList.contains('is-open')).toBe(true);
 
       document.body.click();
       fixture.detectChanges();
-      expect(langDrawer.classList.contains('is-open')).toBe(false);
+      expect(settingsDrawer.classList.contains('is-open')).toBe(false);
       expect(drawer.classList.contains('is-open')).toBe(false);
 
       btnMore.click();
       fixture.detectChanges();
-      btnLang.click();
+      btnSettings.click();
       fixture.detectChanges();
       opcoes[1]!.click();
       fixture.detectChanges();
 
       expect(idiomasSelecionados).toEqual(['en-US']);
-      expect(langDrawer.classList.contains('is-open')).toBe(false);
+      expect(settingsDrawer.classList.contains('is-open')).toBe(false);
       expect(drawer.classList.contains('is-open')).toBe(false);
     } finally {
       fixture.nativeElement.remove();
@@ -226,6 +254,8 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
     fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', false);
     fixture.detectChanges();
 
@@ -272,6 +302,8 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
     fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', true);
     fixture.detectChanges();
 

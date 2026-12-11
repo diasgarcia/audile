@@ -44,6 +44,19 @@ describe('StorageService', () => {
 
     dados.set('audile:idioma', 'xx-XX');
     expect(service.carregarIdioma()).toBe('pt-BR');
+
+    expect(service.carregarTema()).toBe('dark');
+    expect(service.carregarTema('light')).toBe('light');
+    service.salvarTema('light');
+    expect(service.carregarTema('dark')).toBe('light');
+    dados.set('audile:tema', 'sepia');
+    expect(service.carregarTema('dark')).toBe('dark');
+
+    expect(service.carregarTamanhoFonte()).toBe('md');
+    service.salvarTamanhoFonte('lg');
+    expect(service.carregarTamanhoFonte()).toBe('lg');
+    dados.set('audile:fonte', 'xl');
+    expect(service.carregarTamanhoFonte()).toBe('md');
   });
 
   it('deve operar sem falhar quando storage for nulo ou lançar exceção', () => {
@@ -55,9 +68,13 @@ describe('StorageService', () => {
     serviceSemStorage.salvarTexto('abc');
     serviceSemStorage.salvarVelocidade(2);
     serviceSemStorage.salvarIdioma('es-ES');
+    serviceSemStorage.salvarTema('light');
+    serviceSemStorage.salvarTamanhoFonte('sm');
     expect(serviceSemStorage.carregarTexto()).toBe('');
     expect(serviceSemStorage.carregarVelocidade()).toBe(1);
     expect(serviceSemStorage.carregarIdioma()).toBe('pt-BR');
+    expect(serviceSemStorage.carregarTema('light')).toBe('light');
+    expect(serviceSemStorage.carregarTamanhoFonte()).toBe('md');
     expect(serviceSemStorage.ehPrimeiraVisita()).toBe(false);
 
     TestBed.resetTestingModule();
@@ -81,9 +98,13 @@ describe('StorageService', () => {
     expect(() => serviceComErro.salvarTexto('abc')).not.toThrow();
     expect(() => serviceComErro.salvarVelocidade(1.25)).not.toThrow();
     expect(() => serviceComErro.salvarIdioma('fr-FR')).not.toThrow();
+    expect(() => serviceComErro.salvarTema('light')).not.toThrow();
+    expect(() => serviceComErro.salvarTamanhoFonte('lg')).not.toThrow();
     expect(serviceComErro.carregarTexto()).toBe('');
     expect(serviceComErro.carregarVelocidade()).toBe(1);
     expect(serviceComErro.carregarIdioma()).toBe('pt-BR');
+    expect(serviceComErro.carregarTema()).toBe('dark');
+    expect(serviceComErro.carregarTamanhoFonte()).toBe('md');
     expect(serviceComErro.ehPrimeiraVisita()).toBe(false);
   });
 });

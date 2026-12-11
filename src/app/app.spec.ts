@@ -4,6 +4,8 @@ import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
 import { AppComponent } from './app';
 import {
+  AppTheme,
+  FontSizePreset,
   PdfInfo,
   PdfPageRange,
   ReadingLanguageCode,
@@ -25,6 +27,9 @@ function criarSetupApp(opcoes?: {
   primeiraVisita?: boolean;
   velocidadeSalva?: ReadingSpeed;
   idiomaSalvo?: ReadingLanguageCode;
+  temaSalvo?: AppTheme;
+  fonteSalva?: FontSizePreset;
+  prefereClaro?: boolean;
   clipboard?: Partial<Clipboard>;
   ehTouch?: boolean;
   userAgent?: string;
@@ -36,6 +41,10 @@ function criarSetupApp(opcoes?: {
     salvarVelocidade: vi.fn(),
     carregarIdioma: vi.fn(() => opcoes?.idiomaSalvo ?? 'pt-BR'),
     salvarIdioma: vi.fn(),
+    carregarTema: vi.fn((padrao: AppTheme) => opcoes?.temaSalvo ?? padrao),
+    salvarTema: vi.fn(),
+    carregarTamanhoFonte: vi.fn(() => opcoes?.fonteSalva ?? 'md'),
+    salvarTamanhoFonte: vi.fn(),
     ehPrimeiraVisita: vi.fn(() => opcoes?.primeiraVisita ?? false)
   };
 
@@ -107,6 +116,8 @@ function criarSetupApp(opcoes?: {
     limpar: vi.fn()
   };
 
+  const metaTemaMock = { setAttribute: vi.fn() };
+  const styleSetProperty = vi.fn();
   const winMock = {
     getSelection: () => window.getSelection(),
     URL: {
@@ -115,11 +126,21 @@ function criarSetupApp(opcoes?: {
     },
     document: {
       documentElement: {
-        lang: 'pt-BR'
-      }
+        lang: 'pt-BR',
+        dataset: {} as Record<string, string>,
+        style: { setProperty: styleSetProperty }
+      },
+      querySelector: vi.fn(() => metaTemaMock)
     },
     matchMedia:
-      opcoes?.ehTouch === undefined ? undefined : vi.fn(() => ({ matches: opcoes.ehTouch })),
+      opcoes?.ehTouch === undefined && opcoes?.prefereClaro === undefined
+        ? undefined
+        : vi.fn((query: string) => ({
+            matches:
+              query === '(prefers-color-scheme: light)'
+                ? Boolean(opcoes?.prefereClaro)
+                : Boolean(opcoes?.ehTouch)
+          })),
     navigator: {
       userAgent: opcoes?.userAgent ?? '',
       clipboard: opcoes?.clipboard
@@ -152,6 +173,8 @@ function criarSetupApp(opcoes?: {
     pdfEmAndamento,
     statusMock,
     winMock,
+    metaTemaMock,
+    styleSetProperty,
     estadoSignal,
     dispararErroSpeech: (msg: string) => ultimoOnError?.(msg)
   };
@@ -222,8 +245,8 @@ describe('AppComponent', () => {
     expect(storageMock.salvarVelocidade).toHaveBeenLastCalledWith(1);
 
     abrirMenu(fixture);
-    const btnLang = fixture.nativeElement.querySelector('#btn-lang') as HTMLButtonElement;
-    btnLang.click();
+    const btnSettings = fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement;
+    btnSettings.click();
     fixture.detectChanges();
     const opcoes = Array.from(
       fixture.nativeElement.querySelectorAll('.lang-option')
@@ -647,5 +670,36 @@ describe('AppComponent', () => {
 
     expect(editorEl.textContent).toBe(TEXTO_BOAS_VINDAS);
     expect(speechMock.iniciar).toHaveBeenCalledWith(TEXTO_BOAS_VINDAS, expect.any(Function), 0);
+  });
+
+  it('deve detectar tema inicial do sistema e alternar tema e tamanho de fonte persistindo preferências', () => {
+    const { fixture, storageMock, winMock, metaTemaMock, styleSetProperty } = criarSetupApp({
+      prefereClaro: true,
+      fonteSalva: 'sm'
+    });
+    abrirMenu(fixture);
+    (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const btnTheme = fixture.nativeElement.querySelector('#btn-theme') as HTMLButtonElement;
+    const opcoesFonte = Array.from(
+      fixture.nativeElement.querySelectorAll('.font-option')
+    ) as HTMLButtonElement[];
+
+    expect(winMock.document.documentElement.dataset['theme']).toBe('light');
+    expect(metaTemaMock.setAttribute).toHaveBeenCalledWith('content', '#f7f7f5');
+    expect(styleSetProperty).toHaveBeenCalledWith('--editor-font-size', '17px');
+
+    btnTheme.click();
+    btnTheme.click();
+    opcoesFonte[1]!.click();
+    opcoesFonte[2]!.click();
+    fixture.detectChanges();
+
+    expect(storageMock.salvarTema).toHaveBeenNthCalledWith(1, 'dark');
+    expect(storageMock.salvarTema).toHaveBeenNthCalledWith(2, 'light');
+    expect(metaTemaMock.setAttribute).toHaveBeenCalledWith('content', '#181818');
+    expect(storageMock.salvarTamanhoFonte).toHaveBeenNthCalledWith(1, 'md');
+    expect(storageMock.salvarTamanhoFonte).toHaveBeenNthCalledWith(2, 'lg');
+    expect(styleSetProperty).toHaveBeenLastCalledWith('--editor-font-size', '24px');
   });
 });

@@ -8,9 +8,13 @@ import {
   viewChild
 } from '@angular/core';
 import {
+  AppTheme,
+  FONT_SIZE_PX,
+  FontSizePreset,
   PdfInfo,
   PdfPageRange,
   ReadingLanguageCode,
+  TAMANHO_FONTE_PADRAO,
   TEXTO_BOAS_VINDAS,
   VELOCIDADES_LEITURA
 } from './core/models/reading.model';
@@ -61,6 +65,8 @@ export class AppComponent implements AfterViewInit {
   private readonly editor = viewChild.required<EditorComponent>('editor');
   protected readonly ehAndroid = /android/i.test(this.win.navigator.userAgent);
   protected readonly texto = signal('');
+  protected readonly tema = signal<AppTheme>('dark');
+  protected readonly tamanhoFonte = signal<FontSizePreset>(TAMANHO_FONTE_PADRAO);
   protected readonly imagemPendente = signal<Blob | null>(null);
   protected readonly pdfPendente = signal<PdfInfo | null>(null);
   protected readonly estatisticas = computed(
@@ -74,6 +80,14 @@ export class AppComponent implements AfterViewInit {
     const idiomaSalvo = this.storage.carregarIdioma();
     this.speech.definirIdioma(idiomaSalvo);
     this.win.document.documentElement.lang = idiomaSalvo;
+
+    const temaPadrao: AppTheme =
+      typeof this.win.matchMedia === 'function' &&
+      this.win.matchMedia('(prefers-color-scheme: light)').matches
+        ? 'light'
+        : 'dark';
+    this.aplicarTema(this.storage.carregarTema(temaPadrao));
+    this.aplicarTamanhoFonte(this.storage.carregarTamanhoFonte());
 
     const textoSalvo = this.storage.carregarTexto();
     const textoInicial =
@@ -124,6 +138,17 @@ export class AppComponent implements AfterViewInit {
     this.storage.salvarIdioma(novoIdioma);
     this.win.document.documentElement.lang = novoIdioma;
     this.status.mostrar(`Idioma: ${obterConfigIdioma(novoIdioma).nome}`, 2000);
+  }
+
+  protected aoAlternarTema(): void {
+    const proximo: AppTheme = this.tema() === 'dark' ? 'light' : 'dark';
+    this.aplicarTema(proximo);
+    this.storage.salvarTema(proximo);
+  }
+
+  protected aoAlterarTamanhoFonte(novoTamanho: FontSizePreset): void {
+    this.aplicarTamanhoFonte(novoTamanho);
+    this.storage.salvarTamanhoFonte(novoTamanho);
   }
 
   protected limparTudo(): void {
@@ -285,6 +310,22 @@ export class AppComponent implements AfterViewInit {
     this.status.mostrar(
       ehTouch ? 'Use o ícone de imagem para ler um print' : 'Use Ctrl + V para colar',
       3000
+    );
+  }
+
+  private aplicarTema(tema: AppTheme): void {
+    this.tema.set(tema);
+    this.win.document.documentElement.dataset['theme'] = tema;
+    this.win.document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', tema === 'light' ? '#f7f7f5' : '#181818');
+  }
+
+  private aplicarTamanhoFonte(tamanho: FontSizePreset): void {
+    this.tamanhoFonte.set(tamanho);
+    this.win.document.documentElement.style.setProperty(
+      '--editor-font-size',
+      FONT_SIZE_PX[tamanho]
     );
   }
 

@@ -9,11 +9,46 @@
   --text-status: #d4d4d4;
   --surface-dock: rgba(28, 28, 30, 0.88);
   --border-dock: rgba(255, 255, 255, 0.08);
+  --divider: rgba(255, 255, 255, 0.09);
+  --hover-bg: rgba(255, 255, 255, 0.08);
+  --hover-text: #ffffff;
+  --tooltip-bg: #26262a;
+  --tooltip-border: rgba(255, 255, 255, 0.1);
+  --tooltip-text: #e4e4e7;
+  --shadow-dock: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --backdrop-overlay: rgba(16, 16, 18, 0.88);
   --icon-default: #a8a8b3;
   --accent: #7aa2f7;
   --accent-bg: rgba(122, 162, 247, 0.16);
   --danger: #f7768e;
   --danger-bg: rgba(247, 118, 142, 0.14);
+  --editor-font-size: 20px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-page: #f7f7f5;
+  --text-primary: #1a1a1c;
+  --text-muted: #66666d;
+  --text-placeholder: #9a9aa2;
+  --surface-status: #ffffff;
+  --border-status: #e0e0e4;
+  --text-status: #2c2c30;
+  --surface-dock: rgba(255, 255, 255, 0.9);
+  --border-dock: rgba(0, 0, 0, 0.09);
+  --divider: rgba(0, 0, 0, 0.09);
+  --hover-bg: rgba(0, 0, 0, 0.06);
+  --hover-text: #111113;
+  --tooltip-bg: #1e1e22;
+  --tooltip-border: rgba(0, 0, 0, 0.12);
+  --tooltip-text: #f4f4f6;
+  --shadow-dock: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --backdrop-overlay: rgba(247, 247, 245, 0.86);
+  --icon-default: #52525b;
+  --accent: #2563eb;
+  --accent-bg: rgba(37, 99, 235, 0.12);
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.1);
 }
 
 *,

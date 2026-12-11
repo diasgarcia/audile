@@ -1,6 +1,42 @@
 <div class="toolbar" aria-hidden="true">
-  <div class="lang-drawer" [class.is-open]="menuIdiomaAberto()">
-    <div class="lang-drawer-inner">
+  <div class="settings-drawer" [class.is-open]="menuPreferenciasAberto()">
+    <div class="settings-drawer-inner">
+      <div class="settings-row">
+        <div class="font-group">
+          @for (item of opcoesFonte; track item.id) {
+            <button
+              type="button"
+              class="font-option"
+              [class.is-selected]="item.id === tamanhoFonte()"
+              [attr.data-label]="item.label"
+              [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
+              (click)="tamanhoFonteAlterado.emit(item.id)"
+            ></button>
+          }
+        </div>
+
+        <button
+          id="btn-theme"
+          type="button"
+          [attr.data-tooltip]="tooltipTema()"
+          [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
+          (click)="alternarTema.emit()"
+        >
+          @if (tema() === 'dark') {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+            </svg>
+          } @else {
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.5 6.5 0 0 0 11 11Z"/>
+            </svg>
+          }
+        </button>
+      </div>
+
+      <span class="settings-divider"></span>
+
       <div class="lang-grid">
         @for (item of idiomas; track item.codigo) {
           <button
@@ -9,12 +45,12 @@
             [class.is-selected]="item.codigo === idioma()"
             [attr.data-code]="item.sigla"
             [attr.data-name]="item.nome"
-            [attr.tabindex]="menuIdiomaAberto() ? null : -1"
+            [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
             (click)="selecionarIdioma(item.codigo)"
           ></button>
         }
       </div>
-      <span class="lang-divider"></span>
+      <span class="settings-divider"></span>
     </div>
   </div>
 
@@ -68,19 +104,16 @@
       <div class="toolbar-drawer" [class.is-open]="menuAberto()">
         <div class="toolbar-drawer-inner">
           <button
-            id="btn-lang"
+            id="btn-settings"
             type="button"
-            [class.is-active]="menuIdiomaAberto()"
-            [attr.data-tooltip]="tooltipIdioma()"
+            [class.is-active]="menuPreferenciasAberto()"
+            data-tooltip="Preferências"
             [attr.tabindex]="menuAberto() ? null : -1"
-            (click)="alternarMenuIdioma()"
+            (click)="alternarMenuPreferencias()"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9"/>
-              <path d="M3.6 9h16.8"/>
-              <path d="M3.6 15h16.8"/>
-              <path d="M12 3a13.5 13.5 0 0 1 0 18"/>
-              <path d="M12 3a13.5 13.5 0 0 0 0 18"/>
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
             </svg>
           </button>
 
