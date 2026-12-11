@@ -102,7 +102,7 @@
           <button
             id="btn-image"
             type="button"
-            data-tooltip="Ler print ou imagem"
+            data-tooltip="Ler imagem ou PDF"
             [attr.tabindex]="menuAberto() ? null : -1"
             (click)="acionarSeletorArquivo(inputImagem)"
           >
@@ -173,9 +173,9 @@
     #inputImagem
     id="input-image"
     type="file"
-    accept="image/*"
+    accept="image/*,application/pdf,.pdf"
     class="is-hidden"
-    aria-label="Selecionar imagem"
+    aria-label="Selecionar imagem ou PDF"
     aria-hidden="true"
     tabindex="-1"
     (change)="aoSelecionarImagem($event)"

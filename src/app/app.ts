@@ -7,8 +7,18 @@ import {
   signal,
   viewChild
 } from '@angular/core';
-import { ReadingLanguageCode, VELOCIDADES_LEITURA } from './core/models/reading.model';
+import {
+  PdfInfo,
+  PdfPageRange,
+  ReadingLanguageCode,
+  VELOCIDADES_LEITURA
+} from './core/models/reading.model';
 import { OcrService } from './core/services/ocr.service';
+import {
+  ehArquivoPdf,
+  MAX_PAGINAS_DIRETO_PDF,
+  PdfService
+} from './core/services/pdf.service';
 import { SpeechService } from './core/services/speech.service';
 import { StatusService } from './core/services/status.service';
 import { StorageService } from './core/services/storage.service';
@@ -16,13 +26,20 @@ import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
 import { calcularEstatisticas, obterConfigIdioma, tratarTexto } from './core/utils/text.util';
 import { EditorComponent } from './features/reader/editor/editor.component';
 import { ImageCropperComponent } from './features/reader/image-cropper/image-cropper.component';
+import { PdfRangeComponent } from './features/reader/pdf-range/pdf-range.component';
 import { StatusBarComponent } from './features/reader/status-bar/status-bar.component';
 import { ToolbarComponent } from './features/reader/toolbar/toolbar.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [EditorComponent, ImageCropperComponent, StatusBarComponent, ToolbarComponent],
+  imports: [
+    EditorComponent,
+    ImageCropperComponent,
+    PdfRangeComponent,
+    StatusBarComponent,
+    ToolbarComponent
+  ],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -36,11 +53,13 @@ export class AppComponent implements AfterViewInit {
   protected readonly status = inject(StatusService);
   protected readonly speech = inject(SpeechService);
   private readonly ocr = inject(OcrService);
+  private readonly pdf = inject(PdfService);
 
   private readonly editor = viewChild.required<EditorComponent>('editor');
   protected readonly ehAndroid = /android/i.test(this.win.navigator.userAgent);
   protected readonly texto = signal('');
   protected readonly imagemPendente = signal<Blob | null>(null);
+  protected readonly pdfPendente = signal<PdfInfo | null>(null);
   protected readonly estatisticas = computed(
     () => calcularEstatisticas(this.texto(), this.speech.velocidade()).textoFormatado
   );
@@ -108,6 +127,10 @@ export class AppComponent implements AfterViewInit {
   }
 
   protected aoReceberImagem(arquivo: File): void {
+    if (ehArquivoPdf(arquivo)) {
+      void this.abrirPdf(arquivo);
+      return;
+    }
     this.abrirRecorteImagem(arquivo);
   }
 
@@ -120,8 +143,17 @@ export class AppComponent implements AfterViewInit {
     this.imagemPendente.set(null);
   }
 
+  protected aoConfirmarPdf(arquivo: File, intervalo: PdfPageRange): void {
+    this.pdfPendente.set(null);
+    void this.processarPdf(arquivo, intervalo);
+  }
+
+  protected aoCancelarPdf(): void {
+    this.pdfPendente.set(null);
+  }
+
   protected aoPressionarTecla(event: KeyboardEvent): void {
-    if (this.imagemPendente()) return;
+    if (this.imagemPendente() || this.pdfPendente()) return;
 
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       event.preventDefault();
@@ -230,11 +262,50 @@ export class AppComponent implements AfterViewInit {
   }
 
   private abrirRecorteImagem(blob: Blob): void {
-    if (this.ocr.emAndamento()) {
+    if (this.ocr.emAndamento() || this.pdf.emAndamento()) {
       this.status.mostrar('Aguarde o OCR atual terminar…', 2500);
       return;
     }
     this.imagemPendente.set(blob);
+  }
+
+  private async abrirPdf(arquivo: File): Promise<void> {
+    if (this.ocr.emAndamento() || this.pdf.emAndamento()) {
+      this.status.mostrar('Aguarde a leitura atual terminar…', 2500);
+      return;
+    }
+
+    this.status.mostrar('Analisando PDF…');
+    try {
+      const info = await this.pdf.inspecionar(arquivo);
+      if (info.totalPaginas <= 1 || (!info.escaneado && info.totalPaginas <= MAX_PAGINAS_DIRETO_PDF)) {
+        await this.processarPdf(arquivo, { inicio: 1, fim: info.totalPaginas });
+        return;
+      }
+      this.status.limpar();
+      this.pdfPendente.set(info);
+    } catch (erro: unknown) {
+      const msg = erro instanceof Error && erro.message ? erro.message : 'Erro ao ler o PDF.';
+      this.status.mostrar(msg, 3500);
+    }
+  }
+
+  private async processarPdf(arquivo: File, intervalo: PdfPageRange): Promise<void> {
+    try {
+      const bruto = await this.pdf.extrairTexto(arquivo, intervalo, (msg) =>
+        this.status.mostrar(msg)
+      );
+      const limpo = tratarTexto(bruto);
+      if (limpo) {
+        this.editor().inserirTexto(limpo);
+        this.status.mostrar('Texto extraído do PDF', 2000);
+      } else {
+        this.status.mostrar('Nenhum texto encontrado no PDF', 2500);
+      }
+    } catch (erro: unknown) {
+      const msg = erro instanceof Error && erro.message ? erro.message : 'Erro ao ler o PDF.';
+      this.status.mostrar(msg, 3500);
+    }
   }
 
   private async processarImagemOcr(blob: Blob): Promise<void> {

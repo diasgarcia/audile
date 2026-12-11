@@ -3,13 +3,21 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
 import { AppComponent } from './app';
-import { ReadingLanguageCode, ReadingSpeed, SpeechState } from './core/models/reading.model';
+import {
+  PdfInfo,
+  PdfPageRange,
+  ReadingLanguageCode,
+  ReadingSpeed,
+  SpeechState
+} from './core/models/reading.model';
 import { OcrService } from './core/services/ocr.service';
+import { PdfService } from './core/services/pdf.service';
 import { SpeechService } from './core/services/speech.service';
 import { StatusService } from './core/services/status.service';
 import { StorageService } from './core/services/storage.service';
 import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
 import { ImageCropperComponent } from './features/reader/image-cropper/image-cropper.component';
+import { PdfRangeComponent } from './features/reader/pdf-range/pdf-range.component';
 
 function criarSetupApp(opcoes?: {
   textoSalvo?: string;
@@ -72,6 +80,24 @@ function criarSetupApp(opcoes?: {
     })
   };
 
+  const pdfEmAndamento = signal(false);
+  const pdfMock = {
+    emAndamento: pdfEmAndamento.asReadonly(),
+    inspecionar: vi.fn(
+      async (arquivo: File): Promise<PdfInfo> => ({
+        arquivo,
+        totalPaginas: 3,
+        escaneado: false
+      })
+    ),
+    extrairTexto: vi.fn(
+      async (_arquivo: File, _intervalo: PdfPageRange, aoProgredir?: (msg: string) => void) => {
+        aoProgredir?.('Lendo PDF… 1/3');
+        return 'Texto do PDF.';
+      }
+    )
+  };
+
   const statusMock = {
     mensagem: signal('').asReadonly(),
     mostrar: vi.fn(),
@@ -104,6 +130,7 @@ function criarSetupApp(opcoes?: {
       { provide: StorageService, useValue: storageMock },
       { provide: SpeechService, useValue: speechMock },
       { provide: OcrService, useValue: ocrMock },
+      { provide: PdfService, useValue: pdfMock },
       { provide: StatusService, useValue: statusMock },
       { provide: WINDOW_TOKEN, useValue: winMock }
     ]
@@ -118,6 +145,8 @@ function criarSetupApp(opcoes?: {
     speechMock,
     ocrMock,
     ocrEmAndamento,
+    pdfMock,
+    pdfEmAndamento,
     statusMock,
     winMock,
     estadoSignal,
@@ -505,5 +534,80 @@ describe('AppComponent', () => {
     inputCamera.dispatchEvent(new Event('change'));
     confirmarRecorteAberto(setupTouch.fixture);
     await vi.waitFor(() => expect(setupTouch.ocrMock.extrairTexto).toHaveBeenCalledTimes(2));
+  });
+
+  it('deve importar PDF curto diretamente, abrir seletor para PDF longo/escaneado e tratar erros', async () => {
+    const { fixture, pdfMock, pdfEmAndamento, statusMock, storageMock } = criarSetupApp();
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    const arquivoPdf = new File(['%PDF'], 'artigo.pdf', { type: 'application/pdf' });
+    const dropPdf = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropPdf, 'dataTransfer', { value: { files: [arquivoPdf] } });
+
+    // PDF curto pesquisável extrai direto sem abrir seletor
+    editorEl.dispatchEvent(dropPdf);
+    await vi.waitFor(() =>
+      expect(statusMock.mostrar).toHaveBeenCalledWith('Texto extraído do PDF', 2000)
+    );
+    expect(storageMock.salvarTexto).toHaveBeenCalledWith('Texto do PDF.');
+
+    // PDF longo abre seletor, confirma intervalo e trata resultado vazio
+    pdfMock.inspecionar.mockResolvedValueOnce({
+      arquivo: arquivoPdf,
+      totalPaginas: 40,
+      escaneado: false
+    });
+    pdfMock.extrairTexto.mockResolvedValueOnce('');
+    editorEl.dispatchEvent(dropPdf);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.directive(PdfRangeComponent))).not.toBeNull();
+    });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    await vi.waitFor(() =>
+      expect(statusMock.mostrar).toHaveBeenCalledWith('Nenhum texto encontrado no PDF', 2500)
+    );
+
+    // Cancelar seletor com Escape não limpa o editor
+    pdfMock.inspecionar.mockResolvedValueOnce({
+      arquivo: arquivoPdf,
+      totalPaginas: 8,
+      escaneado: true
+    });
+    editorEl.dispatchEvent(dropPdf);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.directive(PdfRangeComponent))).not.toBeNull();
+    });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(PdfRangeComponent))).toBeNull();
+    expect(editorEl.textContent).not.toBe('');
+
+    // Bloqueia concorrência quando PDF já está em andamento
+    pdfEmAndamento.set(true);
+    editorEl.dispatchEvent(dropPdf);
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Aguarde a leitura atual terminar…', 2500);
+    pdfEmAndamento.set(false);
+
+    // Trata erros na inspeção e na extração (Error e desconhecido)
+    pdfMock.inspecionar.mockRejectedValueOnce(new Error('PDF corrompido'));
+    editorEl.dispatchEvent(dropPdf);
+    await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('PDF corrompido', 3500));
+
+    pdfMock.inspecionar.mockRejectedValueOnce('falha');
+    editorEl.dispatchEvent(dropPdf);
+    await vi.waitFor(() =>
+      expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao ler o PDF.', 3500)
+    );
+
+    pdfMock.extrairTexto.mockRejectedValueOnce(new Error('Erro na página'));
+    editorEl.dispatchEvent(dropPdf);
+    await vi.waitFor(() => expect(statusMock.mostrar).toHaveBeenCalledWith('Erro na página', 3500));
+
+    pdfMock.extrairTexto.mockRejectedValueOnce('falha desconhecida');
+    editorEl.dispatchEvent(dropPdf);
+    await vi.waitFor(() =>
+      expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao ler o PDF.', 3500)
+    );
   });
 });
