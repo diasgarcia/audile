@@ -326,4 +326,94 @@ describe('EditorComponent', () => {
       }
     }
   });
+
+  it('deve usar comandos nativos de edição para preservar desfazer sem duplicar eventos', () => {
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [provideZonelessChangeDetection()]
+    });
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    const alteracoes: string[] = [];
+    component.textoAlterado.subscribe((texto) => alteracoes.push(texto));
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    const docRecord = document as unknown as Record<string, unknown>;
+    const execCommandOriginal = docRecord['execCommand'];
+    const execCommandSpy = vi.fn((comando: string, _ui: boolean, valor?: string) => {
+      if (comando === 'delete') {
+        editorEl.innerHTML = '<br>';
+      } else {
+        editorEl.textContent = valor ?? '';
+      }
+      editorEl.dispatchEvent(new Event('input'));
+      return true;
+    });
+    docRecord['execCommand'] = execCommandSpy;
+
+    try {
+      component.definirTexto('Texto anterior');
+      fixture.detectChanges();
+      const vazioComTexto = editorEl.classList.contains('vazio');
+
+      component.limpar();
+      fixture.detectChanges();
+      const vazioAposLimpar = editorEl.classList.contains('vazio');
+
+      component.inserirTexto('Texto inserido');
+      fixture.detectChanges();
+      const vazioAposInserir = editorEl.classList.contains('vazio');
+
+      editorEl.textContent = 'Texto anterior';
+      editorEl.dispatchEvent(new Event('input'));
+
+      expect(vazioComTexto).toBe(false);
+      expect(vazioAposLimpar).toBe(true);
+      expect(vazioAposInserir).toBe(false);
+      expect(execCommandSpy).toHaveBeenNthCalledWith(1, 'delete', false, undefined);
+      expect(execCommandSpy).toHaveBeenNthCalledWith(2, 'insertText', false, 'Texto inserido');
+      expect(alteracoes).toEqual(['', 'Texto inserido', 'Texto anterior']);
+    } finally {
+      if (execCommandOriginal === undefined) {
+        delete docRecord['execCommand'];
+      } else {
+        docRecord['execCommand'] = execCommandOriginal;
+      }
+      fixture.nativeElement.remove();
+    }
+  });
+
+  it('deve recorrer ao fallback no DOM quando execCommand retornar false', () => {
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [provideZonelessChangeDetection()]
+    });
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    const docRecord = document as unknown as Record<string, unknown>;
+    const execCommandOriginal = docRecord['execCommand'];
+    docRecord['execCommand'] = vi.fn(() => false);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    try {
+      component.definirTexto('Original');
+      component.limpar();
+      const aposLimpar = component.obterTexto();
+      component.inserirTexto('Via fallback');
+      const aposInserir = component.obterTexto();
+
+      expect(aposLimpar).toBe('');
+      expect(aposInserir).toBe('Via fallback');
+    } finally {
+      if (execCommandOriginal === undefined) {
+        delete docRecord['execCommand'];
+      } else {
+        docRecord['execCommand'] = execCommandOriginal;
+      }
+      fixture.nativeElement.remove();
+    }
+  });
 });

@@ -4,6 +4,7 @@
     id="editor"
     [attr.contenteditable]="modoLeitura() ? 'false' : 'true'"
     [class.modo-leitura]="modoLeitura()"
+    [class.vazio]="vazio()"
     spellcheck="false"
     data-placeholder="Cole o texto ou um print aqui (Ctrl + V)…"
     (input)="aoDigitar()"
