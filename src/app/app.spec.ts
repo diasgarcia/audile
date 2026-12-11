@@ -8,7 +8,8 @@ import {
   PdfPageRange,
   ReadingLanguageCode,
   ReadingSpeed,
-  SpeechState
+  SpeechState,
+  TEXTO_BOAS_VINDAS
 } from './core/models/reading.model';
 import { OcrService } from './core/services/ocr/ocr.service';
 import { PdfService } from './core/services/pdf/pdf.service';
@@ -21,6 +22,7 @@ import { PdfRangeComponent } from './features/reader/pdf-range/pdf-range.compone
 
 function criarSetupApp(opcoes?: {
   textoSalvo?: string;
+  primeiraVisita?: boolean;
   velocidadeSalva?: ReadingSpeed;
   idiomaSalvo?: ReadingLanguageCode;
   clipboard?: Partial<Clipboard>;
@@ -33,7 +35,8 @@ function criarSetupApp(opcoes?: {
     carregarVelocidade: vi.fn(() => opcoes?.velocidadeSalva ?? 1),
     salvarVelocidade: vi.fn(),
     carregarIdioma: vi.fn(() => opcoes?.idiomaSalvo ?? 'pt-BR'),
-    salvarIdioma: vi.fn()
+    salvarIdioma: vi.fn(),
+    ehPrimeiraVisita: vi.fn(() => opcoes?.primeiraVisita ?? false)
   };
 
   const estadoSignal = signal<SpeechState>('idle');
@@ -633,5 +636,16 @@ describe('AppComponent', () => {
     await vi.waitFor(() =>
       expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao ler o PDF.', 3500)
     );
+  });
+
+  it('deve exibir texto de boas-vindas pronto para leitura na primeira visita', () => {
+    const { fixture, speechMock } = criarSetupApp({ primeiraVisita: true });
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    const btnPlay = fixture.nativeElement.querySelector('#btn-play') as HTMLButtonElement;
+
+    btnPlay.click();
+
+    expect(editorEl.textContent).toBe(TEXTO_BOAS_VINDAS);
+    expect(speechMock.iniciar).toHaveBeenCalledWith(TEXTO_BOAS_VINDAS, expect.any(Function), 0);
   });
 });

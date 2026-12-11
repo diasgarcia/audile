@@ -24,6 +24,8 @@ describe('StorageService', () => {
     expect(service.carregarTexto()).toBe('');
     expect(service.carregarVelocidade()).toBe(1);
     expect(service.carregarIdioma()).toBe('pt-BR');
+    expect(service.ehPrimeiraVisita()).toBe(true);
+    expect(service.ehPrimeiraVisita()).toBe(false);
 
     service.salvarTexto('Texto salvo');
     expect(service.carregarTexto()).toBe('Texto salvo');
@@ -56,6 +58,7 @@ describe('StorageService', () => {
     expect(serviceSemStorage.carregarTexto()).toBe('');
     expect(serviceSemStorage.carregarVelocidade()).toBe(1);
     expect(serviceSemStorage.carregarIdioma()).toBe('pt-BR');
+    expect(serviceSemStorage.ehPrimeiraVisita()).toBe(false);
 
     TestBed.resetTestingModule();
     const storageComErro = {
@@ -81,5 +84,6 @@ describe('StorageService', () => {
     expect(serviceComErro.carregarTexto()).toBe('');
     expect(serviceComErro.carregarVelocidade()).toBe(1);
     expect(serviceComErro.carregarIdioma()).toBe('pt-BR');
+    expect(serviceComErro.ehPrimeiraVisita()).toBe(false);
   });
 });

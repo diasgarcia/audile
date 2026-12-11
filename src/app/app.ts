@@ -11,6 +11,7 @@ import {
   PdfInfo,
   PdfPageRange,
   ReadingLanguageCode,
+  TEXTO_BOAS_VINDAS,
   VELOCIDADES_LEITURA
 } from './core/models/reading.model';
 import { OcrService } from './core/services/ocr/ocr.service';
@@ -75,9 +76,11 @@ export class AppComponent implements AfterViewInit {
     this.win.document.documentElement.lang = idiomaSalvo;
 
     const textoSalvo = this.storage.carregarTexto();
-    if (textoSalvo) {
-      this.texto.set(textoSalvo);
-      this.editor().definirTexto(textoSalvo);
+    const textoInicial =
+      textoSalvo || (this.storage.ehPrimeiraVisita() ? TEXTO_BOAS_VINDAS : '');
+    if (textoInicial) {
+      this.texto.set(textoInicial);
+      this.editor().definirTexto(textoInicial);
     }
 
     this.editor().focar();
