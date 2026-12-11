@@ -16,6 +16,7 @@ import {
   OCR_IDLE_TIMEOUT_MS,
   OCR_WORKER_FACTORY_TOKEN,
   ONNX_RUNTIME_LOADER_TOKEN,
+  PDF_JS_LOADER_TOKEN,
   resolverModuloOnnxRuntime,
   SPEECH_SYNTHESIS_TOKEN,
   WAKE_LOCK_TOKEN,
@@ -43,6 +44,7 @@ describe('browser.tokens', () => {
     const workerFactory = TestBed.inject(OCR_WORKER_FACTORY_TOKEN);
     const timeout = TestBed.inject(OCR_IDLE_TIMEOUT_MS);
     const preprocessor = TestBed.inject(IMAGE_PREPROCESSOR_TOKEN);
+    const pdfLoader = TestBed.inject(PDF_JS_LOADER_TOKEN);
 
     expect(win).toBe(window);
     expect(storage).toBe(window.localStorage);
@@ -53,6 +55,7 @@ describe('browser.tokens', () => {
     expect(workerFactory()).toBeNull();
     expect(timeout).toBe(OCR_IDLE_TIMEOUT_DEFAULT_MS);
     expect(typeof preprocessor).toBe('function');
+    expect(typeof pdfLoader).toBe('function');
   });
 
   it('deve tratar acesso bloqueado ao localStorage e presença/ausência de speechSynthesis', () => {
@@ -87,6 +90,7 @@ describe('browser.tokens', () => {
     const loader = TestBed.inject(ONNX_RUNTIME_LOADER_TOKEN);
     const fetcher = TestBed.inject(OCR_ASSET_FETCHER_TOKEN);
     const preprocessor = TestBed.inject(IMAGE_PREPROCESSOR_TOKEN);
+    const pdfLoader = TestBed.inject(PDF_JS_LOADER_TOKEN);
     const createBitmapOriginal = window.createImageBitmap;
     const fetchOriginal = globalThis.fetch;
 
@@ -104,12 +108,15 @@ describe('browser.tokens', () => {
 
     try {
       const ort = await loader();
+      const pdfjs = await pdfLoader();
       const buffer = await fetcher('https://example.com/model.onnx');
 
       expect(typeof ort.InferenceSession.create).toBe('function');
       expect(typeof ort.Tensor).toBe('function');
       expect(ort.env.wasm.wasmPaths).toBe(ORT_WASM_CDN_PATH);
       expect(ort.env.wasm.numThreads).toBe(1);
+      expect(typeof pdfjs.getDocument).toBe('function');
+      expect(pdfjs.GlobalWorkerOptions.workerSrc).toMatch(/assets\/pdf\.worker\.min\.mjs$/);
       expect(new Uint8Array(buffer)).toEqual(new Uint8Array([1, 2, 3]));
       await expect(preprocessor(new Blob(['x']))).rejects.toThrow('Dimensões inválidas da imagem.');
     } finally {

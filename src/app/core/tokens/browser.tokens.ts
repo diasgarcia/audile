@@ -6,6 +6,8 @@ import {
   OcrWorkerFactory,
   OcrWorkerLike,
   OnnxRuntimeLoader,
+  PdfJsApi,
+  PdfJsLoader,
   WakeLockApi
 } from '../models/reading.model';
 import { preprocessarImagemParaOcr } from '../utils/image-preprocessor.util';
@@ -20,6 +22,12 @@ export { buscarAssetOcrComCache, importarOnnxRuntime, resolverModuloOnnxRuntime 
 export type { ModuloOnnxRuntime };
 
 export const OCR_IDLE_TIMEOUT_DEFAULT_MS = 25 * 60 * 1000;
+
+export async function importarPdfJs(baseUri: string = document.baseURI): Promise<PdfJsApi> {
+  const pdfjs = (await import('pdfjs-dist')) as unknown as PdfJsApi;
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('assets/pdf.worker.min.mjs', baseUri).href;
+  return pdfjs;
+}
 
 export function criarWorkerOcrPadrao(): OcrWorkerLike | null {
   if (typeof Worker !== 'function') {
@@ -107,3 +115,8 @@ export const IMAGE_PREPROCESSOR_TOKEN = new InjectionToken<ImagePreprocessor>(
     factory: () => (arquivoOuBlob: Blob) => preprocessarImagemParaOcr(arquivoOuBlob)
   }
 );
+
+export const PDF_JS_LOADER_TOKEN = new InjectionToken<PdfJsLoader>('PDF_JS_LOADER_TOKEN', {
+  providedIn: 'root',
+  factory: () => () => importarPdfJs()
+});
