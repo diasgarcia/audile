@@ -1,0 +1,62 @@
+<div class="pdf-backdrop" role="dialog" aria-modal="true" aria-label="Selecionar páginas do PDF">
+  <div class="pdf-card">
+    <p class="pdf-title">{{ resumo() }}</p>
+    @if (info().escaneado) {
+      <p class="pdf-hint">Modo OCR · até {{ maxOcr }} páginas por vez</p>
+    }
+
+    <div class="pdf-fields">
+      <label class="pdf-field" for="pdf-page-start">
+        <span>De</span>
+        <input
+          #inputInicio
+          id="pdf-page-start"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [max]="info().totalPaginas"
+          [value]="inicio()"
+          aria-label="Página inicial"
+          (input)="aoAlterarInicio(inputInicio.value)"
+        />
+      </label>
+
+      <label class="pdf-field" for="pdf-page-end">
+        <span>Até</span>
+        <input
+          #inputFim
+          id="pdf-page-end"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [max]="info().totalPaginas"
+          [value]="fim()"
+          aria-label="Página final"
+          (input)="aoAlterarFim(inputFim.value)"
+        />
+      </label>
+    </div>
+
+    <div class="pdf-dock">
+      <button
+        type="button"
+        class="dock-btn"
+        aria-label="Cancelar"
+        (click)="cancelado.emit()"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18"/>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        class="dock-btn dock-btn-primary"
+        [disabled]="!valido()"
+        (click)="confirmar()"
+      >
+        Ler
+      </button>
+    </div>
+  </div>
+</div>

@@ -34,3 +34,11 @@
     (cancelado)="aoCancelarRecorte()"
   />
 }
+
+@if (pdfPendente(); as pdf) {
+  <app-pdf-range
+    [info]="pdf"
+    (confirmado)="aoConfirmarPdf(pdf.arquivo, $event)"
+    (cancelado)="aoCancelarPdf()"
+  />
+}

@@ -10,6 +10,7 @@ import {
   viewChild
 } from '@angular/core';
 import { SpeechSegment } from '../../../core/models/reading.model';
+import { ehArquivoPdf } from '../../../core/services/pdf.service';
 import { WINDOW_TOKEN } from '../../../core/tokens/browser.tokens';
 
 const NOME_HIGHLIGHT_LEITURA = 'audile-leitura';
@@ -172,10 +173,12 @@ export class EditorComponent {
 
   protected aoSoltar(event: DragEvent): void {
     const arquivos = event.dataTransfer ? Array.from(event.dataTransfer.files) : [];
-    const imagem = arquivos.find((arquivo) => arquivo.type.startsWith('image/'));
-    if (imagem) {
+    const arquivo = arquivos.find(
+      (item) => item.type.startsWith('image/') || ehArquivoPdf(item)
+    );
+    if (arquivo) {
       event.preventDefault();
-      this.imagemSolta.emit(imagem);
+      this.imagemSolta.emit(arquivo);
     }
   }
 

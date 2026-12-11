@@ -161,3 +161,52 @@ export interface PreprocessedImage {
 }
 
 export type ImagePreprocessor = (arquivoOuBlob: Blob) => Promise<PreprocessedImage>;
+
+export interface PdfTextItemLike {
+  readonly str?: string;
+  readonly hasEOL?: boolean;
+}
+
+export interface PdfViewportLike {
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface PdfPageLike {
+  getTextContent(): Promise<{ readonly items: readonly PdfTextItemLike[] }>;
+  getViewport(params: { readonly scale: number }): PdfViewportLike;
+  render(params: {
+    readonly canvas: HTMLCanvasElement;
+    readonly canvasContext: CanvasRenderingContext2D;
+    readonly viewport: PdfViewportLike;
+  }): { readonly promise: Promise<void> };
+  cleanup?(): void;
+}
+
+export interface PdfDocumentLike {
+  readonly numPages: number;
+  getPage(pageNumber: number): Promise<PdfPageLike>;
+  destroy(): Promise<void>;
+}
+
+export interface PdfJsApi {
+  readonly GlobalWorkerOptions: {
+    workerSrc: string;
+  };
+  getDocument(src: { readonly data: Uint8Array }): {
+    readonly promise: Promise<PdfDocumentLike>;
+  };
+}
+
+export type PdfJsLoader = () => Promise<PdfJsApi>;
+
+export interface PdfInfo {
+  readonly arquivo: File;
+  readonly totalPaginas: number;
+  readonly escaneado: boolean;
+}
+
+export interface PdfPageRange {
+  readonly inicio: number;
+  readonly fim: number;
+}

@@ -113,6 +113,7 @@ describe('EditorComponent', () => {
     fixture.detectChanges();
 
     const arquivoImagem = new File(['png'], 'print.png', { type: 'image/png' });
+    const arquivoPdf = new File(['pdf'], 'artigo.pdf', { type: 'application/pdf' });
     const arquivoTexto = new File(['txt'], 'nota.txt', { type: 'text/plain' });
 
     const dragFiles = new Event('dragover', { cancelable: true }) as DragEvent;
@@ -125,18 +126,25 @@ describe('EditorComponent', () => {
       value: { files: [arquivoTexto, arquivoImagem] }
     });
 
+    const dropPdf = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropPdf, 'dataTransfer', {
+      value: { files: [arquivoTexto, arquivoPdf] }
+    });
+
     const dropSemData = new Event('drop', { cancelable: true }) as DragEvent;
 
     editorEl.dispatchEvent(dragFiles);
     editorEl.dispatchEvent(dragSemData);
     editorEl.dispatchEvent(dropImagem);
+    editorEl.dispatchEvent(dropPdf);
     editorEl.dispatchEvent(dropSemData);
 
     expect(dragFiles.defaultPrevented).toBe(true);
     expect(dragSemData.defaultPrevented).toBe(false);
     expect(dropImagem.defaultPrevented).toBe(true);
+    expect(dropPdf.defaultPrevented).toBe(true);
     expect(dropSemData.defaultPrevented).toBe(false);
-    expect(imagens).toEqual([arquivoImagem]);
+    expect(imagens).toEqual([arquivoImagem, arquivoPdf]);
   });
 
   it('deve aplicar destaque via CSS Custom Highlight API, calcular offset do cursor e emitir pularLeitura no dblclick', () => {
