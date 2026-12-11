@@ -27,6 +27,13 @@ A exclusão de cobertura se restringe apenas ao bootstrap (`src/main.ts`, `src/a
   - `npm run test:ci` — executa toda a suíte uma única vez com verificação dos thresholds de 100%.
   - `npm run build:pages` — gera o build estático com `--base-href /audile/` em `dist/audile/browser`.
 
+## CI e análise estática (SonarQube Cloud)
+
+O workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) executa em todo `push` na `main` e em toda `pull_request`:
+
+1. Roda `npm run test:ci`, validando o threshold de 100% e gerando o relatório `coverage/audile/lcov.info`.
+2. Envia a análise estática e a cobertura `lcov` para o **SonarQube Cloud** (`diasgarcia_audile`) via `SonarSource/sonarqube-scan-action@v5` usando [`sonar-project.properties`](../sonar-project.properties) e o secret `SONAR_TOKEN` (pulando apenas em PRs de forks externos onde o secret não está disponível).
+
 ## Deploy contínuo (GitHub Pages)
 
 O workflow [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) dispara a cada `push` em `main` (ou `workflow_dispatch`):
