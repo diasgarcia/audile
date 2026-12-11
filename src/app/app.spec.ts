@@ -45,6 +45,7 @@ function criarSetupApp(opcoes?: {
       return true;
     }),
     pularParaOffset: vi.fn(() => true),
+    navegarSegmento: vi.fn(() => true),
     pausarOuRetomar: vi.fn(() => {
       estadoSignal.set(estadoSignal() === 'playing' ? 'paused' : 'playing');
       return estadoSignal();
@@ -332,7 +333,13 @@ describe('AppComponent', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(editorEl.textContent).not.toBe('');
 
-    // Ctrl+Enter inicia leitura; primeiro Esc apenas para a leitura; segundo Esc limpa o texto
+    // Setas não interferem quando parado (idle)
+    const setaParado = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true });
+    document.dispatchEvent(setaParado);
+    expect(setaParado.defaultPrevented).toBe(false);
+    expect(speechMock.navegarSegmento).not.toHaveBeenCalled();
+
+    // Ctrl+Enter inicia leitura; setas navegam frases (sem modificadores); primeiro Esc para; segundo Esc limpa
     const ctrlEnter = new KeyboardEvent('keydown', {
       key: 'Enter',
       ctrlKey: true,
@@ -341,6 +348,23 @@ describe('AppComponent', () => {
     document.dispatchEvent(ctrlEnter);
     expect(ctrlEnter.defaultPrevented).toBe(true);
     expect(speechMock.iniciar).toHaveBeenCalledTimes(1);
+
+    const setaDireita = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true });
+    const setaEsquerda = new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true });
+    const altSeta = new KeyboardEvent('keydown', {
+      key: 'ArrowLeft',
+      altKey: true,
+      cancelable: true
+    });
+    document.dispatchEvent(setaDireita);
+    document.dispatchEvent(setaEsquerda);
+    document.dispatchEvent(altSeta);
+    expect(setaDireita.defaultPrevented).toBe(true);
+    expect(setaEsquerda.defaultPrevented).toBe(true);
+    expect(altSeta.defaultPrevented).toBe(false);
+    expect(speechMock.navegarSegmento).toHaveBeenNthCalledWith(1, 1);
+    expect(speechMock.navegarSegmento).toHaveBeenNthCalledWith(2, -1);
+    expect(speechMock.navegarSegmento).toHaveBeenCalledTimes(2);
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(speechMock.parar).toHaveBeenCalledTimes(1);

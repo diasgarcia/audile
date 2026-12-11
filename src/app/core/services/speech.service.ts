@@ -105,15 +105,19 @@ export class SpeechService implements OnDestroy {
       return false;
     }
 
-    this.sessaoId += 1;
-    this.synth.cancel();
-    this.indiceAtual = this.encontrarIndicePorOffset(offset, true);
-    this.indiceProximoEnfileirado = this.indiceAtual;
-    this._estado.set('playing');
-    this._segmentoAtual.set(this.filasSegmentos[this.indiceAtual]!);
-    void this.manterTelaAcesa();
-    this.enfileirarBuffer(this.sessaoId);
-    return true;
+    return this.irParaIndice(this.encontrarIndicePorOffset(offset, true));
+  }
+
+  navegarSegmento(delta: -1 | 1): boolean {
+    if (!this.suportado || !this.synth || this.filasSegmentos.length === 0) {
+      return false;
+    }
+
+    const proximo = Math.max(
+      0,
+      Math.min(this.filasSegmentos.length - 1, this.indiceAtual + delta)
+    );
+    return this.irParaIndice(proximo);
   }
 
   pausarOuRetomar(): SpeechState {
@@ -205,6 +209,18 @@ export class SpeechService implements OnDestroy {
     if (sentinel) {
       void sentinel.release().catch(() => undefined);
     }
+  }
+
+  private irParaIndice(indice: number): boolean {
+    this.sessaoId += 1;
+    this.synth!.cancel();
+    this.indiceAtual = indice;
+    this.indiceProximoEnfileirado = indice;
+    this._estado.set('playing');
+    this._segmentoAtual.set(this.filasSegmentos[indice]!);
+    void this.manterTelaAcesa();
+    this.enfileirarBuffer(this.sessaoId);
+    return true;
   }
 
   private reiniciarFilaAtual(): void {
