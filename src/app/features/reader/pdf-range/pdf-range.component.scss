@@ -59,8 +59,17 @@
     background: var(--surface-status);
     color: var(--text-primary);
     font-size: 15px;
+    font-variant-numeric: tabular-nums;
     text-align: center;
     outline: none;
+    appearance: textfield;
+    -moz-appearance: textfield;
+
+    &::-webkit-inner-spin-button,
+    &::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
 
     &:focus {
       border-color: var(--accent);
