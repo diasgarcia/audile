@@ -15,7 +15,6 @@ import {
   PdfPageRange,
   ReadingLanguageCode,
   TAMANHO_FONTE_PADRAO,
-  TAMANHOS_FONTE,
   TEXTO_BOAS_VINDAS,
   VELOCIDADES_LEITURA
 } from './core/models/reading.model';
@@ -147,11 +146,9 @@ export class AppComponent implements AfterViewInit {
     this.storage.salvarTema(proximo);
   }
 
-  protected aoAlternarTamanhoFonte(): void {
-    const idx = TAMANHOS_FONTE.indexOf(this.tamanhoFonte());
-    const proximo = TAMANHOS_FONTE[(idx + 1) % TAMANHOS_FONTE.length]!;
-    this.aplicarTamanhoFonte(proximo);
-    this.storage.salvarTamanhoFonte(proximo);
+  protected aoAlterarTamanhoFonte(novoTamanho: FontSizePreset): void {
+    this.aplicarTamanhoFonte(novoTamanho);
+    this.storage.salvarTamanhoFonte(novoTamanho);
   }
 
   protected limparTudo(): void {

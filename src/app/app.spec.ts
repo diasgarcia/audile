@@ -245,8 +245,8 @@ describe('AppComponent', () => {
     expect(storageMock.salvarVelocidade).toHaveBeenLastCalledWith(1);
 
     abrirMenu(fixture);
-    const btnLang = fixture.nativeElement.querySelector('#btn-lang') as HTMLButtonElement;
-    btnLang.click();
+    const btnSettings = fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement;
+    btnSettings.click();
     fixture.detectChanges();
     const opcoes = Array.from(
       fixture.nativeElement.querySelectorAll('.lang-option')
@@ -678,8 +678,12 @@ describe('AppComponent', () => {
       fonteSalva: 'sm'
     });
     abrirMenu(fixture);
+    (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
+    fixture.detectChanges();
     const btnTheme = fixture.nativeElement.querySelector('#btn-theme') as HTMLButtonElement;
-    const btnFont = fixture.nativeElement.querySelector('#btn-font') as HTMLButtonElement;
+    const opcoesFonte = Array.from(
+      fixture.nativeElement.querySelectorAll('.font-option')
+    ) as HTMLButtonElement[];
 
     expect(winMock.document.documentElement.dataset['theme']).toBe('light');
     expect(metaTemaMock.setAttribute).toHaveBeenCalledWith('content', '#f7f7f5');
@@ -687,8 +691,8 @@ describe('AppComponent', () => {
 
     btnTheme.click();
     btnTheme.click();
-    btnFont.click();
-    btnFont.click();
+    opcoesFonte[1]!.click();
+    opcoesFonte[2]!.click();
     fixture.detectChanges();
 
     expect(storageMock.salvarTema).toHaveBeenNthCalledWith(1, 'dark');
