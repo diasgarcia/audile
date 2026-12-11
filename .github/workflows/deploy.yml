@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
@@ -33,6 +35,11 @@ jobs:
 
       - name: Executar testes unitários com 100% de cobertura
         run: npm run test:ci
+
+      - name: Analisar código no SonarQube Cloud
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
       - name: Gerar build estático para o GitHub Pages
         run: npx ng build --base-href "/${{ github.event.repository.name }}/"
