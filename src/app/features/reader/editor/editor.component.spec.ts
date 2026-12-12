@@ -150,10 +150,13 @@ describe('EditorComponent', () => {
       editorEl.appendChild(document.createTextNode('Olá '));
       editorEl.appendChild(document.createTextNode('mundo bonito.'));
 
-      // Destaque atravessando os dois nós de texto
+      // Destaque de frase + palavra atravessando os dois nós de texto
+      fixture.componentRef.setInput('fraseAtiva', { texto: 'Olá mundo bonito.', inicio: 0, fim: 17 });
       fixture.componentRef.setInput('destaque', { texto: 'lá mundo', inicio: 1, fim: 9 });
       fixture.detectChanges();
+      const hlFrase = highlights.get('audile-frase') as HighlightMock | undefined;
       const hl = highlights.get('audile-leitura') as HighlightMock | undefined;
+      expect(hlFrase?.range.toString()).toBe('Olá mundo bonito.');
       expect(hl?.range.toString()).toBe('lá mundo');
 
       // Offset fora do tamanho do texto -> limpa destaque
@@ -374,6 +377,70 @@ describe('EditorComponent', () => {
       } else {
         docRecord['execCommand'] = execCommandOriginal;
       }
+      fixture.nativeElement.remove();
+    }
+  });
+
+  it('deve alinhar texto, destaque de frase/palavra e cursor mesmo com divs e brs no contenteditable', () => {
+    const highlights = new Map<string, unknown>();
+    class HighlightMock {
+      constructor(public readonly range: Range) {}
+    }
+    const fakeWin = {
+      getSelection: () => window.getSelection(),
+      CSS: { highlights },
+      Highlight: HighlightMock
+    } as unknown as Window;
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: WINDOW_TOKEN, useValue: fakeWin }
+      ]
+    });
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    try {
+      editorEl.innerHTML =
+        'Primeira frase.<!-- comentario --><div><br></div><div>Segunda frase.<br>Terceira frase.</div>';
+      editorEl.appendChild(document.createTextNode(''));
+      const textoLido = component.obterTexto();
+      const inicioSegunda = textoLido.indexOf('Segunda frase.');
+      const fimSegunda = inicioSegunda + 'Segunda frase.'.length;
+      const inicioTerceira = textoLido.indexOf('Terceira');
+
+      fixture.componentRef.setInput('fraseAtiva', {
+        texto: 'Segunda frase.',
+        inicio: inicioSegunda,
+        fim: fimSegunda
+      });
+      fixture.componentRef.setInput('destaque', {
+        texto: 'Terceira',
+        inicio: inicioTerceira,
+        fim: inicioTerceira + 'Terceira'.length
+      });
+      fixture.detectChanges();
+
+      const sel = window.getSelection()!;
+      const rangeElem = document.createRange();
+      rangeElem.setStart(editorEl, 0);
+      rangeElem.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(rangeElem);
+      const offsetElemento = component.obterOffsetCursor();
+
+      const hlFrase = highlights.get('audile-frase') as HighlightMock | undefined;
+      const hlPalavra = highlights.get('audile-leitura') as HighlightMock | undefined;
+
+      expect(textoLido).toBe('Primeira frase.\n\nSegunda frase.\nTerceira frase.');
+      expect(hlFrase?.range.toString()).toBe('Segunda frase.');
+      expect(hlPalavra?.range.toString()).toBe('Terceira');
+      expect(offsetElemento).toBe(0);
+    } finally {
       fixture.nativeElement.remove();
     }
   });

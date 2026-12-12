@@ -11,6 +11,7 @@
   outline: none;
   white-space: pre-wrap;
   word-wrap: break-word;
+  transition: color 0.2s ease;
 
   &.vazio::before {
     content: attr(data-placeholder);
@@ -19,6 +20,7 @@
   }
 
   &.modo-leitura {
+    color: var(--text-reading-dim);
     cursor: pointer;
   }
 }

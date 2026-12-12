@@ -216,7 +216,8 @@ describe('SpeechService', () => {
 
     service.iniciar('Primeira frase. Segunda frase. Terceira frase.');
     expect(service.estado()).toBe('playing');
-    expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
+    expect(service.fraseAtual()?.texto).toBe('Primeira frase.');
+    expect(service.segmentoAtual()).toBeNull();
     // Pré-enfileira 2 frases no buffer (omite ponto final simples para evitar pausa dupla)
     expect(utterances).toHaveLength(2);
     expect(utterances[0]?.text).toBe('Primeira frase');
@@ -246,10 +247,12 @@ describe('SpeechService', () => {
     // Destaque por palavra via onboundary (com charLength, sem charLength e eventos ignorados)
     utterances[6]?.onstart?.();
     utterances[6]?.onboundary?.({ name: 'sentence', charIndex: 0, charLength: 5 } as SpeechSynthesisEvent);
-    expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
+    expect(service.fraseAtual()?.texto).toBe('Primeira frase.');
+    expect(service.segmentoAtual()).toBeNull();
 
     utterances[6]?.onboundary?.({ name: 'word', charIndex: 0, charLength: 8 } as SpeechSynthesisEvent);
     expect(service.segmentoAtual()).toEqual({ texto: 'Primeira', inicio: 0, fim: 8 });
+    expect(service.fraseAtual()?.texto).toBe('Primeira frase.');
 
     utterances[6]?.onboundary?.({ name: 'word', charIndex: 9, charLength: 0 } as SpeechSynthesisEvent);
     expect(service.segmentoAtual()).toEqual({ texto: 'frase', inicio: 9, fim: 14 });
@@ -260,25 +263,27 @@ describe('SpeechService', () => {
 
     // Avança da primeira para a segunda (pré-enfileirando a terceira)
     utterances[6]?.onend?.();
-    expect(service.segmentoAtual()?.texto).toBe('Segunda frase.');
+    expect(service.fraseAtual()?.texto).toBe('Segunda frase.');
+    expect(service.segmentoAtual()).toBeNull();
     expect(utterances).toHaveLength(9);
     expect(utterances[8]?.text).toBe('Terceira frase');
 
     // Pula direto para o final (limita ao último segmento) e depois para o início
     expect(service.pularParaOffset(999)).toBe(true);
-    expect(service.segmentoAtual()?.texto).toBe('Terceira frase.');
+    expect(service.fraseAtual()?.texto).toBe('Terceira frase.');
     expect(service.pularParaOffset(0)).toBe(true);
-    expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
+    expect(service.fraseAtual()?.texto).toBe('Primeira frase.');
 
     // Inicia a partir de um offset no meio do texto e outro além do fim
     expect(service.iniciar('Primeira frase. Segunda frase.', undefined, 18)).toBe(true);
-    expect(service.segmentoAtual()?.texto).toBe('Segunda frase.');
+    expect(service.fraseAtual()?.texto).toBe('Segunda frase.');
     utterances.at(-1)?.onend?.();
     expect(service.estado()).toBe('idle');
+    expect(service.fraseAtual()).toBeNull();
     expect(service.segmentoAtual()).toBeNull();
 
     expect(service.iniciar('Primeira frase. Segunda frase.', undefined, 999)).toBe(true);
-    expect(service.segmentoAtual()?.texto).toBe('Primeira frase.');
+    expect(service.fraseAtual()?.texto).toBe('Primeira frase.');
     expect(synth.cancel).toHaveBeenCalled();
   });
 
@@ -377,17 +382,17 @@ describe('SpeechService', () => {
     service.iniciar('Primeira frase. Segunda frase. Terceira frase.');
 
     const inicioLimitado = service.navegarSegmento(-1);
-    const segInicio = service.segmentoAtual()?.texto;
+    const segInicio = service.fraseAtual()?.texto;
     const avancou = service.navegarSegmento(1);
-    const segMeio = service.segmentoAtual()?.texto;
+    const segMeio = service.fraseAtual()?.texto;
     service.pausarOuRetomar();
     const avancouPausado = service.navegarSegmento(1);
-    const segFim = service.segmentoAtual()?.texto;
+    const segFim = service.fraseAtual()?.texto;
     const estadoAposPausa = service.estado();
     const fimLimitado = service.navegarSegmento(1);
-    const segFimLimitado = service.segmentoAtual()?.texto;
+    const segFimLimitado = service.fraseAtual()?.texto;
     const voltou = service.navegarSegmento(-1);
-    const segVoltou = service.segmentoAtual()?.texto;
+    const segVoltou = service.fraseAtual()?.texto;
 
     expect(inicioLimitado).toBe(true);
     expect(segInicio).toBe('Primeira frase.');

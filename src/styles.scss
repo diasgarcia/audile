@@ -2,6 +2,7 @@
   color-scheme: dark;
   --bg-page: #181818;
   --text-primary: #f0f0f0;
+  --text-reading-dim: rgba(240, 240, 240, 0.52);
   --text-muted: #777;
   --text-placeholder: #555;
   --surface-status: #242424;
@@ -29,6 +30,7 @@
   color-scheme: light;
   --bg-page: #f7f7f5;
   --text-primary: #1a1a1c;
+  --text-reading-dim: rgba(26, 26, 28, 0.56);
   --text-muted: #66666d;
   --text-placeholder: #9a9aa2;
   --surface-status: #ffffff;
@@ -64,9 +66,17 @@ body {
   background: var(--bg-page);
   color: var(--text-primary);
   font-family: system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+::highlight(audile-frase) {
+  color: var(--text-primary);
 }
 
 ::highlight(audile-leitura) {
+  color: var(--text-primary);
   text-decoration: underline;
   text-decoration-color: var(--accent);
   text-decoration-thickness: 2px;
