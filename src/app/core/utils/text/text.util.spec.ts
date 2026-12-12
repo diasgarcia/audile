@@ -163,6 +163,14 @@ describe('text.util', () => {
         { texto: 'Fim sem ponto', inicio: 25, fim: 38 }
       ]);
     });
+
+    it('deve manter abreviações conhecidas na mesma frase ao segmentar', () => {
+      const texto = 'Veja a fig. 3 no cap. II, p. ex. na pág. 12. Fim.';
+
+      const frases = dividirEmFrases(texto);
+
+      expect(frases).toEqual(['Veja a fig. 3 no cap. II, p. ex. na pág. 12.', 'Fim.']);
+    });
   });
 
   describe('formatarNomeVoz', () => {

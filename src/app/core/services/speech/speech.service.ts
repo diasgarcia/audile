@@ -13,6 +13,10 @@ import {
   WAKE_LOCK_TOKEN,
   WINDOW_TOKEN
 } from '../../tokens/browser.tokens';
+import {
+  mapearIntervaloFala,
+  prepararFalaComMapa
+} from '../../utils/speech-text/speech-text.util';
 import { dividirEmSegmentos, obterConfigIdioma } from '../../utils/text/text.util';
 
 const BUFFER_PRE_ENFILEIRAMENTO = 2;
@@ -317,11 +321,8 @@ export class SpeechService implements OnDestroy {
   private falarSegmento(idSessao: number, indice: number): void {
     const segmento = this.filasSegmentos[indice]!;
     const UtteranceCtor = this.UtteranceCtor!;
-    const textoFala =
-      segmento.texto.endsWith('.') && !segmento.texto.endsWith('..')
-        ? segmento.texto.slice(0, -1)
-        : segmento.texto;
-    const utterance = new UtteranceCtor(textoFala);
+    const fala = prepararFalaComMapa(segmento.texto, this._idioma());
+    const utterance = new UtteranceCtor(fala.texto);
     const voz = this.vozSelecionada ?? this.atualizarVoz();
 
     if (voz) {
@@ -345,12 +346,19 @@ export class SpeechService implements OnDestroy {
       const tamanho =
         typeof event.charLength === 'number' && event.charLength > 0
           ? event.charLength
-          : calcularTamanhoPalavra(segmento.texto, inicioRel);
+          : calcularTamanhoPalavra(fala.texto, inicioRel);
       if (tamanho <= 0) return;
+      const intervalo = mapearIntervaloFala(
+        inicioRel,
+        tamanho,
+        fala.substituicoes,
+        segmento.texto.length
+      );
+      if (!intervalo) return;
       this._segmentoAtual.set({
-        texto: segmento.texto.slice(inicioRel, inicioRel + tamanho),
-        inicio: segmento.inicio + inicioRel,
-        fim: segmento.inicio + inicioRel + tamanho
+        texto: segmento.texto.slice(intervalo.inicio, intervalo.fim),
+        inicio: segmento.inicio + intervalo.inicio,
+        fim: segmento.inicio + intervalo.fim
       });
     };
 

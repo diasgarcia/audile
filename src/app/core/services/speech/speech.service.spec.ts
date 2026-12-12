@@ -439,4 +439,60 @@ describe('SpeechService', () => {
     expect(fallbackInexistente?.voiceURI).toBe('uri-francisca');
     expect(utterances.at(-1)?.voice?.voiceURI).toBe('uri-francisca');
   });
+
+  it('deve normalizar abreviações e romanos só na fala mantendo o destaque sincronizado no original', () => {
+    const { service, utterances } = criarMockSpeechEnv([{ lang: 'pt-BR', name: 'Francisca' }]);
+    const texto = 'Veja a fig. 3 no cap. II, p. ex. fim.';
+
+    service.iniciar(texto);
+    const fala = utterances[0]!;
+    fala.onstart?.();
+
+    fala.onboundary?.({
+      name: 'word',
+      charIndex: fala.text.indexOf('figura'),
+      charLength: 'figura'.length
+    } as SpeechSynthesisEvent);
+    const destaqueFig = service.segmentoAtual();
+
+    fala.onboundary?.({
+      name: 'word',
+      charIndex: fala.text.indexOf('exemplo'),
+      charLength: 'exemplo'.length
+    } as SpeechSynthesisEvent);
+    const destaqueEx = service.segmentoAtual();
+
+    fala.onboundary?.({
+      name: 'word',
+      charIndex: fala.text.indexOf('fim'),
+      charLength: 'fim'.length
+    } as SpeechSynthesisEvent);
+    const destaqueFim = service.segmentoAtual();
+
+    fala.onboundary?.({
+      name: 'word',
+      charIndex: 999,
+      charLength: 3
+    } as SpeechSynthesisEvent);
+    const destaqueForaLimite = service.segmentoAtual();
+
+    expect(fala.text).toBe('Veja a figura 3 no capítulo 2, por exemplo fim');
+    expect(service.fraseAtual()?.texto).toBe(texto);
+    expect(destaqueFig).toEqual({
+      texto: 'fig.',
+      inicio: texto.indexOf('fig.'),
+      fim: texto.indexOf('fig.') + 'fig.'.length
+    });
+    expect(destaqueEx).toEqual({
+      texto: 'p. ex.',
+      inicio: texto.indexOf('p. ex.'),
+      fim: texto.indexOf('p. ex.') + 'p. ex.'.length
+    });
+    expect(destaqueFim).toEqual({
+      texto: 'fim',
+      inicio: texto.indexOf('fim'),
+      fim: texto.indexOf('fim') + 'fim'.length
+    });
+    expect(destaqueForaLimite).toEqual(destaqueFim);
+  });
 });
