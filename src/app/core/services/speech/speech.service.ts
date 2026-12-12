@@ -38,6 +38,7 @@ export class SpeechService implements OnDestroy {
   private readonly _velocidade = signal<ReadingSpeed>(1);
   private readonly _idioma = signal<ReadingLanguageCode>(IDIOMA_PADRAO);
   private readonly _segmentoAtual = signal<SpeechSegment | null>(null);
+  private readonly _fraseAtual = signal<SpeechSegment | null>(null);
   private readonly _vozesDisponiveis = signal<readonly SpeechSynthesisVoice[]>([]);
   private readonly _vozAtiva = signal<SpeechSynthesisVoice | null>(null);
 
@@ -70,6 +71,7 @@ export class SpeechService implements OnDestroy {
   readonly velocidade = this._velocidade.asReadonly();
   readonly idioma = this._idioma.asReadonly();
   readonly segmentoAtual = this._segmentoAtual.asReadonly();
+  readonly fraseAtual = this._fraseAtual.asReadonly();
   readonly vozesDisponiveis = this._vozesDisponiveis.asReadonly();
   readonly vozAtiva = this._vozAtiva.asReadonly();
   private readonly UtteranceCtor = this.win.SpeechSynthesisUtterance;
@@ -99,7 +101,8 @@ export class SpeechService implements OnDestroy {
     this.indiceAtual = this.encontrarIndicePorOffset(offsetInicial, false);
     this.indiceProximoEnfileirado = this.indiceAtual;
     this._estado.set('playing');
-    this._segmentoAtual.set(this.filasSegmentos[this.indiceAtual]!);
+    this._fraseAtual.set(this.filasSegmentos[this.indiceAtual]!);
+    this._segmentoAtual.set(null);
     void this.manterTelaAcesa();
     this.enfileirarBuffer(this.sessaoId);
     return true;
@@ -138,7 +141,8 @@ export class SpeechService implements OnDestroy {
     } else {
       this.indiceProximoEnfileirado = this.indiceAtual;
       this._estado.set('playing');
-      this._segmentoAtual.set(this.filasSegmentos[this.indiceAtual]!);
+      this._fraseAtual.set(this.filasSegmentos[this.indiceAtual]!);
+      this._segmentoAtual.set(null);
       void this.manterTelaAcesa();
       this.enfileirarBuffer(this.sessaoId);
     }
@@ -206,6 +210,7 @@ export class SpeechService implements OnDestroy {
     this.indiceAtual = 0;
     this.indiceProximoEnfileirado = 0;
     this._estado.set('idle');
+    this._fraseAtual.set(null);
     this._segmentoAtual.set(null);
     this.liberarTelaAcesa();
   }
@@ -239,7 +244,8 @@ export class SpeechService implements OnDestroy {
     this.indiceAtual = indice;
     this.indiceProximoEnfileirado = indice;
     this._estado.set('playing');
-    this._segmentoAtual.set(this.filasSegmentos[indice]!);
+    this._fraseAtual.set(this.filasSegmentos[indice]!);
+    this._segmentoAtual.set(null);
     void this.manterTelaAcesa();
     this.enfileirarBuffer(this.sessaoId);
     return true;
@@ -329,7 +335,8 @@ export class SpeechService implements OnDestroy {
     utterance.onstart = (): void => {
       if (idSessao !== this.sessaoId) return;
       this.indiceAtual = indice;
-      this._segmentoAtual.set(segmento);
+      this._fraseAtual.set(segmento);
+      this._segmentoAtual.set(null);
     };
 
     utterance.onboundary = (event: SpeechSynthesisEvent): void => {
@@ -355,7 +362,8 @@ export class SpeechService implements OnDestroy {
         return;
       }
       this.indiceAtual = proximo;
-      this._segmentoAtual.set(this.filasSegmentos[proximo]!);
+      this._fraseAtual.set(this.filasSegmentos[proximo]!);
+      this._segmentoAtual.set(null);
       this.enfileirarBuffer(idSessao);
     };
 

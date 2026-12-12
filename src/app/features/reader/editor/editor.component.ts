@@ -13,9 +13,17 @@ import { SpeechSegment } from '../../../core/models/reading.model';
 import { WINDOW_TOKEN } from '../../../core/tokens/browser.tokens';
 
 const NOME_HIGHLIGHT_LEITURA = 'audile-leitura';
+const NOME_HIGHLIGHT_FRASE = 'audile-frase';
 const MARGEM_SUPERIOR_SCROLL = 64;
 const MARGEM_INFERIOR_SCROLL = 112;
 const FATOR_POSICAO_LEITURA = 0.38;
+const TAGS_BLOCO = new Set(['DIV', 'P', 'LI', 'BLOCKQUOTE']);
+
+interface ParteTextoDom {
+  readonly node: Text;
+  readonly inicio: number;
+  readonly fim: number;
+}
 
 type WindowComHighlight = Window & {
   readonly CSS?: {
@@ -38,9 +46,50 @@ interface ExecutorEdicaoNativa {
   execCommand?(commandId: ComandoEdicaoNativa, showUI?: boolean, value?: string): boolean;
 }
 
+function percorrerDomTexto(el: HTMLElement): {
+  readonly texto: string;
+  readonly partes: readonly ParteTextoDom[];
+} {
+  let texto = '';
+  const partes: ParteTextoDom[] = [];
+
+  const visitar = (no: Node): void => {
+    if (no.nodeType === Node.TEXT_NODE) {
+      const valor = no.textContent!.replace(/\r\n?/g, '\n');
+      if (valor.length > 0) {
+        const inicio = texto.length;
+        texto += valor;
+        partes.push({ node: no as Text, inicio, fim: texto.length });
+      }
+      return;
+    }
+
+    if (no.nodeType !== Node.ELEMENT_NODE) return;
+
+    const elemento = no as HTMLElement;
+    if (elemento.tagName === 'BR') {
+      if (elemento.nextSibling !== null) {
+        texto += '\n';
+      }
+      return;
+    }
+
+    const ehBloco = elemento !== el && TAGS_BLOCO.has(elemento.tagName);
+    if (ehBloco && texto.length > 0) {
+      texto += '\n';
+    }
+
+    for (let filho = elemento.firstChild; filho; filho = filho.nextSibling) {
+      visitar(filho);
+    }
+  };
+
+  visitar(el);
+  return { texto, partes };
+}
+
 function lerTextoElemento(el: HTMLElement): string {
-  const bruto = typeof el.innerText === 'string' ? el.innerText : el.textContent!;
-  return bruto.replace(/\r\n?/g, '\n');
+  return percorrerDomTexto(el).texto;
 }
 
 @Component({
@@ -55,6 +104,7 @@ export class EditorComponent {
   private readonly editorEl = viewChild.required<ElementRef<HTMLDivElement>>('editorEl');
 
   readonly destaque = input<SpeechSegment | null>(null);
+  readonly fraseAtiva = input<SpeechSegment | null>(null);
   readonly modoLeitura = input(false);
   readonly textoAlterado = output<string>();
   readonly pularLeitura = output<number>();
@@ -63,7 +113,9 @@ export class EditorComponent {
   private emEdicaoNativa = false;
 
   private readonly sincronizarDestaque = effect((onCleanup) => {
-    this.aplicarDestaque(this.destaque());
+    const palavra = this.destaque();
+    this.aplicarHighlight(NOME_HIGHLIGHT_FRASE, this.fraseAtiva(), !palavra);
+    this.aplicarHighlight(NOME_HIGHLIGHT_LEITURA, palavra, true);
     onCleanup(() => this.limparDestaque());
   });
 
@@ -162,12 +214,16 @@ export class EditorComponent {
     this.pularLeitura.emit(this.obterOffsetPorPonto(event.clientX, event.clientY));
   }
 
-  private aplicarDestaque(segmento: SpeechSegment | null): void {
+  private aplicarHighlight(
+    nome: string,
+    segmento: SpeechSegment | null,
+    rolar: boolean
+  ): void {
     const highlights = this.win.CSS?.highlights;
     const HighlightCtor = this.win.Highlight;
 
     if (!segmento) {
-      highlights?.delete(NOME_HIGHLIGHT_LEITURA);
+      highlights?.delete(nome);
       return;
     }
 
@@ -177,15 +233,17 @@ export class EditorComponent {
       segmento.fim
     );
     if (!range) {
-      highlights?.delete(NOME_HIGHLIGHT_LEITURA);
+      highlights?.delete(nome);
       return;
     }
 
     if (highlights && typeof HighlightCtor === 'function') {
-      highlights.set(NOME_HIGHLIGHT_LEITURA, new HighlightCtor(range));
+      highlights.set(nome, new HighlightCtor(range));
     }
 
-    this.rolarParaTrechoSeNecessario(range);
+    if (rolar) {
+      this.rolarParaTrechoSeNecessario(range);
+    }
   }
 
   private rolarParaTrechoSeNecessario(range: Range): void {
@@ -213,31 +271,27 @@ export class EditorComponent {
   }
 
   private limparDestaque(): void {
+    this.win.CSS?.highlights?.delete(NOME_HIGHLIGHT_FRASE);
     this.win.CSS?.highlights?.delete(NOME_HIGHLIGHT_LEITURA);
   }
 
   private criarRangePorOffsets(el: HTMLElement, inicio: number, fim: number): Range | null {
-    const walker = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    let acumulado = 0;
-    let startNode: Node | null = null;
+    const { partes } = percorrerDomTexto(el);
+    let startNode: Text | null = null;
     let startOffset = 0;
-    let endNode: Node | null = null;
+    let endNode: Text | null = null;
     let endOffset = 0;
 
-    let node = walker.nextNode();
-    while (node) {
-      const len = node.textContent!.length;
-      if (!startNode && acumulado + len >= inicio) {
-        startNode = node;
-        startOffset = inicio - acumulado;
+    for (const parte of partes) {
+      if (!startNode && parte.fim >= inicio) {
+        startNode = parte.node;
+        startOffset = Math.max(0, inicio - parte.inicio);
       }
-      if (acumulado + len >= fim) {
-        endNode = node;
-        endOffset = fim - acumulado;
+      if (parte.fim >= fim) {
+        endNode = parte.node;
+        endOffset = Math.max(0, fim - parte.inicio);
         break;
       }
-      acumulado += len;
-      node = walker.nextNode();
     }
 
     if (!startNode || !endNode) return null;
@@ -270,6 +324,12 @@ export class EditorComponent {
   }
 
   private calcularOffsetNoElemento(el: HTMLElement, node: Node, offset: number): number {
+    const { partes } = percorrerDomTexto(el);
+    const parteExata = partes.find((parte) => parte.node === node);
+    if (parteExata) {
+      return parteExata.inicio + Math.min(offset, parteExata.fim - parteExata.inicio);
+    }
+
     const antes = el.ownerDocument.createRange();
     antes.selectNodeContents(el);
     antes.setEnd(node, offset);

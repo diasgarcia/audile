@@ -65,6 +65,7 @@ function criarSetupApp(opcoes?: {
     vozesDisponiveis: vozesDisponiveisSignal.asReadonly(),
     vozAtiva: vozAtivaSignal.asReadonly(),
     segmentoAtual: signal(null).asReadonly(),
+    fraseAtual: signal(null).asReadonly(),
     iniciar: vi.fn((_texto: string, onError?: (msg: string) => void, _offset?: number) => {
       ultimoOnError = onError;
       estadoSignal.set('playing');
@@ -739,11 +740,15 @@ describe('AppComponent', () => {
     abrirMenu(fixture);
     (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
     fixture.detectChanges();
-    const btnVoice = fixture.nativeElement.querySelector('#btn-voice') as HTMLButtonElement;
+    (fixture.nativeElement.querySelector('#btn-voice') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const itensVoz = Array.from(
+      fixture.nativeElement.querySelectorAll('.voice-item')
+    ) as HTMLButtonElement[];
 
-    btnVoice.click();
+    itensVoz[1]!.click();
     speechMock.definirVoz.mockReturnValueOnce(null);
-    btnVoice.click();
+    itensVoz[0]!.click();
 
     expect(speechMock.definirVoz).toHaveBeenNthCalledWith(1, 'uri-antonio');
     expect(storageMock.salvarVoz).toHaveBeenNthCalledWith(1, 'pt-BR', 'uri-antonio');
