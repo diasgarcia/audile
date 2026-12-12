@@ -41,6 +41,8 @@ function criarSetupApp(opcoes?: {
     salvarVelocidade: vi.fn(),
     carregarIdioma: vi.fn(() => opcoes?.idiomaSalvo ?? 'pt-BR'),
     salvarIdioma: vi.fn(),
+    carregarVoz: vi.fn(() => null as string | null),
+    salvarVoz: vi.fn(),
     carregarTema: vi.fn((padrao: AppTheme) => opcoes?.temaSalvo ?? padrao),
     salvarTema: vi.fn(),
     carregarTamanhoFonte: vi.fn(() => opcoes?.fonteSalva ?? 'md'),
@@ -51,6 +53,8 @@ function criarSetupApp(opcoes?: {
   const estadoSignal = signal<SpeechState>('idle');
   const velocidadeSignal = signal<ReadingSpeed>(1);
   const idiomaSignal = signal<ReadingLanguageCode>('pt-BR');
+  const vozesDisponiveisSignal = signal<readonly SpeechSynthesisVoice[]>([]);
+  const vozAtivaSignal = signal<SpeechSynthesisVoice | null>(null);
   let ultimoOnError: ((msg: string) => void) | undefined;
 
   const speechMock = {
@@ -58,6 +62,8 @@ function criarSetupApp(opcoes?: {
     estado: estadoSignal.asReadonly(),
     velocidade: velocidadeSignal.asReadonly(),
     idioma: idiomaSignal.asReadonly(),
+    vozesDisponiveis: vozesDisponiveisSignal.asReadonly(),
+    vozAtiva: vozAtivaSignal.asReadonly(),
     segmentoAtual: signal(null).asReadonly(),
     iniciar: vi.fn((_texto: string, onError?: (msg: string) => void, _offset?: number) => {
       ultimoOnError = onError;
@@ -74,9 +80,14 @@ function criarSetupApp(opcoes?: {
       velocidadeSignal.set(vel);
       return vel;
     }),
-    definirIdioma: vi.fn((idioma: ReadingLanguageCode) => {
+    definirIdioma: vi.fn((idioma: ReadingLanguageCode, _voz?: string | null) => {
       idiomaSignal.set(idioma);
       return idioma;
+    }),
+    definirVoz: vi.fn((uri: string | null) => {
+      const encontrada = vozesDisponiveisSignal().find((v) => (v.voiceURI || v.name) === uri) ?? null;
+      vozAtivaSignal.set(encontrada);
+      return encontrada;
     }),
     parar: vi.fn(() => {
       estadoSignal.set('idle');
@@ -176,6 +187,8 @@ function criarSetupApp(opcoes?: {
     metaTemaMock,
     styleSetProperty,
     estadoSignal,
+    vozesDisponiveisSignal,
+    vozAtivaSignal,
     dispararErroSpeech: (msg: string) => ultimoOnError?.(msg)
   };
 }
@@ -210,7 +223,7 @@ describe('AppComponent', () => {
     const inputImage = fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
 
     expect(speechMock.definirVelocidade).toHaveBeenCalledWith(1.5);
-    expect(speechMock.definirIdioma).toHaveBeenCalledWith('es-ES');
+    expect(speechMock.definirIdioma).toHaveBeenCalledWith('es-ES', null);
     expect(winMock.document.documentElement.lang).toBe('es-ES');
     expect(fixture.nativeElement.querySelector('#editor').textContent).toBe('Texto inicial.');
 
@@ -254,7 +267,7 @@ describe('AppComponent', () => {
     opcoes[1]!.click();
     fixture.detectChanges();
 
-    expect(speechMock.definirIdioma).toHaveBeenCalledWith('en-US');
+    expect(speechMock.definirIdioma).toHaveBeenCalledWith('en-US', null);
     expect(storageMock.salvarIdioma).toHaveBeenCalledWith('en-US');
     expect(winMock.document.documentElement.lang).toBe('en-US');
     expect(statusMock.mostrar).toHaveBeenCalledWith('Idioma: English', 2000);
@@ -701,5 +714,39 @@ describe('AppComponent', () => {
     expect(storageMock.salvarTamanhoFonte).toHaveBeenNthCalledWith(1, 'md');
     expect(storageMock.salvarTamanhoFonte).toHaveBeenNthCalledWith(2, 'lg');
     expect(styleSetProperty).toHaveBeenLastCalledWith('--editor-font-size', '24px');
+  });
+
+  it('deve alternar voz pelo menu de preferências, persistir por idioma e exibir status', () => {
+    const voz1 = {
+      name: 'Microsoft Francisca Online (Natural)',
+      voiceURI: 'uri-francisca'
+    } as SpeechSynthesisVoice;
+    const voz2 = {
+      name: 'Microsoft Antonio Online (Natural)',
+      voiceURI: 'uri-antonio'
+    } as SpeechSynthesisVoice;
+    const {
+      fixture,
+      speechMock,
+      storageMock,
+      statusMock,
+      vozesDisponiveisSignal,
+      vozAtivaSignal
+    } = criarSetupApp();
+    vozesDisponiveisSignal.set([voz1, voz2]);
+    vozAtivaSignal.set(voz1);
+    fixture.detectChanges();
+    abrirMenu(fixture);
+    (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const btnVoice = fixture.nativeElement.querySelector('#btn-voice') as HTMLButtonElement;
+
+    btnVoice.click();
+    speechMock.definirVoz.mockReturnValueOnce(null);
+    btnVoice.click();
+
+    expect(speechMock.definirVoz).toHaveBeenNthCalledWith(1, 'uri-antonio');
+    expect(storageMock.salvarVoz).toHaveBeenNthCalledWith(1, 'pt-BR', 'uri-antonio');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Voz: Antonio', 2000);
   });
 });

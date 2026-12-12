@@ -16,6 +16,7 @@ import {
   ReadingSpeed,
   SpeechState
 } from '../../../core/models/reading.model';
+import { formatarNomeVoz } from '../../../core/utils/text/text.util';
 
 const OPCOES_FONTE: readonly { readonly id: FontSizePreset; readonly label: string }[] = [
   { id: 'sm', label: 'A-' },
@@ -40,6 +41,8 @@ export class ToolbarComponent {
   readonly estadoLeitura = input.required<SpeechState>();
   readonly velocidade = input.required<ReadingSpeed>();
   readonly idioma = input.required<ReadingLanguageCode>();
+  readonly vozesDisponiveis = input<readonly SpeechSynthesisVoice[]>([]);
+  readonly vozAtiva = input<SpeechSynthesisVoice | null>(null);
   readonly tema = input.required<AppTheme>();
   readonly tamanhoFonte = input.required<FontSizePreset>();
   readonly mostrarCamera = input.required<boolean>();
@@ -48,6 +51,7 @@ export class ToolbarComponent {
   readonly pararLeitura = output<void>();
   readonly alternarVelocidade = output<void>();
   readonly idiomaAlterado = output<ReadingLanguageCode>();
+  readonly vozAlterada = output<string>();
   readonly alternarTema = output<void>();
   readonly tamanhoFonteAlterado = output<FontSizePreset>();
   readonly colar = output<void>();
@@ -62,6 +66,17 @@ export class ToolbarComponent {
   protected readonly estaLendo = computed(() => this.estadoLeitura() === 'playing');
   protected readonly leituraAtiva = computed(() => this.estadoLeitura() !== 'idle');
   protected readonly labelVelocidade = computed(() => `${this.velocidade()}x`);
+  protected readonly mostrarSeletorVoz = computed(() => this.vozesDisponiveis().length > 1);
+  protected readonly nomeVozAtiva = computed(() => {
+    const voz = this.vozAtiva();
+    return voz ? formatarNomeVoz(voz.name) : '';
+  });
+  protected readonly contadorVoz = computed(() => {
+    const vozes = this.vozesDisponiveis();
+    const ativa = this.vozAtiva();
+    const idx = ativa ? vozes.indexOf(ativa) : 0;
+    return `${Math.max(1, idx + 1)}/${vozes.length}`;
+  });
   protected readonly tooltipTema = computed(() =>
     this.tema() === 'dark' ? 'Tema claro' : 'Tema escuro'
   );
@@ -85,6 +100,14 @@ export class ToolbarComponent {
     this.menuPreferenciasAberto.set(false);
     this.menuAberto.set(false);
     this.idiomaAlterado.emit(codigo);
+  }
+
+  protected alternarVoz(): void {
+    const vozes = this.vozesDisponiveis();
+    const ativa = this.vozAtiva();
+    const idx = ativa ? vozes.indexOf(ativa) : -1;
+    const proxima = vozes[(idx + 1) % vozes.length]!;
+    this.vozAlterada.emit(proxima.voiceURI || proxima.name);
   }
 
   protected acionarColar(): void {
