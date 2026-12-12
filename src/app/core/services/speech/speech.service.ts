@@ -38,12 +38,15 @@ export class SpeechService implements OnDestroy {
   private readonly _velocidade = signal<ReadingSpeed>(1);
   private readonly _idioma = signal<ReadingLanguageCode>(IDIOMA_PADRAO);
   private readonly _segmentoAtual = signal<SpeechSegment | null>(null);
+  private readonly _vozesDisponiveis = signal<readonly SpeechSynthesisVoice[]>([]);
+  private readonly _vozAtiva = signal<SpeechSynthesisVoice | null>(null);
 
   private filasSegmentos: SpeechSegment[] = [];
   private indiceAtual = 0;
   private indiceProximoEnfileirado = 0;
   private sessaoId = 0;
   private vozSelecionada: SpeechSynthesisVoice | null = null;
+  private voiceUriPreferida: string | null = null;
   private onErrorCallback: ((mensagem: string) => void) | null = null;
   private sentinelTela: WakeLockSentinelLike | null = null;
 
@@ -67,6 +70,8 @@ export class SpeechService implements OnDestroy {
   readonly velocidade = this._velocidade.asReadonly();
   readonly idioma = this._idioma.asReadonly();
   readonly segmentoAtual = this._segmentoAtual.asReadonly();
+  readonly vozesDisponiveis = this._vozesDisponiveis.asReadonly();
+  readonly vozAtiva = this._vozAtiva.asReadonly();
   private readonly UtteranceCtor = this.win.SpeechSynthesisUtterance;
   readonly suportado = Boolean(this.synth && typeof this.UtteranceCtor === 'function');
 
@@ -151,8 +156,12 @@ export class SpeechService implements OnDestroy {
     return novaVelocidade;
   }
 
-  definirIdioma(novoIdioma: ReadingLanguageCode): ReadingLanguageCode {
+  definirIdioma(
+    novoIdioma: ReadingLanguageCode,
+    voiceUriPreferida: string | null = null
+  ): ReadingLanguageCode {
     this._idioma.set(novoIdioma);
+    this.voiceUriPreferida = voiceUriPreferida;
 
     if (this.suportado && this.synth) {
       this.atualizarVoz();
@@ -162,6 +171,19 @@ export class SpeechService implements OnDestroy {
     }
 
     return novoIdioma;
+  }
+
+  definirVoz(voiceURI: string | null): SpeechSynthesisVoice | null {
+    this.voiceUriPreferida = voiceURI;
+
+    if (this.suportado && this.synth) {
+      this.atualizarVoz();
+      if (this._estado() === 'playing') {
+        this.reiniciarFilaAtual();
+      }
+    }
+
+    return this.vozSelecionada;
   }
 
   parar(): void {
@@ -252,14 +274,23 @@ export class SpeechService implements OnDestroy {
     const ehNeural = (v: SpeechSynthesisVoice): boolean =>
       /natural|online|neural|google/i.test(v.name);
 
+    const vozesDoIdioma = vozes.filter((v) => ehExato(v) || ehPrefixo(v));
+    this._vozesDisponiveis.set(vozesDoIdioma);
+
+    const vozPreferida = this.voiceUriPreferida
+      ? vozesDoIdioma.find((v) => (v.voiceURI || v.name) === this.voiceUriPreferida)
+      : undefined;
+
     this.vozSelecionada =
-      vozes.find((v) => ehExato(v) && ehPreferida(v)) ??
-      vozes.find((v) => ehPrefixo(v) && ehPreferida(v)) ??
-      vozes.find((v) => ehExato(v) && ehNeural(v)) ??
-      vozes.find((v) => ehPrefixo(v) && ehNeural(v)) ??
-      vozes.find((v) => ehExato(v)) ??
-      vozes.find((v) => ehPrefixo(v)) ??
+      vozPreferida ??
+      vozesDoIdioma.find((v) => ehExato(v) && ehPreferida(v)) ??
+      vozesDoIdioma.find((v) => ehPrefixo(v) && ehPreferida(v)) ??
+      vozesDoIdioma.find((v) => ehExato(v) && ehNeural(v)) ??
+      vozesDoIdioma.find((v) => ehPrefixo(v) && ehNeural(v)) ??
+      vozesDoIdioma.find((v) => ehExato(v)) ??
+      vozesDoIdioma.find((v) => ehPrefixo(v)) ??
       null;
+    this._vozAtiva.set(this.vozSelecionada);
 
     return this.vozSelecionada;
   }

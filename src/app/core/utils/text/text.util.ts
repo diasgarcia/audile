@@ -43,6 +43,15 @@ export function ehTamanhoFonteValido(valor: string): valor is FontSizePreset {
   return (TAMANHOS_FONTE as readonly string[]).includes(valor);
 }
 
+export function formatarNomeVoz(nome: string): string {
+  const semSufixo = nome.split(' - ')[0]!.trim();
+  const limpo = semSufixo
+    .replace(/^Microsoft\s+/i, '')
+    .replace(/\s+Online(?:\s+\(Natural\))?$/i, '')
+    .trim();
+  return limpo || nome.trim();
+}
+
 export function obterConfigIdioma(codigo: ReadingLanguageCode): ReadingLanguage {
   return IDIOMAS_LEITURA.find((item) => item.codigo === codigo)!;
 }

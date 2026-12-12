@@ -129,6 +129,7 @@ describe('SpeechService', () => {
     const estadoPause = service.pausarOuRetomar();
     const vel = service.definirVelocidade(1.5);
     const idioma = service.definirIdioma('en-US');
+    const voz = service.definirVoz('uri-x');
     service.parar();
     service.ngOnDestroy();
 
@@ -138,6 +139,7 @@ describe('SpeechService', () => {
     expect(estadoPause).toBe('idle');
     expect(vel).toBe(1.5);
     expect(idioma).toBe('en-US');
+    expect(voz).toBeNull();
   });
 
   it('deve priorizar voz da Francisca e alternar fallback quando vozes mudarem', () => {
@@ -407,5 +409,29 @@ describe('SpeechService', () => {
 
     expect(utterances[0]?.text).toBe('Qual dos deuses?');
     expect(utterances[1]?.text).toBe('Peste cruel...');
+  });
+
+  it('deve listar vozes do idioma atual, trocar voz manualmente ao vivo e fazer fallback quando inexistente', () => {
+    const { service, utterances } = criarMockSpeechEnv([
+      { lang: 'en-US', name: 'Aria', voiceURI: 'uri-aria' },
+      { lang: 'pt-BR', name: 'Microsoft Francisca Online', voiceURI: 'uri-francisca' },
+      { lang: 'pt-BR', name: 'Microsoft Antonio Online', voiceURI: 'uri-antonio' },
+      { lang: 'pt-PT', name: 'Raquel' }
+    ]);
+
+    const disponiveis = service.vozesDisponiveis();
+    const inicial = service.vozAtiva();
+    const escolhidaParado = service.definirVoz('Raquel');
+    service.iniciar('Primeira frase.');
+    const escolhidaAoVivo = service.definirVoz('uri-antonio');
+    const fallbackInexistente = service.definirVoz('uri-removida');
+
+    expect(disponiveis).toHaveLength(3);
+    expect(inicial?.voiceURI).toBe('uri-francisca');
+    expect(escolhidaParado?.name).toBe('Raquel');
+    expect(escolhidaAoVivo?.voiceURI).toBe('uri-antonio');
+    expect(utterances.at(-2)?.voice?.voiceURI).toBe('uri-antonio');
+    expect(fallbackInexistente?.voiceURI).toBe('uri-francisca');
+    expect(utterances.at(-1)?.voice?.voiceURI).toBe('uri-francisca');
   });
 });

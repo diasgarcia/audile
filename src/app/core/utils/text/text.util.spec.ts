@@ -5,6 +5,7 @@ import {
   dividirEmSegmentos,
   ehIdiomaValido,
   ehVelocidadeValida,
+  formatarNomeVoz,
   obterConfigIdioma,
   tratarTexto
 } from './text.util';
@@ -161,6 +162,18 @@ describe('text.util', () => {
         { texto: '"Olá mundo."', inicio: 2, fim: 14 },
         { texto: 'Fim sem ponto', inicio: 25, fim: 38 }
       ]);
+    });
+  });
+
+  describe('formatarNomeVoz', () => {
+    it('deve remover prefixo Microsoft e sufixos técnicos preservando nome legível', () => {
+      const neural = formatarNomeVoz('Microsoft Francisca Online (Natural) - Portuguese (Brazil)');
+      const google = formatarNomeVoz('Google português do Brasil');
+      const apenasSufixo = formatarNomeVoz(' - Portuguese');
+
+      expect(neural).toBe('Francisca');
+      expect(google).toBe('Google português do Brasil');
+      expect(apenasSufixo).toBe('- Portuguese');
     });
   });
 });

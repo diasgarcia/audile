@@ -45,6 +45,12 @@ describe('StorageService', () => {
     dados.set('audile:idioma', 'xx-XX');
     expect(service.carregarIdioma()).toBe('pt-BR');
 
+    expect(service.carregarVoz('pt-BR')).toBeNull();
+    service.salvarVoz('pt-BR', 'uri-francisca');
+    expect(service.carregarVoz('pt-BR')).toBe('uri-francisca');
+    service.salvarVoz('pt-BR', null);
+    expect(service.carregarVoz('pt-BR')).toBeNull();
+
     expect(service.carregarTema()).toBe('dark');
     expect(service.carregarTema('light')).toBe('light');
     service.salvarTema('light');
@@ -68,11 +74,13 @@ describe('StorageService', () => {
     serviceSemStorage.salvarTexto('abc');
     serviceSemStorage.salvarVelocidade(2);
     serviceSemStorage.salvarIdioma('es-ES');
+    serviceSemStorage.salvarVoz('es-ES', 'uri-elvira');
     serviceSemStorage.salvarTema('light');
     serviceSemStorage.salvarTamanhoFonte('sm');
     expect(serviceSemStorage.carregarTexto()).toBe('');
     expect(serviceSemStorage.carregarVelocidade()).toBe(1);
     expect(serviceSemStorage.carregarIdioma()).toBe('pt-BR');
+    expect(serviceSemStorage.carregarVoz('es-ES')).toBeNull();
     expect(serviceSemStorage.carregarTema('light')).toBe('light');
     expect(serviceSemStorage.carregarTamanhoFonte()).toBe('md');
     expect(serviceSemStorage.ehPrimeiraVisita()).toBe(false);
@@ -98,11 +106,13 @@ describe('StorageService', () => {
     expect(() => serviceComErro.salvarTexto('abc')).not.toThrow();
     expect(() => serviceComErro.salvarVelocidade(1.25)).not.toThrow();
     expect(() => serviceComErro.salvarIdioma('fr-FR')).not.toThrow();
+    expect(() => serviceComErro.salvarVoz('fr-FR', 'uri-denise')).not.toThrow();
     expect(() => serviceComErro.salvarTema('light')).not.toThrow();
     expect(() => serviceComErro.salvarTamanhoFonte('lg')).not.toThrow();
     expect(serviceComErro.carregarTexto()).toBe('');
     expect(serviceComErro.carregarVelocidade()).toBe(1);
     expect(serviceComErro.carregarIdioma()).toBe('pt-BR');
+    expect(serviceComErro.carregarVoz('fr-FR')).toBeNull();
     expect(serviceComErro.carregarTema()).toBe('dark');
     expect(serviceComErro.carregarTamanhoFonte()).toBe('md');
     expect(serviceComErro.ehPrimeiraVisita()).toBe(false);

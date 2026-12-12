@@ -18,6 +18,7 @@ import {
 const STORAGE_TEXT_KEY = 'audile:texto';
 const STORAGE_SPEED_KEY = 'audile:velocidade';
 const STORAGE_LANG_KEY = 'audile:idioma';
+const STORAGE_VOICE_PREFIX = 'audile:voz:';
 const STORAGE_THEME_KEY = 'audile:tema';
 const STORAGE_FONT_KEY = 'audile:fonte';
 const STORAGE_VISITED_KEY = 'audile:visitado';
@@ -81,6 +82,30 @@ export class StorageService {
     if (!this.storage) return;
     try {
       this.storage.setItem(STORAGE_LANG_KEY, idioma);
+    } catch {
+      // Ignora falhas de storage em modo privado restrito.
+    }
+  }
+
+  carregarVoz(idioma: ReadingLanguageCode): string | null {
+    if (!this.storage) return null;
+    try {
+      const salvo = this.storage.getItem(`${STORAGE_VOICE_PREFIX}${idioma}`);
+      return salvo?.trim() ? salvo : null;
+    } catch {
+      return null;
+    }
+  }
+
+  salvarVoz(idioma: ReadingLanguageCode, voiceURI: string | null): void {
+    if (!this.storage) return;
+    try {
+      const chave = `${STORAGE_VOICE_PREFIX}${idioma}`;
+      if (voiceURI?.trim()) {
+        this.storage.setItem(chave, voiceURI);
+      } else {
+        this.storage.removeItem(chave);
+      }
     } catch {
       // Ignora falhas de storage em modo privado restrito.
     }
