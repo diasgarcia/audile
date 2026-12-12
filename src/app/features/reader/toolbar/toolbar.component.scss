@@ -277,6 +277,47 @@
     align-items: center;
   }
 
+  button.voice-option {
+    width: 100%;
+    height: auto;
+    justify-content: flex-start;
+    padding: 7px 9px;
+    gap: 8px;
+    border-radius: 8px;
+    margin-bottom: 5px;
+
+    svg {
+      order: 0;
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    &::before {
+      order: 1;
+      flex: 1;
+      min-width: 0;
+      content: attr(data-name);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.2;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &::after {
+      order: 2;
+      content: attr(data-count);
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+  }
+
   button.lang-option {
     width: 100%;
     height: auto;

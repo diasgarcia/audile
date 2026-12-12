@@ -28,7 +28,12 @@ import { SpeechService } from './core/services/speech/speech.service';
 import { StatusService } from './core/services/status/status.service';
 import { StorageService } from './core/services/storage/storage.service';
 import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
-import { calcularEstatisticas, obterConfigIdioma, tratarTexto } from './core/utils/text/text.util';
+import {
+  calcularEstatisticas,
+  formatarNomeVoz,
+  obterConfigIdioma,
+  tratarTexto
+} from './core/utils/text/text.util';
 import { EditorComponent } from './features/reader/editor/editor.component';
 import { ImageCropperComponent } from './features/reader/image-cropper/image-cropper.component';
 import { PdfRangeComponent } from './features/reader/pdf-range/pdf-range.component';
@@ -78,7 +83,7 @@ export class AppComponent implements AfterViewInit {
     this.speech.definirVelocidade(velocidadeSalva);
 
     const idiomaSalvo = this.storage.carregarIdioma();
-    this.speech.definirIdioma(idiomaSalvo);
+    this.speech.definirIdioma(idiomaSalvo, this.storage.carregarVoz(idiomaSalvo));
     this.win.document.documentElement.lang = idiomaSalvo;
 
     const temaPadrao: AppTheme =
@@ -134,10 +139,18 @@ export class AppComponent implements AfterViewInit {
   }
 
   protected aoAlterarIdioma(novoIdioma: ReadingLanguageCode): void {
-    this.speech.definirIdioma(novoIdioma);
+    this.speech.definirIdioma(novoIdioma, this.storage.carregarVoz(novoIdioma));
     this.storage.salvarIdioma(novoIdioma);
     this.win.document.documentElement.lang = novoIdioma;
     this.status.mostrar(`Idioma: ${obterConfigIdioma(novoIdioma).nome}`, 2000);
+  }
+
+  protected aoAlterarVoz(voiceURI: string): void {
+    const selecionada = this.speech.definirVoz(voiceURI);
+    this.storage.salvarVoz(this.speech.idioma(), voiceURI);
+    if (selecionada) {
+      this.status.mostrar(`Voz: ${formatarNomeVoz(selecionada.name)}`, 2000);
+    }
   }
 
   protected aoAlternarTema(): void {

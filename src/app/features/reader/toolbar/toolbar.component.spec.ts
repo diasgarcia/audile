@@ -332,4 +332,56 @@ describe('ToolbarComponent', () => {
     inputCamera.dispatchEvent(new Event('change'));
     expect(imagens).toEqual([foto]);
   });
+
+  it('deve exibir seletor discreto de voz apenas com 2 ou mais vozes, ciclar e manter zero nós de texto', () => {
+    const voz1 = {
+      name: 'Microsoft Francisca Online (Natural) - Portuguese (Brazil)',
+      voiceURI: 'uri-francisca'
+    } as SpeechSynthesisVoice;
+    const voz2 = { name: 'Antonio', voiceURI: '' } as SpeechSynthesisVoice;
+    TestBed.configureTestingModule({
+      imports: [ToolbarComponent],
+      providers: [provideZonelessChangeDetection()]
+    });
+    const fixture = TestBed.createComponent(ToolbarComponent);
+    const vozesEmitidas: string[] = [];
+    fixture.componentInstance.vozAlterada.subscribe((uri) => vozesEmitidas.push(uri));
+    fixture.componentRef.setInput('speechSuportado', true);
+    fixture.componentRef.setInput('estadoLeitura', 'idle');
+    fixture.componentRef.setInput('velocidade', 1);
+    fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
+    fixture.componentRef.setInput('mostrarCamera', false);
+    fixture.componentRef.setInput('vozesDisponiveis', [voz1]);
+    fixture.componentRef.setInput('vozAtiva', voz1);
+    fixture.detectChanges();
+
+    const ausenteComUmaVoz = fixture.nativeElement.querySelector('#btn-voice');
+
+    fixture.componentRef.setInput('vozesDisponiveis', [voz1, voz2]);
+    fixture.componentRef.setInput('vozAtiva', null);
+    fixture.detectChanges();
+    const btnVoz = fixture.nativeElement.querySelector('#btn-voice') as HTMLButtonElement;
+    const semAtivaNome = btnVoz.getAttribute('data-name');
+    const semAtivaCount = btnVoz.getAttribute('data-count');
+    btnVoz.click();
+
+    fixture.componentRef.setInput('vozAtiva', voz1);
+    fixture.detectChanges();
+    const nomeComAtiva = btnVoz.getAttribute('data-name');
+    const countComAtiva = btnVoz.getAttribute('data-count');
+    btnVoz.click();
+
+    const clone = btnVoz.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('svg').forEach((svg) => svg.remove());
+
+    expect(ausenteComUmaVoz).toBeNull();
+    expect(semAtivaNome).toBe('');
+    expect(semAtivaCount).toBe('1/2');
+    expect(nomeComAtiva).toBe('Francisca');
+    expect(countComAtiva).toBe('1/2');
+    expect(clone.textContent?.trim()).toBe('');
+    expect(vozesEmitidas).toEqual(['uri-francisca', 'Antonio']);
+  });
 });

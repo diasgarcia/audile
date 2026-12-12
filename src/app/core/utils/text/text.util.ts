@@ -43,6 +43,19 @@ export function ehTamanhoFonteValido(valor: string): valor is FontSizePreset {
   return (TAMANHOS_FONTE as readonly string[]).includes(valor);
 }
 
+export function formatarNomeVoz(nome: string): string {
+  let limpo = nome.split(' - ')[0]!.trim();
+  if (limpo.toLowerCase().startsWith('microsoft ')) {
+    limpo = limpo.slice('microsoft '.length).trim();
+  }
+  for (const sufixo of [' (natural)', ' online']) {
+    if (limpo.toLowerCase().endsWith(sufixo)) {
+      limpo = limpo.slice(0, -sufixo.length).trim();
+    }
+  }
+  return limpo || nome.trim();
+}
+
 export function obterConfigIdioma(codigo: ReadingLanguageCode): ReadingLanguage {
   return IDIOMAS_LEITURA.find((item) => item.codigo === codigo)!;
 }
