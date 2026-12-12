@@ -44,11 +44,15 @@ export function ehTamanhoFonteValido(valor: string): valor is FontSizePreset {
 }
 
 export function formatarNomeVoz(nome: string): string {
-  const semSufixo = nome.split(' - ')[0]!.trim();
-  const limpo = semSufixo
-    .replace(/^Microsoft\s+/i, '')
-    .replace(/\s+Online(?:\s+\(Natural\))?$/i, '')
-    .trim();
+  let limpo = nome.split(' - ')[0]!.trim();
+  if (limpo.toLowerCase().startsWith('microsoft ')) {
+    limpo = limpo.slice('microsoft '.length).trim();
+  }
+  for (const sufixo of [' (natural)', ' online']) {
+    if (limpo.toLowerCase().endsWith(sufixo)) {
+      limpo = limpo.slice(0, -sufixo.length).trim();
+    }
+  }
   return limpo || nome.trim();
 }
 
