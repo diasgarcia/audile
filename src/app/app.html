@@ -1,6 +1,7 @@
 <app-editor
   #editor
   [destaque]="speech.segmentoAtual()"
+  [fraseAtiva]="speech.fraseAtual()"
   [modoLeitura]="speech.estado() !== 'idle'"
   (textoAlterado)="aoAlterarTexto($event)"
   (pularLeitura)="aoPularLeitura($event)"

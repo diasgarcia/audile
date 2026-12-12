@@ -42,10 +42,11 @@
           id="btn-voice"
           type="button"
           class="voice-option"
+          [class.is-active]="listaVozesAberta()"
           [attr.data-name]="nomeVozAtiva()"
           [attr.data-count]="contadorVoz()"
           [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
-          (click)="alternarVoz()"
+          (click)="alternarListaVozes()"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/>
@@ -53,6 +54,23 @@
             <path d="M12 19v3"/>
           </svg>
         </button>
+
+        <div class="voice-drawer" [class.is-open]="listaVozesAberta()">
+          <div class="voice-drawer-inner">
+            <div class="voice-list">
+              @for (voz of vozesDisponiveis(); track voz.voiceURI || voz.name) {
+                <button
+                  type="button"
+                  class="voice-item"
+                  [class.is-selected]="ehVozAtiva(voz)"
+                  [attr.data-name]="formatarVoz(voz)"
+                  [attr.tabindex]="listaVozesAberta() ? null : -1"
+                  (click)="selecionarVoz(voz)"
+                ></button>
+              }
+            </div>
+          </div>
+        </div>
 
         <span class="settings-divider"></span>
       }

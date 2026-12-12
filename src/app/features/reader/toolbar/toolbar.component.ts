@@ -62,6 +62,7 @@ export class ToolbarComponent {
   protected readonly opcoesFonte = OPCOES_FONTE;
   protected readonly menuAberto = signal(false);
   protected readonly menuPreferenciasAberto = signal(false);
+  protected readonly listaVozesAberta = signal(false);
 
   protected readonly estaLendo = computed(() => this.estadoLeitura() === 'playing');
   protected readonly leituraAtiva = computed(() => this.estadoLeitura() !== 'idle');
@@ -90,39 +91,56 @@ export class ToolbarComponent {
   protected abrirMenu(): void {
     this.menuAberto.set(true);
     this.menuPreferenciasAberto.set(false);
+    this.listaVozesAberta.set(false);
   }
 
   protected alternarMenuPreferencias(): void {
-    this.menuPreferenciasAberto.update((aberto) => !aberto);
+    this.menuPreferenciasAberto.update((aberto) => {
+      if (aberto) {
+        this.listaVozesAberta.set(false);
+      }
+      return !aberto;
+    });
+  }
+
+  protected alternarListaVozes(): void {
+    this.listaVozesAberta.update((aberta) => !aberta);
   }
 
   protected selecionarIdioma(codigo: ReadingLanguageCode): void {
-    this.menuPreferenciasAberto.set(false);
-    this.menuAberto.set(false);
+    this.listaVozesAberta.set(false);
     this.idiomaAlterado.emit(codigo);
   }
 
-  protected alternarVoz(): void {
-    const vozes = this.vozesDisponiveis();
+  protected selecionarVoz(voz: SpeechSynthesisVoice): void {
+    this.vozAlterada.emit(voz.voiceURI || voz.name);
+  }
+
+  protected formatarVoz(voz: SpeechSynthesisVoice): string {
+    return formatarNomeVoz(voz.name);
+  }
+
+  protected ehVozAtiva(voz: SpeechSynthesisVoice): boolean {
     const ativa = this.vozAtiva();
-    const idx = ativa ? vozes.indexOf(ativa) : -1;
-    const proxima = vozes[(idx + 1) % vozes.length]!;
-    this.vozAlterada.emit(proxima.voiceURI || proxima.name);
+    return Boolean(ativa && (ativa.voiceURI || ativa.name) === (voz.voiceURI || voz.name));
   }
 
   protected acionarColar(): void {
+    this.listaVozesAberta.set(false);
     this.menuPreferenciasAberto.set(false);
     this.menuAberto.set(false);
     this.colar.emit();
   }
 
   protected acionarLimpar(): void {
+    this.listaVozesAberta.set(false);
     this.menuPreferenciasAberto.set(false);
     this.menuAberto.set(false);
     this.limpar.emit();
   }
 
   protected acionarSeletorArquivo(input: HTMLInputElement): void {
+    this.listaVozesAberta.set(false);
     this.menuPreferenciasAberto.set(false);
     this.menuAberto.set(false);
     input.click();
@@ -134,6 +152,7 @@ export class ToolbarComponent {
     }
     this.menuAberto.set(false);
     this.menuPreferenciasAberto.set(false);
+    this.listaVozesAberta.set(false);
   }
 
   protected aoSelecionarImagem(event: Event): void {

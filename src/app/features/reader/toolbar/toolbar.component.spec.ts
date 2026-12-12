@@ -234,6 +234,11 @@ describe('ToolbarComponent', () => {
       fixture.detectChanges();
 
       expect(idiomasSelecionados).toEqual(['en-US']);
+      expect(settingsDrawer.classList.contains('is-open')).toBe(true);
+      expect(drawer.classList.contains('is-open')).toBe(true);
+
+      document.body.click();
+      fixture.detectChanges();
       expect(settingsDrawer.classList.contains('is-open')).toBe(false);
       expect(drawer.classList.contains('is-open')).toBe(false);
     } finally {
@@ -333,7 +338,7 @@ describe('ToolbarComponent', () => {
     expect(imagens).toEqual([foto]);
   });
 
-  it('deve exibir seletor discreto de voz apenas com 2 ou mais vozes, ciclar e manter zero nós de texto', () => {
+  it('deve exibir seletor discreto de voz apenas com 2 ou mais vozes, expandir lista e manter zero nós de texto', () => {
     const voz1 = {
       name: 'Microsoft Francisca Online (Natural) - Portuguese (Brazil)',
       voiceURI: 'uri-francisca'
@@ -363,15 +368,28 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('vozAtiva', null);
     fixture.detectChanges();
     const btnVoz = fixture.nativeElement.querySelector('#btn-voice') as HTMLButtonElement;
+    const voiceDrawer = fixture.nativeElement.querySelector('.voice-drawer') as HTMLElement;
     const semAtivaNome = btnVoz.getAttribute('data-name');
     const semAtivaCount = btnVoz.getAttribute('data-count');
+
     btnVoz.click();
+    fixture.detectChanges();
+    const abertaAposClique = voiceDrawer.classList.contains('is-open');
+    const itensVoz = Array.from(
+      fixture.nativeElement.querySelectorAll('.voice-item')
+    ) as HTMLButtonElement[];
+    itensVoz[0]!.click();
+    itensVoz[1]!.click();
+
+    fixture.componentRef.setInput('vozAtiva', voz2);
+    fixture.detectChanges();
+    const selecionadaSemUri = itensVoz[1]!.classList.contains('is-selected');
 
     fixture.componentRef.setInput('vozAtiva', voz1);
     fixture.detectChanges();
     const nomeComAtiva = btnVoz.getAttribute('data-name');
     const countComAtiva = btnVoz.getAttribute('data-count');
-    btnVoz.click();
+    const selecionadaComUri = itensVoz[0]!.classList.contains('is-selected');
 
     const clone = btnVoz.cloneNode(true) as HTMLElement;
     clone.querySelectorAll('svg').forEach((svg) => svg.remove());
@@ -379,6 +397,12 @@ describe('ToolbarComponent', () => {
     expect(ausenteComUmaVoz).toBeNull();
     expect(semAtivaNome).toBe('');
     expect(semAtivaCount).toBe('1/2');
+    expect(abertaAposClique).toBe(true);
+    expect(itensVoz).toHaveLength(2);
+    expect(itensVoz[0]?.textContent?.trim()).toBe('');
+    expect(itensVoz[0]?.getAttribute('data-name')).toBe('Francisca');
+    expect(selecionadaSemUri).toBe(true);
+    expect(selecionadaComUri).toBe(true);
     expect(nomeComAtiva).toBe('Francisca');
     expect(countComAtiva).toBe('1/2');
     expect(clone.textContent?.trim()).toBe('');
