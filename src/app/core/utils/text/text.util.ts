@@ -1,3 +1,4 @@
+import { ehPontoDeAbreviacao } from '../speech-text/speech-text.util';
 import {
   AppTheme,
   FontSizePreset,
@@ -197,7 +198,10 @@ function extrairIntervalosFrases(paragrafo: string): [number, number][] {
 
   while (i < len) {
     const inicio = i;
-    while (i < len && !PONTUACAO_FIM_FRASE.has(paragrafo[i]!)) {
+    while (
+      i < len &&
+      (!PONTUACAO_FIM_FRASE.has(paragrafo[i]!) || ehPontoDeAbreviacao(paragrafo, i))
+    ) {
       i += 1;
     }
     while (i < len && PONTUACAO_FIM_FRASE.has(paragrafo[i]!)) {
