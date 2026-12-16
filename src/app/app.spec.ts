@@ -202,7 +202,7 @@ function confirmarRecorteAberto(fixture: {
   const cropperDebug = fixture.debugElement.query(By.directive(ImageCropperComponent));
   expect(cropperDebug).not.toBeNull();
   const cropper = cropperDebug.componentInstance as ImageCropperComponent;
-  cropper.confirmado.emit(cropper.imagem());
+  cropper.confirmado.emit(cropper.imagens());
   fixture.detectChanges();
 }
 
@@ -275,7 +275,7 @@ describe('AppComponent', () => {
 
     Object.defineProperty(inputImage, 'files', {
       configurable: true,
-      value: { item: () => new File(['img'], 'page.png', { type: 'image/png' }) }
+      value: [new File(['img'], 'page.png', { type: 'image/png' })]
     });
     inputImage.dispatchEvent(new Event('change'));
     confirmarRecorteAberto(fixture);
@@ -295,7 +295,7 @@ describe('AppComponent', () => {
   });
 
   it('deve tratar paste de texto, paste de imagem via OCR, drop de imagem e tecla Escape', async () => {
-    const { fixture, ocrMock, ocrEmAndamento, speechMock, statusMock, storageMock } =
+    const { fixture, ocrMock, pdfEmAndamento, speechMock, statusMock, storageMock } =
       criarSetupApp();
     const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
     const imagem = new File(['img'], 'print.png', { type: 'image/png' });
@@ -374,11 +374,11 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.querySelector('app-image-cropper')).toBeNull();
     expect(editorEl.textContent).not.toBe('');
 
-    // Bloqueia abertura de recorte quando OCR já está em andamento
-    ocrEmAndamento.set(true);
+    // Bloqueia abertura de recorte quando PDF já está em andamento
+    pdfEmAndamento.set(true);
     document.dispatchEvent(pasteImagem);
-    expect(statusMock.mostrar).toHaveBeenCalledWith('Aguarde o OCR atual terminar…', 2500);
-    ocrEmAndamento.set(false);
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Aguarde a leitura atual terminar…', 2500);
+    pdfEmAndamento.set(false);
 
     ocrMock.extrairTexto.mockResolvedValueOnce('');
     const dragArquivos = new Event('dragover', { cancelable: true }) as DragEvent;
@@ -583,7 +583,7 @@ describe('AppComponent', () => {
 
     Object.defineProperty(inputImage, 'files', {
       configurable: true,
-      value: { item: () => arquivoPrint }
+      value: [arquivoPrint]
     });
     inputImage.dispatchEvent(new Event('change'));
     confirmarRecorteAberto(setupTouch.fixture);
@@ -593,7 +593,7 @@ describe('AppComponent', () => {
 
     Object.defineProperty(inputCamera, 'files', {
       configurable: true,
-      value: { item: () => fotoLivro }
+      value: [fotoLivro]
     });
     inputCamera.dispatchEvent(new Event('change'));
     confirmarRecorteAberto(setupTouch.fixture);
@@ -753,5 +753,153 @@ describe('AppComponent', () => {
     expect(speechMock.definirVoz).toHaveBeenNthCalledWith(1, 'uri-antonio');
     expect(storageMock.salvarVoz).toHaveBeenNthCalledWith(1, 'pt-BR', 'uri-antonio');
     expect(statusMock.mostrar).toHaveBeenCalledWith('Voz: Antonio', 2000);
+  });
+
+  it('deve processar fila sequencial de múltiplas imagens, anexar novas durante OCR e bloquear PDF concorrente', async () => {
+    const { fixture, ocrMock, statusMock, storageMock } = criarSetupApp();
+    const img1 = new File(['p1'], 'pagina1.png', { type: 'image/png' });
+    const img2 = new File(['p2'], 'pagina2.png', { type: 'image/png' });
+    const img3 = new File(['p3'], 'pagina3.png', { type: 'image/png' });
+    const pdf = new File(['%PDF'], 'livro.pdf', { type: 'application/pdf' });
+    const inputImage = fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
+    const dropLote = new Event('drop', { cancelable: true }) as DragEvent;
+    const dropPdf = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropLote, 'dataTransfer', { value: { files: [img1, img2] } });
+    Object.defineProperty(dropPdf, 'dataTransfer', { value: { files: [pdf] } });
+    let liberarPrimeira!: (texto: string) => void;
+    ocrMock.extrairTexto
+      .mockImplementationOnce(
+        (_blob: Blob, aoProgredir?: (msg: string) => void) =>
+          new Promise<string>((resolve) => {
+            aoProgredir?.('Lendo imagem…');
+            liberarPrimeira = resolve;
+          })
+      )
+      .mockImplementationOnce(async (_blob: Blob, aoProgredir?: (msg: string) => void) => {
+        aoProgredir?.('Lendo imagem…');
+        return 'Segunda página.';
+      })
+      .mockImplementationOnce(async (_blob: Blob, aoProgredir?: (msg: string) => void) => {
+        aoProgredir?.('Lendo imagem…');
+        return 'Terceira página.';
+      });
+
+    document.dispatchEvent(dropLote);
+    confirmarRecorteAberto(fixture);
+    await vi.waitFor(() => {
+      if (!liberarPrimeira) throw new Error('Aguardando início da 1ª imagem');
+    });
+    document.dispatchEvent(dropPdf);
+    Object.defineProperty(inputImage, 'files', { configurable: true, value: [img3] });
+    inputImage.dispatchEvent(new Event('change'));
+    confirmarRecorteAberto(fixture);
+    liberarPrimeira('Primeira página.');
+    await vi.waitFor(() => {
+      const concluiu = statusMock.mostrar.mock.calls.some(
+        ([msg]) => msg === 'Texto extraído de 3 imagens'
+      );
+      if (!concluiu) throw new Error('Aguardando conclusão da fila');
+    });
+
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Imagem 1/2 • Lendo imagem…');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Aguarde a leitura atual terminar…', 2500);
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Imagem 2/3 • Lendo imagem…');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Imagem 3/3 • Lendo imagem…');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Texto extraído de 3 imagens', 2500);
+    expect(storageMock.salvarTexto).toHaveBeenLastCalledWith(
+      'Primeira página.\n\nSegunda página.\n\nTerceira página.'
+    );
+  });
+
+  it('deve ignorar confirmação vazia do cropper sem disparar OCR', () => {
+    const { fixture, ocrMock } = criarSetupApp();
+    const img1 = new File(['p1'], 'pagina1.png', { type: 'image/png' });
+    const dropEvento = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropEvento, 'dataTransfer', { value: { files: [img1] } });
+    document.dispatchEvent(dropEvento);
+    fixture.detectChanges();
+    const cropper = fixture.debugElement.query(By.directive(ImageCropperComponent))
+      .componentInstance as ImageCropperComponent;
+
+    cropper.confirmado.emit([]);
+    fixture.detectChanges();
+
+    expect(ocrMock.extrairTexto).not.toHaveBeenCalled();
+  });
+
+  it('deve continuar a fila quando uma imagem falha e informar resumo parcial com erro', async () => {
+    const { fixture, ocrMock, statusMock, storageMock } = criarSetupApp();
+    const img1 = new File(['p1'], 'pagina1.png', { type: 'image/png' });
+    const img2 = new File(['p2'], 'pagina2.png', { type: 'image/png' });
+    const dropLote = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropLote, 'dataTransfer', { value: { files: [img1, img2] } });
+    ocrMock.extrairTexto
+      .mockRejectedValueOnce(new Error('Falha na 1'))
+      .mockResolvedValueOnce('Texto da 2.');
+
+    document.dispatchEvent(dropLote);
+    confirmarRecorteAberto(fixture);
+    await vi.waitFor(() => {
+      if (ocrMock.extrairTexto.mock.calls.length < 2) throw new Error('Aguardando lote');
+    });
+
+    expect(storageMock.salvarTexto).toHaveBeenCalledWith('Texto da 2.');
+    expect(statusMock.mostrar).toHaveBeenCalledWith(
+      'Texto extraído de 1/2 imagens (1 com erro)',
+      3500
+    );
+  });
+
+  it('deve informar resumo parcial quando parte do lote não possui texto', async () => {
+    const { fixture, ocrMock, statusMock } = criarSetupApp();
+    const img1 = new File(['p1'], 'pagina1.png', { type: 'image/png' });
+    const img2 = new File(['p2'], 'pagina2.png', { type: 'image/png' });
+    const dropLote = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropLote, 'dataTransfer', { value: { files: [img1, img2] } });
+    ocrMock.extrairTexto.mockResolvedValueOnce('').mockResolvedValueOnce('Só esta tinha texto.');
+
+    document.dispatchEvent(dropLote);
+    confirmarRecorteAberto(fixture);
+    await vi.waitFor(() => {
+      if (ocrMock.extrairTexto.mock.calls.length < 2) throw new Error('Aguardando lote');
+    });
+
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Texto extraído de 1/2 imagens', 2500);
+  });
+
+  it('deve informar erro geral quando todas as imagens do lote falham', async () => {
+    const { fixture, ocrMock, statusMock } = criarSetupApp();
+    const img1 = new File(['p1'], 'pagina1.png', { type: 'image/png' });
+    const img2 = new File(['p2'], 'pagina2.png', { type: 'image/png' });
+    const dropLote = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropLote, 'dataTransfer', { value: { files: [img1, img2] } });
+    ocrMock.extrairTexto
+      .mockRejectedValueOnce(new Error('Erro A'))
+      .mockRejectedValueOnce(new Error('Erro B'));
+
+    document.dispatchEvent(dropLote);
+    confirmarRecorteAberto(fixture);
+    await vi.waitFor(() => {
+      if (ocrMock.extrairTexto.mock.calls.length < 2) throw new Error('Aguardando lote');
+    });
+
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Não foi possível ler as imagens', 3500);
+  });
+
+  it('deve informar ausência de texto quando nenhuma imagem do lote retorna conteúdo', async () => {
+    const { fixture, ocrMock, statusMock } = criarSetupApp();
+    const img1 = new File(['p1'], 'pagina1.png', { type: 'image/png' });
+    const img2 = new File(['p2'], 'pagina2.png', { type: 'image/png' });
+    const dropLote = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropLote, 'dataTransfer', { value: { files: [img1, img2] } });
+    ocrMock.extrairTexto.mockResolvedValueOnce('').mockResolvedValueOnce('   ');
+
+    document.dispatchEvent(dropLote);
+    confirmarRecorteAberto(fixture);
+    await vi.waitFor(() => {
+      if (ocrMock.extrairTexto.mock.calls.length < 2) throw new Error('Aguardando lote');
+    });
+
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Nenhum texto encontrado nas imagens', 2500);
   });
 });

@@ -245,11 +245,12 @@
     id="input-image"
     type="file"
     accept="image/*,application/pdf,.pdf"
+    multiple
     class="is-hidden"
     aria-label="Selecionar imagem ou PDF"
     aria-hidden="true"
     tabindex="-1"
-    (change)="aoSelecionarImagem($event)"
+    (change)="aoSelecionarArquivos($event)"
   />
 
   <input
@@ -262,6 +263,6 @@
     aria-label="Tirar foto com a câmera"
     aria-hidden="true"
     tabindex="-1"
-    (change)="aoSelecionarImagem($event)"
+    (change)="aoSelecionarArquivos($event)"
   />
 </div>

@@ -72,11 +72,16 @@ export class AppComponent implements AfterViewInit {
   protected readonly texto = signal('');
   protected readonly tema = signal<AppTheme>('dark');
   protected readonly tamanhoFonte = signal<FontSizePreset>(TAMANHO_FONTE_PADRAO);
-  protected readonly imagemPendente = signal<Blob | null>(null);
+  protected readonly imagensPendentes = signal<readonly Blob[]>([]);
   protected readonly pdfPendente = signal<PdfInfo | null>(null);
   protected readonly estatisticas = computed(
     () => calcularEstatisticas(this.texto(), this.speech.velocidade()).textoFormatado
   );
+
+  private readonly filaOcr: Blob[] = [];
+  private processandoFilaOcr = false;
+  private totalLoteOcr = 0;
+  private processadasLoteOcr = 0;
 
   ngAfterViewInit(): void {
     const velocidadeSalva = this.storage.carregarVelocidade();
@@ -169,21 +174,26 @@ export class AppComponent implements AfterViewInit {
     this.editor().limpar();
   }
 
-  protected aoReceberImagem(arquivo: File): void {
-    if (ehArquivoPdf(arquivo)) {
-      void this.abrirPdf(arquivo);
+  protected aoReceberArquivos(arquivos: readonly File[]): void {
+    const imagens = arquivos.filter((item) => item.type.startsWith('image/'));
+    if (imagens.length > 0) {
+      this.abrirRecorteImagens(imagens);
       return;
     }
-    this.abrirRecorteImagem(arquivo);
+
+    const arquivoPdf = arquivos.find((item) => ehArquivoPdf(item));
+    if (arquivoPdf) {
+      void this.abrirPdf(arquivoPdf);
+    }
   }
 
-  protected aoConfirmarRecorte(blob: Blob): void {
-    this.imagemPendente.set(null);
-    void this.processarImagemOcr(blob);
+  protected aoConfirmarRecorte(blobs: readonly Blob[]): void {
+    this.imagensPendentes.set([]);
+    this.enfileirarImagensOcr(blobs);
   }
 
   protected aoCancelarRecorte(): void {
-    this.imagemPendente.set(null);
+    this.imagensPendentes.set([]);
   }
 
   protected aoConfirmarPdf(arquivo: File, intervalo: PdfPageRange): void {
@@ -196,7 +206,7 @@ export class AppComponent implements AfterViewInit {
   }
 
   protected aoPressionarTecla(event: KeyboardEvent): void {
-    if (this.imagemPendente() || this.pdfPendente()) return;
+    if (this.imagensPendentes().length > 0 || this.pdfPendente()) return;
 
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       event.preventDefault();
@@ -237,14 +247,9 @@ export class AppComponent implements AfterViewInit {
     if (!dt || dt.files.length === 0) return;
 
     event.preventDefault();
-    if (this.imagemPendente() || this.pdfPendente()) return;
+    if (this.imagensPendentes().length > 0 || this.pdfPendente()) return;
 
-    const arquivo = Array.from(dt.files).find(
-      (item) => item.type.startsWith('image/') || ehArquivoPdf(item)
-    );
-    if (arquivo) {
-      this.aoReceberImagem(arquivo);
-    }
+    this.aoReceberArquivos(Array.from(dt.files));
   }
 
   protected aoColarDocumento(event: ClipboardEvent): void {
@@ -271,7 +276,7 @@ export class AppComponent implements AfterViewInit {
 
     if (arquivoImagem) {
       event.preventDefault();
-      this.abrirRecorteImagem(arquivoImagem);
+      this.abrirRecorteImagens([arquivoImagem]);
     }
   }
 
@@ -294,7 +299,7 @@ export class AppComponent implements AfterViewInit {
           const tipoImagem = item.types.find((tipo) => tipo.startsWith('image/'));
           if (tipoImagem) {
             const blob = await item.getType(tipoImagem);
-            this.abrirRecorteImagem(blob);
+            this.abrirRecorteImagens([blob]);
             return;
           }
         }
@@ -342,16 +347,16 @@ export class AppComponent implements AfterViewInit {
     );
   }
 
-  private abrirRecorteImagem(blob: Blob): void {
-    if (this.ocr.emAndamento() || this.pdf.emAndamento()) {
-      this.status.mostrar('Aguarde o OCR atual terminar…', 2500);
+  private abrirRecorteImagens(blobs: readonly Blob[]): void {
+    if (this.pdf.emAndamento()) {
+      this.status.mostrar('Aguarde a leitura atual terminar…', 2500);
       return;
     }
-    this.imagemPendente.set(blob);
+    this.imagensPendentes.set(blobs);
   }
 
   private async abrirPdf(arquivo: File): Promise<void> {
-    if (this.ocr.emAndamento() || this.pdf.emAndamento()) {
+    if (this.processandoFilaOcr || this.ocr.emAndamento() || this.pdf.emAndamento()) {
       this.status.mostrar('Aguarde a leitura atual terminar…', 2500);
       return;
     }
@@ -389,20 +394,81 @@ export class AppComponent implements AfterViewInit {
     }
   }
 
-  private async processarImagemOcr(blob: Blob): Promise<void> {
+  private enfileirarImagensOcr(blobs: readonly Blob[]): void {
+    if (blobs.length === 0) return;
+
+    this.filaOcr.push(...blobs);
+    this.totalLoteOcr += blobs.length;
+    if (!this.processandoFilaOcr) {
+      void this.drenarFilaOcr();
+    }
+  }
+
+  private async drenarFilaOcr(): Promise<void> {
+    this.processandoFilaOcr = true;
+    let extraidas = 0;
+    let falhas = 0;
+    let ultimoErro = '';
+
     try {
-      const bruto = await this.ocr.extrairTexto(blob, (msg) => this.status.mostrar(msg));
-      const limpo = tratarTexto(bruto);
-      if (limpo) {
-        this.editor().inserirTexto(limpo);
+      while (this.filaOcr.length > 0) {
+        const blob = this.filaOcr.shift()!;
+        this.processadasLoteOcr += 1;
+        const indiceAtual = this.processadasLoteOcr;
+
+        try {
+          const bruto = await this.ocr.extrairTexto(blob, (msg) => {
+            const textoStatus =
+              this.totalLoteOcr > 1 ? `Imagem ${indiceAtual}/${this.totalLoteOcr} • ${msg}` : msg;
+            this.status.mostrar(textoStatus);
+          });
+          const limpo = tratarTexto(bruto);
+          if (limpo) {
+            this.editor().inserirTexto(limpo);
+            extraidas += 1;
+          }
+        } catch (erro: unknown) {
+          falhas += 1;
+          ultimoErro =
+            erro instanceof Error && erro.message ? erro.message : 'Erro ao ler a imagem.';
+        }
+      }
+
+      this.exibirResumoLoteOcr(this.totalLoteOcr, extraidas, falhas, ultimoErro);
+    } finally {
+      this.processandoFilaOcr = false;
+      this.totalLoteOcr = 0;
+      this.processadasLoteOcr = 0;
+    }
+  }
+
+  private exibirResumoLoteOcr(
+    total: number,
+    extraidas: number,
+    falhas: number,
+    ultimoErro: string
+  ): void {
+    if (total === 1) {
+      if (falhas > 0) {
+        this.status.mostrar(ultimoErro, 3500);
+      } else if (extraidas > 0) {
         this.status.mostrar('Texto extraído da imagem', 2000);
       } else {
         this.status.mostrar('Nenhum texto encontrado na imagem', 2500);
       }
-    } catch (erro: unknown) {
-      const msg =
-        erro instanceof Error && erro.message ? erro.message : 'Erro ao ler a imagem.';
-      this.status.mostrar(msg, 3500);
+      return;
+    }
+
+    if (extraidas === total) {
+      this.status.mostrar(`Texto extraído de ${total} imagens`, 2500);
+    } else if (extraidas > 0 && falhas > 0) {
+      this.status.mostrar(`Texto extraído de ${extraidas}/${total} imagens (${falhas} com erro)`, 3500);
+    } else if (extraidas > 0) {
+      this.status.mostrar(`Texto extraído de ${extraidas}/${total} imagens`, 2500);
+    } else if (falhas > 0) {
+      this.status.mostrar('Não foi possível ler as imagens', 3500);
+    } else {
+      this.status.mostrar('Nenhum texto encontrado nas imagens', 2500);
     }
   }
 }
