@@ -10,6 +10,7 @@ import {
   PdfPageRange,
   ReadingLanguageCode,
   ReadingSpeed,
+  SharedContent,
   SpeechState,
   TEXTO_BOAS_VINDAS
 } from './core/models/reading.model';
@@ -18,7 +19,7 @@ import { PdfService } from './core/services/pdf/pdf.service';
 import { SpeechService } from './core/services/speech/speech.service';
 import { StatusService } from './core/services/status/status.service';
 import { StorageService } from './core/services/storage/storage.service';
-import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
+import { SHARE_TARGET_CONSUMER_TOKEN, WINDOW_TOKEN } from './core/tokens/browser.tokens';
 import { ImageCropperComponent } from './features/reader/image-cropper/image-cropper.component';
 import { PdfRangeComponent } from './features/reader/pdf-range/pdf-range.component';
 
@@ -33,6 +34,8 @@ function criarSetupApp(opcoes?: {
   clipboard?: Partial<Clipboard>;
   ehTouch?: boolean;
   userAgent?: string;
+  search?: string;
+  compartilhado?: SharedContent | null;
 }) {
   const storageMock = {
     carregarTexto: vi.fn(() => opcoes?.textoSalvo ?? ''),
@@ -130,8 +133,18 @@ function criarSetupApp(opcoes?: {
 
   const metaTemaMock = { setAttribute: vi.fn() };
   const styleSetProperty = vi.fn();
+  const replaceStateMock = vi.fn();
+  const shareConsumerMock = vi.fn(async () => opcoes?.compartilhado ?? null);
   const winMock = {
     getSelection: () => window.getSelection(),
+    location: {
+      pathname: '/audile/',
+      search: opcoes?.search ?? '',
+      hash: ''
+    },
+    history: {
+      replaceState: replaceStateMock
+    },
     URL: {
       createObjectURL: vi.fn(() => 'blob:app-spec'),
       revokeObjectURL: vi.fn()
@@ -168,7 +181,8 @@ function criarSetupApp(opcoes?: {
       { provide: OcrService, useValue: ocrMock },
       { provide: PdfService, useValue: pdfMock },
       { provide: StatusService, useValue: statusMock },
-      { provide: WINDOW_TOKEN, useValue: winMock }
+      { provide: WINDOW_TOKEN, useValue: winMock },
+      { provide: SHARE_TARGET_CONSUMER_TOKEN, useValue: shareConsumerMock }
     ]
   });
 
@@ -187,6 +201,8 @@ function criarSetupApp(opcoes?: {
     winMock,
     metaTemaMock,
     styleSetProperty,
+    replaceStateMock,
+    shareConsumerMock,
     estadoSignal,
     vozesDisponiveisSignal,
     vozAtivaSignal,
@@ -984,5 +1000,74 @@ describe('AppComponent', () => {
     });
 
     expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao ler o arquivo.', 3500);
+  });
+
+  it('deve abrir recorte ao receber imagem via Web Share Target sem carregar boas-vindas', async () => {
+    const foto = new File(['img'], 'whatsapp.png', { type: 'image/png' });
+
+    const { fixture, replaceStateMock, shareConsumerMock } = criarSetupApp({
+      primeiraVisita: true,
+      search: '?shared=1',
+      compartilhado: { texto: '', arquivos: [foto] }
+    });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      if (!fixture.debugElement.query(By.directive(ImageCropperComponent))) {
+        throw new Error('Aguardando abertura do cropper');
+      }
+    });
+    const cropper = fixture.debugElement.query(By.directive(ImageCropperComponent))
+      .componentInstance as ImageCropperComponent;
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+
+    expect(replaceStateMock).toHaveBeenCalledWith(null, '', '/audile/');
+    expect(shareConsumerMock).toHaveBeenCalledTimes(1);
+    expect(cropper.imagens()).toEqual([foto]);
+    expect(editorEl.textContent).toBe('');
+  });
+
+  it('deve inserir texto limpo no editor ao receber texto via Web Share Target', async () => {
+    const { statusMock, storageMock, replaceStateMock } = criarSetupApp({
+      primeiraVisita: true,
+      search: '?shared=1',
+      compartilhado: { texto: 'Trecho com pa-\nlavra compartilhada.', arquivos: [] }
+    });
+
+    await vi.waitFor(() => {
+      const avisou = statusMock.mostrar.mock.calls.some(
+        ([msg]) => msg === 'Texto recebido via Compartilhar'
+      );
+      if (!avisou) throw new Error('Aguardando texto compartilhado');
+    });
+
+    expect(replaceStateMock).toHaveBeenCalledWith(null, '', '/audile/');
+    expect(storageMock.salvarTexto).toHaveBeenCalledWith('Trecho com palavra compartilhada.');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Texto recebido via Compartilhar', 2000);
+  });
+
+  it('deve ignorar compartilhamento ausente ou vazio sem alterar o editor', async () => {
+    const setupNulo = criarSetupApp({
+      search: '?shared=1',
+      compartilhado: null
+    });
+    await vi.waitFor(() => {
+      if (setupNulo.shareConsumerMock.mock.calls.length === 0) {
+        throw new Error('Aguardando consumo nulo');
+      }
+    });
+    TestBed.resetTestingModule();
+    const setupVazio = criarSetupApp({
+      search: '?shared=1',
+      compartilhado: { texto: '   ', arquivos: [] }
+    });
+    await vi.waitFor(() => {
+      if (setupVazio.shareConsumerMock.mock.calls.length === 0) {
+        throw new Error('Aguardando consumo vazio');
+      }
+    });
+
+    expect(setupNulo.storageMock.salvarTexto).not.toHaveBeenCalled();
+    expect(setupVazio.storageMock.salvarTexto).not.toHaveBeenCalled();
+    expect(setupVazio.statusMock.mostrar).not.toHaveBeenCalled();
   });
 });
