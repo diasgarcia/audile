@@ -1,7 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { OnnxRuntimeApi } from '../models/reading.model';
-import { ORT_WASM_CDN_PATH, PADDLE_OCR_CACHE_NAME } from '../utils/paddle-ocr/paddle-ocr.util';
+import {
+  calcularSha256Hex,
+  ORT_WASM_CDN_PATH,
+  PADDLE_ASSET_SHA256,
+  PADDLE_DET_MODEL_URL,
+  PADDLE_DICT_URL,
+  PADDLE_MODEL_REVISION,
+  PADDLE_OCR_CACHE_NAME,
+  PADDLE_REC_MODEL_URL
+} from '../utils/paddle-ocr/paddle-ocr.util';
 import {
   buscarAssetOcrComCache,
   criarWorkerOcrPadrao,
@@ -282,6 +291,119 @@ describe('browser.tokens', () => {
       expect(viaGlobalCaches).toBe(bytesCache);
     } finally {
       (globalThis as { caches?: CacheStorage }).caches = cachesOriginal;
+    }
+  });
+
+  it('deve fixar commit SHA nas URLs dos modelos PaddleOCR com tabela SHA-256 correspondente', () => {
+    const urls = [PADDLE_DET_MODEL_URL, PADDLE_REC_MODEL_URL, PADDLE_DICT_URL];
+
+    const contemCommitFixo = urls.every((url) => url.includes(`/resolve/${PADDLE_MODEL_REVISION}/`));
+    const contemMain = urls.some((url) => url.includes('/resolve/main/'));
+    const hashes = urls.map((url) => PADDLE_ASSET_SHA256[url]);
+
+    expect(contemCommitFixo).toBe(true);
+    expect(contemMain).toBe(false);
+    expect(hashes.every((hash) => typeof hash === 'string' && hash.length === 64)).toBe(true);
+  });
+
+  it('deve validar SHA-256 ao baixar modelo conhecido e salvar no cache apenas quando o hash confere', async () => {
+    const bytesValidos = new Uint8Array([1, 2, 3]).buffer;
+    const hashEsperado = PADDLE_ASSET_SHA256[PADDLE_DICT_URL]!;
+    const digestValido = Uint8Array.from(
+      Array.from({ length: 32 }, (_, i) => Number.parseInt(hashEsperado.slice(i * 2, i * 2 + 2), 16))
+    ).buffer;
+    const subtleMock = {
+      digest: vi.fn(async () => digestValido)
+    } as unknown as SubtleCrypto;
+    const putSpy = vi.fn(async () => undefined);
+    const cacheMock = {
+      match: vi.fn(async () => undefined),
+      put: putSpy
+    } as unknown as Cache;
+    const cacheStorageMock = { open: vi.fn(async () => cacheMock) } as unknown as CacheStorage;
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      clone: () => ({ cloned: true }) as unknown as Response,
+      arrayBuffer: async () => bytesValidos
+    })) as unknown as typeof fetch;
+
+    const resultado = await buscarAssetOcrComCache(
+      PADDLE_DICT_URL,
+      undefined,
+      fetchMock,
+      cacheStorageMock,
+      subtleMock
+    );
+
+    expect(resultado).toBe(bytesValidos);
+    expect(subtleMock.digest).toHaveBeenCalledWith('SHA-256', bytesValidos);
+    expect(putSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve rejeitar download com SHA-256 divergente sem gravar na Cache API', async () => {
+    const bytesAdulterados = new Uint8Array([9, 9, 9]).buffer;
+    const subtleMock = {
+      digest: vi.fn(async () => new Uint8Array(32).buffer)
+    } as unknown as SubtleCrypto;
+    const putSpy = vi.fn(async () => undefined);
+    const cacheMock = {
+      match: vi.fn(async () => undefined),
+      put: putSpy
+    } as unknown as Cache;
+    const cacheStorageMock = { open: vi.fn(async () => cacheMock) } as unknown as CacheStorage;
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      clone: () => ({ cloned: true }) as unknown as Response,
+      arrayBuffer: async () => bytesAdulterados
+    })) as unknown as typeof fetch;
+
+    const acao = buscarAssetOcrComCache(
+      PADDLE_DET_MODEL_URL,
+      undefined,
+      fetchMock,
+      cacheStorageMock,
+      subtleMock
+    );
+
+    await expect(acao).rejects.toThrow('Falha na verificação de integridade do modelo de OCR.');
+    expect(putSpy).not.toHaveBeenCalled();
+  });
+
+  it('deve aplicar fallback seguro quando crypto.subtle estiver indisponível', async () => {
+    const bytesRede = new Uint8Array([7, 8, 9]).buffer;
+    const putSpy = vi.fn(async () => undefined);
+    const cacheMock = {
+      match: vi.fn(async () => undefined),
+      put: putSpy
+    } as unknown as Cache;
+    const cacheStorageMock = { open: vi.fn(async () => cacheMock) } as unknown as CacheStorage;
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      clone: () => ({ cloned: true }) as unknown as Response,
+      arrayBuffer: async () => bytesRede
+    })) as unknown as typeof fetch;
+    const descriptorOriginal = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    Object.defineProperty(globalThis, 'crypto', { configurable: true, value: undefined });
+
+    try {
+      const hashSemSubtle = await calcularSha256Hex(bytesRede);
+      const bufferSemSubtle = await buscarAssetOcrComCache(
+        PADDLE_REC_MODEL_URL,
+        undefined,
+        fetchMock,
+        cacheStorageMock
+      );
+
+      expect(hashSemSubtle).toBeNull();
+      expect(bufferSemSubtle).toBe(bytesRede);
+      expect(putSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      if (descriptorOriginal) {
+        Object.defineProperty(globalThis, 'crypto', descriptorOriginal);
+      }
     }
   });
 });
