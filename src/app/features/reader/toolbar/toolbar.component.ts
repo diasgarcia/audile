@@ -55,7 +55,7 @@ export class ToolbarComponent {
   readonly alternarTema = output<void>();
   readonly tamanhoFonteAlterado = output<FontSizePreset>();
   readonly colar = output<void>();
-  readonly imagemSelecionada = output<File>();
+  readonly arquivosSelecionados = output<readonly File[]>();
   readonly limpar = output<void>();
 
   protected readonly idiomas = IDIOMAS_LEITURA;
@@ -155,11 +155,11 @@ export class ToolbarComponent {
     this.listaVozesAberta.set(false);
   }
 
-  protected aoSelecionarImagem(event: Event): void {
+  protected aoSelecionarArquivos(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const arquivo = input.files!.item(0);
-    if (arquivo) {
-      this.imagemSelecionada.emit(arquivo);
+    const arquivos = input.files ? Array.from(input.files) : [];
+    if (arquivos.length > 0) {
+      this.arquivosSelecionados.emit(arquivos);
     }
     input.value = '';
   }

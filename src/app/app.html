@@ -30,13 +30,13 @@
   (alternarTema)="aoAlternarTema()"
   (tamanhoFonteAlterado)="aoAlterarTamanhoFonte($event)"
   (colar)="colarViaBotao()"
-  (imagemSelecionada)="aoReceberImagem($event)"
+  (arquivosSelecionados)="aoReceberArquivos($event)"
   (limpar)="limparTudo()"
 />
 
-@if (imagemPendente(); as blob) {
+@if (imagensPendentes().length > 0) {
   <app-image-cropper
-    [imagem]="blob"
+    [imagens]="imagensPendentes()"
     (confirmado)="aoConfirmarRecorte($event)"
     (cancelado)="aoCancelarRecorte()"
   />

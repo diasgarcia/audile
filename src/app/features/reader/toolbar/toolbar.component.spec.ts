@@ -246,15 +246,15 @@ describe('ToolbarComponent', () => {
     }
   });
 
-  it('deve abrir seletor ao clicar no botão de imagem e recolher sanfona emitindo imagemSelecionada', () => {
+  it('deve abrir seletor múltiplo ao clicar no botão de imagem e recolher sanfona emitindo arquivosSelecionados', () => {
     TestBed.configureTestingModule({
       imports: [ToolbarComponent],
       providers: [provideZonelessChangeDetection()]
     });
     const fixture = TestBed.createComponent(ToolbarComponent);
     const comp = fixture.componentInstance;
-    const imagens: File[] = [];
-    comp.imagemSelecionada.subscribe((arquivo) => imagens.push(arquivo));
+    const lotes: (readonly File[])[] = [];
+    comp.arquivosSelecionados.subscribe((arquivos) => lotes.push(arquivos));
     fixture.componentRef.setInput('speechSuportado', true);
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
@@ -263,35 +263,31 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', false);
     fixture.detectChanges();
-
     (fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement).click();
     fixture.detectChanges();
     const btnImage = fixture.nativeElement.querySelector('#btn-image') as HTMLButtonElement;
     const inputImage = fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
     const drawer = fixture.nativeElement.querySelector('.toolbar-drawer') as HTMLElement;
     const clickSpy = vi.spyOn(inputImage, 'click');
-    const arquivo = new File(['png'], 'print.png', { type: 'image/png' });
-
-    expect(fixture.nativeElement.querySelector('#btn-camera')).toBeNull();
+    const arquivo1 = new File(['png1'], 'print1.png', { type: 'image/png' });
+    const arquivo2 = new File(['png2'], 'print2.png', { type: 'image/png' });
 
     btnImage.click();
     fixture.detectChanges();
+    const drawerAbertoAposClique = drawer.classList.contains('is-open');
+
+    Object.defineProperty(inputImage, 'files', { configurable: true, value: null });
+    inputImage.dispatchEvent(new Event('change'));
+    Object.defineProperty(inputImage, 'files', { configurable: true, value: [] });
+    inputImage.dispatchEvent(new Event('change'));
+    Object.defineProperty(inputImage, 'files', { configurable: true, value: [arquivo1, arquivo2] });
+    inputImage.dispatchEvent(new Event('change'));
+
+    expect(fixture.nativeElement.querySelector('#btn-camera')).toBeNull();
+    expect(inputImage.multiple).toBe(true);
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(drawer.classList.contains('is-open')).toBe(false);
-
-    Object.defineProperty(inputImage, 'files', {
-      configurable: true,
-      value: { item: () => null }
-    });
-    inputImage.dispatchEvent(new Event('change'));
-    expect(imagens).toEqual([]);
-
-    Object.defineProperty(inputImage, 'files', {
-      configurable: true,
-      value: { item: () => arquivo }
-    });
-    inputImage.dispatchEvent(new Event('change'));
-    expect(imagens).toEqual([arquivo]);
+    expect(drawerAbertoAposClique).toBe(false);
+    expect(lotes).toEqual([[arquivo1, arquivo2]]);
   });
 
   it('deve exibir botão de câmera na sanfona quando mostrarCamera for true sem nós de texto no DOM', () => {
@@ -301,8 +297,8 @@ describe('ToolbarComponent', () => {
     });
     const fixture = TestBed.createComponent(ToolbarComponent);
     const comp = fixture.componentInstance;
-    const imagens: File[] = [];
-    comp.imagemSelecionada.subscribe((arquivo) => imagens.push(arquivo));
+    const lotes: (readonly File[])[] = [];
+    comp.arquivosSelecionados.subscribe((arquivos) => lotes.push(arquivos));
     fixture.componentRef.setInput('speechSuportado', true);
     fixture.componentRef.setInput('estadoLeitura', 'idle');
     fixture.componentRef.setInput('velocidade', 1);
@@ -311,7 +307,6 @@ describe('ToolbarComponent', () => {
     fixture.componentRef.setInput('tamanhoFonte', 'md');
     fixture.componentRef.setInput('mostrarCamera', true);
     fixture.detectChanges();
-
     (fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement).click();
     fixture.detectChanges();
     const btnCamera = fixture.nativeElement.querySelector('#btn-camera') as HTMLButtonElement;
@@ -319,23 +314,20 @@ describe('ToolbarComponent', () => {
     const drawer = fixture.nativeElement.querySelector('.toolbar-drawer') as HTMLElement;
     const clickSpy = vi.spyOn(inputCamera, 'click');
     const foto = new File(['jpg'], 'livro.jpg', { type: 'image/jpeg' });
-
     const clone = btnCamera.cloneNode(true) as HTMLElement;
     clone.querySelectorAll('svg').forEach((svg) => svg.remove());
-    expect(clone.textContent?.trim()).toBe('');
-    expect(inputCamera.getAttribute('capture')).toBe('environment');
 
     btnCamera.click();
     fixture.detectChanges();
+    Object.defineProperty(inputCamera, 'files', { configurable: true, value: [foto] });
+    inputCamera.dispatchEvent(new Event('change'));
+
+    expect(clone.textContent?.trim()).toBe('');
+    expect(inputCamera.getAttribute('capture')).toBe('environment');
+    expect(inputCamera.multiple).toBe(false);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(drawer.classList.contains('is-open')).toBe(false);
-
-    Object.defineProperty(inputCamera, 'files', {
-      configurable: true,
-      value: { item: () => foto }
-    });
-    inputCamera.dispatchEvent(new Event('change'));
-    expect(imagens).toEqual([foto]);
+    expect(lotes).toEqual([[foto]]);
   });
 
   it('deve exibir seletor discreto de voz apenas com 2 ou mais vozes, expandir lista e manter zero nós de texto', () => {
