@@ -61,6 +61,110 @@ export function obterConfigIdioma(codigo: ReadingLanguageCode): ReadingLanguage 
   return IDIOMAS_LEITURA.find((item) => item.codigo === codigo)!;
 }
 
+export function ehArquivoMarkdown(arquivo: File): boolean {
+  const tipo = arquivo.type.toLowerCase();
+  const nome = arquivo.name.toLowerCase();
+  return tipo === 'text/markdown' || tipo === 'text/x-markdown' || nome.endsWith('.md');
+}
+
+export function ehArquivoTexto(arquivo: File): boolean {
+  const tipo = arquivo.type.toLowerCase();
+  const nome = arquivo.name.toLowerCase();
+  return ehArquivoMarkdown(arquivo) || tipo === 'text/plain' || nome.endsWith('.txt');
+}
+
+export function lerTextoArquivo(arquivo: File): Promise<string> {
+  if (typeof arquivo.text === 'function') {
+    return arquivo.text();
+  }
+
+  return new Promise<string>((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolve(leitor.result as string);
+    leitor.onerror = () => reject(new Error('Erro ao ler o arquivo.'));
+    leitor.readAsText(arquivo);
+  });
+}
+
+function ehLinhaHorizontalMarkdown(linhaTrim: string): boolean {
+  const compacta = linhaTrim.replaceAll(' ', '');
+  return (
+    compacta.length >= 3 &&
+    (compacta === '-'.repeat(compacta.length) ||
+      compacta === '*'.repeat(compacta.length) ||
+      compacta === '_'.repeat(compacta.length))
+  );
+}
+
+function substituirLinksMarkdown(linha: string): string {
+  let resultado = '';
+  let i = 0;
+
+  while (i < linha.length) {
+    const ehImagem = linha[i] === '!' && linha[i + 1] === '[';
+    const inicioColchete = ehImagem ? i + 1 : i;
+
+    if (linha[inicioColchete] === '[') {
+      const fimTexto = linha.indexOf(']', inicioColchete + 1);
+      if (fimTexto > inicioColchete && linha[fimTexto + 1] === '(') {
+        const fimUrl = linha.indexOf(')', fimTexto + 2);
+        if (fimUrl > fimTexto + 1) {
+          resultado += linha.slice(inicioColchete + 1, fimTexto);
+          i = fimUrl + 1;
+          continue;
+        }
+      }
+    }
+
+    resultado += linha[i]!;
+    i += 1;
+  }
+
+  return resultado;
+}
+
+/**
+ * Remove marcações básicas de Markdown (títulos, negrito/itálico, links, listas,
+ * citações e cercas de código) antes de enviar o conteúdo para `tratarTexto`.
+ */
+export function limparMarkdown(bruto: string): string {
+  const linhas = bruto.replace(/\r\n?/g, '\n').split('\n');
+  const saida: string[] = [];
+
+  for (const linhaOriginal of linhas) {
+    const semEspacos = linhaOriginal.trim();
+    if (
+      semEspacos.startsWith('```') ||
+      semEspacos.startsWith('~~~') ||
+      ehLinhaHorizontalMarkdown(semEspacos)
+    ) {
+      saida.push('');
+      continue;
+    }
+
+    let linha = linhaOriginal.trimStart();
+    while (linha.startsWith('>')) {
+      linha = linha.slice(1).trimStart();
+    }
+
+    const ehTitulo = /^#{1,6}\s+/.test(linha);
+    linha = linha.replace(/^#{1,6}\s+/, '').replace(/^[-*+]\s+/, '');
+    linha = substituirLinksMarkdown(linha)
+      .replaceAll('`', '')
+      .replaceAll('**', '')
+      .replaceAll('__', '')
+      .replaceAll('~~', '')
+      .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s.,!?;:)\]]|$)/g, '$1$2');
+
+    saida.push(linha);
+    if (ehTitulo) {
+      saida.push('');
+    }
+  }
+
+  return saida.join('\n');
+}
+
 /**
  * Limpa ruídos comuns de OCR/PDF preservando quebras de parágrafo naturais.
  */
