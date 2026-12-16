@@ -27,6 +27,7 @@ import {
   ONNX_RUNTIME_LOADER_TOKEN,
   PDF_JS_LOADER_TOKEN,
   resolverModuloOnnxRuntime,
+  SHARE_TARGET_CONSUMER_TOKEN,
   SPEECH_SYNTHESIS_TOKEN,
   WAKE_LOCK_TOKEN,
   WINDOW_TOKEN
@@ -54,6 +55,7 @@ describe('browser.tokens', () => {
     const timeout = TestBed.inject(OCR_IDLE_TIMEOUT_MS);
     const preprocessor = TestBed.inject(IMAGE_PREPROCESSOR_TOKEN);
     const pdfLoader = TestBed.inject(PDF_JS_LOADER_TOKEN);
+    const shareConsumer = TestBed.inject(SHARE_TARGET_CONSUMER_TOKEN);
 
     expect(win).toBe(window);
     expect(storage).toBe(window.localStorage);
@@ -65,6 +67,7 @@ describe('browser.tokens', () => {
     expect(timeout).toBe(OCR_IDLE_TIMEOUT_DEFAULT_MS);
     expect(typeof preprocessor).toBe('function');
     expect(typeof pdfLoader).toBe('function');
+    expect(typeof shareConsumer).toBe('function');
   });
 
   it('deve tratar acesso bloqueado ao localStorage e presença/ausência de speechSynthesis', () => {
@@ -100,6 +103,7 @@ describe('browser.tokens', () => {
     const fetcher = TestBed.inject(OCR_ASSET_FETCHER_TOKEN);
     const preprocessor = TestBed.inject(IMAGE_PREPROCESSOR_TOKEN);
     const pdfLoader = TestBed.inject(PDF_JS_LOADER_TOKEN);
+    const shareConsumer = TestBed.inject(SHARE_TARGET_CONSUMER_TOKEN);
     const createBitmapOriginal = window.createImageBitmap;
     const fetchOriginal = globalThis.fetch;
 
@@ -119,6 +123,7 @@ describe('browser.tokens', () => {
       const ort = await loader();
       const pdfjs = await pdfLoader();
       const buffer = await fetcher('https://example.com/model.onnx');
+      const compartilhado = await shareConsumer();
 
       expect(typeof ort.InferenceSession.create).toBe('function');
       expect(typeof ort.Tensor).toBe('function');
@@ -127,6 +132,7 @@ describe('browser.tokens', () => {
       expect(typeof pdfjs.getDocument).toBe('function');
       expect(pdfjs.GlobalWorkerOptions.workerSrc).toMatch(/assets\/pdf\.worker\.min\.mjs$/);
       expect(new Uint8Array(buffer)).toEqual(new Uint8Array([1, 2, 3]));
+      expect(compartilhado).toBeNull();
       await expect(preprocessor(new Blob(['x']))).rejects.toThrow('Dimensões inválidas da imagem.');
     } finally {
       window.createImageBitmap = createBitmapOriginal;

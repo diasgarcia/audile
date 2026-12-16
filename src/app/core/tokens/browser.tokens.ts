@@ -8,6 +8,7 @@ import {
   OnnxRuntimeLoader,
   PdfJsApi,
   PdfJsLoader,
+  ShareTargetConsumer,
   WakeLockApi
 } from '../models/reading.model';
 import { preprocessarImagemParaOcr } from '../utils/image-preprocessor/image-preprocessor.util';
@@ -17,6 +18,7 @@ import {
   ModuloOnnxRuntime,
   resolverModuloOnnxRuntime
 } from '../utils/paddle-ocr/paddle-ocr.util';
+import { consumirCompartilhamentoPendente } from '../utils/share-target/share-target.util';
 
 export { buscarAssetOcrComCache, importarOnnxRuntime, resolverModuloOnnxRuntime };
 export type { ModuloOnnxRuntime };
@@ -120,3 +122,11 @@ export const PDF_JS_LOADER_TOKEN = new InjectionToken<PdfJsLoader>('PDF_JS_LOADE
   providedIn: 'root',
   factory: () => () => importarPdfJs()
 });
+
+export const SHARE_TARGET_CONSUMER_TOKEN = new InjectionToken<ShareTargetConsumer>(
+  'SHARE_TARGET_CONSUMER_TOKEN',
+  {
+    providedIn: 'root',
+    factory: () => () => consumirCompartilhamentoPendente()
+  }
+);

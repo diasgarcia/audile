@@ -27,7 +27,8 @@ import {
 import { SpeechService } from './core/services/speech/speech.service';
 import { StatusService } from './core/services/status/status.service';
 import { StorageService } from './core/services/storage/storage.service';
-import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
+import { SHARE_TARGET_CONSUMER_TOKEN, WINDOW_TOKEN } from './core/tokens/browser.tokens';
+import { limparParametroCompartilhamento } from './core/utils/share-target/share-target.util';
 import {
   calcularEstatisticas,
   ehArquivoMarkdown,
@@ -70,6 +71,7 @@ export class AppComponent implements AfterViewInit {
   protected readonly speech = inject(SpeechService);
   private readonly ocr = inject(OcrService);
   private readonly pdf = inject(PdfService);
+  private readonly consumirCompartilhamento = inject(SHARE_TARGET_CONSUMER_TOKEN);
 
   private readonly editor = viewChild.required<EditorComponent>('editor');
   protected readonly ehAndroid = /android/i.test(this.win.navigator.userAgent);
@@ -103,15 +105,19 @@ export class AppComponent implements AfterViewInit {
     this.aplicarTema(this.storage.carregarTema(temaPadrao));
     this.aplicarTamanhoFonte(this.storage.carregarTamanhoFonte());
 
+    const temCompartilhamento = limparParametroCompartilhamento(this.win);
     const textoSalvo = this.storage.carregarTexto();
     const textoInicial =
-      textoSalvo || (this.storage.ehPrimeiraVisita() ? TEXTO_BOAS_VINDAS : '');
+      textoSalvo || (!temCompartilhamento && this.storage.ehPrimeiraVisita() ? TEXTO_BOAS_VINDAS : '');
     if (textoInicial) {
       this.texto.set(textoInicial);
       this.editor().definirTexto(textoInicial);
     }
 
     this.editor().focar();
+    if (temCompartilhamento) {
+      void this.receberCompartilhamento();
+    }
   }
 
   protected aoAlterarTexto(novoTexto: string): void {
@@ -355,6 +361,24 @@ export class AppComponent implements AfterViewInit {
       '--editor-font-size',
       FONT_SIZE_PX[tamanho]
     );
+  }
+
+  private async receberCompartilhamento(): Promise<void> {
+    const dados = await this.consumirCompartilhamento();
+    if (!dados) {
+      return;
+    }
+
+    if (dados.arquivos.length > 0) {
+      this.aoReceberArquivos(dados.arquivos);
+      return;
+    }
+
+    const limpo = tratarTexto(dados.texto);
+    if (limpo) {
+      this.editor().inserirTexto(limpo);
+      this.status.mostrar('Texto recebido via Compartilhar', 2000);
+    }
   }
 
   private async importarArquivosTexto(arquivos: readonly File[]): Promise<void> {

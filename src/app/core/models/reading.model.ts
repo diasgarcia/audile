@@ -233,3 +233,10 @@ export interface PdfPageRange {
   readonly inicio: number;
   readonly fim: number;
 }
+
+export interface SharedContent {
+  readonly texto: string;
+  readonly arquivos: readonly File[];
+}
+
+export type ShareTargetConsumer = () => Promise<SharedContent | null>;
