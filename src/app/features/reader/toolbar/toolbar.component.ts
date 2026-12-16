@@ -56,6 +56,7 @@ export class ToolbarComponent {
   readonly tamanhoFonteAlterado = output<FontSizePreset>();
   readonly colar = output<void>();
   readonly arquivosSelecionados = output<readonly File[]>();
+  readonly compartilhar = output<void>();
   readonly limpar = output<void>();
 
   protected readonly idiomas = IDIOMAS_LEITURA;
@@ -130,6 +131,13 @@ export class ToolbarComponent {
     this.menuPreferenciasAberto.set(false);
     this.menuAberto.set(false);
     this.colar.emit();
+  }
+
+  protected acionarCompartilhar(): void {
+    this.listaVozesAberta.set(false);
+    this.menuPreferenciasAberto.set(false);
+    this.menuAberto.set(false);
+    this.compartilhar.emit();
   }
 
   protected acionarLimpar(): void {

@@ -20,6 +20,7 @@ import { SpeechService } from './core/services/speech/speech.service';
 import { StatusService } from './core/services/status/status.service';
 import { StorageService } from './core/services/storage/storage.service';
 import { SHARE_TARGET_CONSUMER_TOKEN, WINDOW_TOKEN } from './core/tokens/browser.tokens';
+import { criarLinkCompartilhavel } from './core/utils/share-link/share-link.util';
 import { ImageCropperComponent } from './features/reader/image-cropper/image-cropper.component';
 import { PdfRangeComponent } from './features/reader/pdf-range/pdf-range.component';
 
@@ -35,6 +36,8 @@ function criarSetupApp(opcoes?: {
   ehTouch?: boolean;
   userAgent?: string;
   search?: string;
+  hash?: string;
+  share?: (data: unknown) => Promise<void>;
   compartilhado?: SharedContent | null;
 }) {
   const storageMock = {
@@ -138,9 +141,10 @@ function criarSetupApp(opcoes?: {
   const winMock = {
     getSelection: () => window.getSelection(),
     location: {
+      origin: 'https://diasgarcia.github.io',
       pathname: '/audile/',
       search: opcoes?.search ?? '',
-      hash: ''
+      hash: opcoes?.hash ?? ''
     },
     history: {
       replaceState: replaceStateMock
@@ -155,7 +159,8 @@ function criarSetupApp(opcoes?: {
         dataset: {} as Record<string, string>,
         style: { setProperty: styleSetProperty }
       },
-      querySelector: vi.fn(() => metaTemaMock)
+      querySelector: vi.fn(() => metaTemaMock),
+      createElement: vi.fn(() => ({ href: '', download: '', click: vi.fn() }))
     },
     matchMedia:
       opcoes?.ehTouch === undefined && opcoes?.prefereClaro === undefined
@@ -168,7 +173,8 @@ function criarSetupApp(opcoes?: {
           })),
     navigator: {
       userAgent: opcoes?.userAgent ?? '',
-      clipboard: opcoes?.clipboard
+      clipboard: opcoes?.clipboard,
+      share: opcoes?.share
     }
   } as unknown as Window;
 
@@ -1069,5 +1075,126 @@ describe('AppComponent', () => {
     expect(setupNulo.storageMock.salvarTexto).not.toHaveBeenCalled();
     expect(setupVazio.storageMock.salvarTexto).not.toHaveBeenCalled();
     expect(setupVazio.statusMock.mostrar).not.toHaveBeenCalled();
+  });
+
+  it('deve avisar ao tentar compartilhar sem texto e copiar link comprimido quando houver texto curto', async () => {
+    const writeText = vi.fn(async () => undefined);
+    const { fixture, statusMock } = criarSetupApp({
+      clipboard: { writeText }
+    });
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+
+    abrirMenu(fixture);
+    (fixture.nativeElement.querySelector('#btn-share') as HTMLButtonElement).click();
+    editorEl.textContent = 'Texto para mandar ao amigo.';
+    editorEl.dispatchEvent(new Event('input'));
+    abrirMenu(fixture);
+    (fixture.nativeElement.querySelector('#btn-share') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      const copiou = statusMock.mostrar.mock.calls.some(
+        ([msg]) => msg === 'Link copiado para compartilhar'
+      );
+      if (!copiou) throw new Error('Aguardando cópia do link');
+    });
+
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Cole um texto antes de compartilhar', 2000);
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringMatching(/^https:\/\/diasgarcia\.github\.io\/audile\/#t=/)
+    );
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Link copiado para compartilhar', 2500);
+  });
+
+  it('deve silenciar status quando o usuário cancelar o compartilhamento nativo', async () => {
+    const shareCancelado = vi.fn(async () => {
+      throw new DOMException('Cancelado', 'AbortError');
+    });
+    const { fixture, statusMock } = criarSetupApp({
+      textoSalvo: 'Texto salvo.',
+      share: shareCancelado
+    });
+
+    abrirMenu(fixture);
+    (fixture.nativeElement.querySelector('#btn-share') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      if (shareCancelado.mock.calls.length === 0) throw new Error('Aguardando share');
+    });
+
+    expect(statusMock.mostrar).not.toHaveBeenCalled();
+  });
+
+  it('deve abrir apenas o texto recebido por link #t= substituindo texto anterior e preservar texto se o link for inválido', async () => {
+    const link = await criarLinkCompartilhavel(
+      'Trecho recebido por link.',
+      'https://diasgarcia.github.io/audile/'
+    );
+    const hashValido = link!.slice(link!.indexOf('#'));
+
+    const setupValido = criarSetupApp({
+      textoSalvo: 'Texto antigo no editor.',
+      hash: hashValido
+    });
+    await vi.waitFor(() => {
+      const recebeu = setupValido.statusMock.mostrar.mock.calls.some(
+        ([msg]) => msg === 'Texto recebido via link'
+      );
+      if (!recebeu) throw new Error('Aguardando decodificação do link');
+    });
+    const textoNoEditorValido = (
+      setupValido.fixture.nativeElement.querySelector('#editor') as HTMLDivElement
+    ).textContent;
+
+    TestBed.resetTestingModule();
+    const setupInvalido = criarSetupApp({
+      textoSalvo: 'Texto antigo preservado.',
+      hash: '#t=%%%invalido%%%'
+    });
+    await vi.waitFor(() => {
+      const avisou = setupInvalido.statusMock.mostrar.mock.calls.some(
+        ([msg]) => msg === 'Link compartilhado inválido'
+      );
+      if (!avisou) throw new Error('Aguardando aviso de link inválido');
+    });
+    const textoNoEditorInvalido = (
+      setupInvalido.fixture.nativeElement.querySelector('#editor') as HTMLDivElement
+    ).textContent;
+
+    expect(setupValido.replaceStateMock).toHaveBeenCalledWith(null, '', '/audile/');
+    expect(textoNoEditorValido).toBe('Trecho recebido por link.');
+    expect(setupValido.storageMock.salvarTexto).toHaveBeenCalledWith('Trecho recebido por link.');
+    expect(setupValido.statusMock.mostrar).toHaveBeenCalledWith('Texto recebido via link', 2000);
+    expect(textoNoEditorInvalido).toBe('Texto antigo preservado.');
+    expect(setupInvalido.statusMock.mostrar).toHaveBeenCalledWith(
+      'Link compartilhado inválido',
+      2500
+    );
+  });
+
+  it('deve reagir a hashchange na mesma aba substituindo o texto e ignorando outros hashes', async () => {
+    const link = await criarLinkCompartilhavel(
+      'Texto colado na mesma aba.',
+      'https://diasgarcia.github.io/audile/'
+    );
+    const hashValido = link!.slice(link!.indexOf('#'));
+    const { fixture, winMock, speechMock, statusMock, storageMock } = criarSetupApp({
+      textoSalvo: 'Texto anterior.'
+    });
+
+    (winMock.location as { hash: string }).hash = '#outra-ancora';
+    window.dispatchEvent(new Event('hashchange'));
+    (winMock.location as { hash: string }).hash = hashValido;
+    window.dispatchEvent(new Event('popstate'));
+    await vi.waitFor(() => {
+      const recebeu = statusMock.mostrar.mock.calls.some(
+        ([msg]) => msg === 'Texto recebido via link'
+      );
+      if (!recebeu) throw new Error('Aguardando hashchange');
+    });
+    const textoNoEditor = (
+      fixture.nativeElement.querySelector('#editor') as HTMLDivElement
+    ).textContent;
+
+    expect(speechMock.parar).toHaveBeenCalledTimes(1);
+    expect(textoNoEditor).toBe('Texto colado na mesma aba.');
+    expect(storageMock.salvarTexto).toHaveBeenCalledWith('Texto colado na mesma aba.');
   });
 });

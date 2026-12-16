@@ -28,6 +28,12 @@ import { SpeechService } from './core/services/speech/speech.service';
 import { StatusService } from './core/services/status/status.service';
 import { StorageService } from './core/services/storage/storage.service';
 import { SHARE_TARGET_CONSUMER_TOKEN, WINDOW_TOKEN } from './core/tokens/browser.tokens';
+import {
+  compartilharConteudo,
+  decodificarPayloadCompartilhado,
+  extrairPayloadHashCompartilhado,
+  ResultadoCompartilhamento
+} from './core/utils/share-link/share-link.util';
 import { limparParametroCompartilhamento } from './core/utils/share-target/share-target.util';
 import {
   calcularEstatisticas,
@@ -61,7 +67,9 @@ import { ToolbarComponent } from './features/reader/toolbar/toolbar.component';
     '(document:paste)': 'aoColarDocumento($event)',
     '(document:keydown)': 'aoPressionarTecla($event)',
     '(document:dragover)': 'aoArrastarSobreDocumento($event)',
-    '(document:drop)': 'aoSoltarNoDocumento($event)'
+    '(document:drop)': 'aoSoltarNoDocumento($event)',
+    '(window:hashchange)': 'aoAlterarHash()',
+    '(window:popstate)': 'aoAlterarHash()'
   }
 })
 export class AppComponent implements AfterViewInit {
@@ -106,9 +114,13 @@ export class AppComponent implements AfterViewInit {
     this.aplicarTamanhoFonte(this.storage.carregarTamanhoFonte());
 
     const temCompartilhamento = limparParametroCompartilhamento(this.win);
+    const payloadHash = extrairPayloadHashCompartilhado(this.win);
     const textoSalvo = this.storage.carregarTexto();
     const textoInicial =
-      textoSalvo || (!temCompartilhamento && this.storage.ehPrimeiraVisita() ? TEXTO_BOAS_VINDAS : '');
+      textoSalvo ||
+      (!temCompartilhamento && !payloadHash && this.storage.ehPrimeiraVisita()
+        ? TEXTO_BOAS_VINDAS
+        : '');
     if (textoInicial) {
       this.texto.set(textoInicial);
       this.editor().definirTexto(textoInicial);
@@ -117,6 +129,8 @@ export class AppComponent implements AfterViewInit {
     this.editor().focar();
     if (temCompartilhamento) {
       void this.receberCompartilhamento();
+    } else if (payloadHash) {
+      void this.receberLinkCompartilhado(payloadHash);
     }
   }
 
@@ -184,6 +198,17 @@ export class AppComponent implements AfterViewInit {
     this.editor().limpar();
   }
 
+  protected async aoCompartilhar(): Promise<void> {
+    const atual = this.texto().trim();
+    if (!atual) {
+      this.status.mostrar('Cole um texto antes de compartilhar', 2000);
+      return;
+    }
+
+    const resultado = await compartilharConteudo(atual, this.win);
+    this.exibirStatusCompartilhamento(resultado);
+  }
+
   protected aoReceberArquivos(arquivos: readonly File[]): void {
     const imagens = arquivos.filter((item) => item.type.startsWith('image/'));
     if (imagens.length > 0) {
@@ -219,6 +244,13 @@ export class AppComponent implements AfterViewInit {
 
   protected aoCancelarPdf(): void {
     this.pdfPendente.set(null);
+  }
+
+  protected aoAlterarHash(): void {
+    const payloadHash = extrairPayloadHashCompartilhado(this.win);
+    if (payloadHash) {
+      void this.receberLinkCompartilhado(payloadHash);
+    }
   }
 
   protected aoPressionarTecla(event: KeyboardEvent): void {
@@ -361,6 +393,33 @@ export class AppComponent implements AfterViewInit {
       '--editor-font-size',
       FONT_SIZE_PX[tamanho]
     );
+  }
+
+  private exibirStatusCompartilhamento(resultado: ResultadoCompartilhamento): void {
+    const mensagens: Readonly<Record<Exclude<ResultadoCompartilhamento, 'cancelado'>, string>> = {
+      'link-compartilhado': 'Link compartilhado',
+      'link-copiado': 'Link copiado para compartilhar',
+      'arquivo-compartilhado': 'Arquivo .txt compartilhado',
+      'arquivo-baixado': 'Texto longo: arquivo .txt baixado'
+    };
+    if (resultado !== 'cancelado') {
+      this.status.mostrar(mensagens[resultado], 2500);
+    }
+  }
+
+  private async receberLinkCompartilhado(payload: string): Promise<void> {
+    const decodificado = await decodificarPayloadCompartilhado(payload);
+    const limpo = decodificado ? tratarTexto(decodificado) : '';
+    if (!limpo) {
+      this.status.mostrar('Link compartilhado inválido', 2500);
+      return;
+    }
+
+    this.speech.parar();
+    this.texto.set(limpo);
+    this.editor().definirTexto(limpo);
+    this.storage.salvarTexto(limpo);
+    this.status.mostrar('Texto recebido via link', 2000);
   }
 
   private async receberCompartilhamento(): Promise<void> {

@@ -30,7 +30,7 @@ describe('ToolbarComponent', () => {
     expect(drawer.classList.contains('is-open')).toBe(false);
     expect(settingsDrawer.classList.contains('is-open')).toBe(false);
     expect(moreToggle.classList.contains('is-collapsed')).toBe(false);
-    expect(botoes).toHaveLength(17); // 3 fontes + theme + 6 idiomas + play, speed, settings, paste, image, clear, more
+    expect(botoes).toHaveLength(18); // 3 fontes + theme + 6 idiomas + play, speed, settings, paste, image, share, clear, more
     for (const botao of botoes) {
       const clone = botao.cloneNode(true) as HTMLElement;
       clone.querySelectorAll('svg').forEach((svg) => svg.remove());
@@ -61,6 +61,7 @@ describe('ToolbarComponent', () => {
     const onTheme = vi.fn();
     const fontes: FontSizePreset[] = [];
     const onPaste = vi.fn();
+    const onShare = vi.fn();
     const onClear = vi.fn();
     comp.alternarLeitura.subscribe(onPlay);
     comp.pararLeitura.subscribe(onStop);
@@ -68,6 +69,7 @@ describe('ToolbarComponent', () => {
     comp.alternarTema.subscribe(onTheme);
     comp.tamanhoFonteAlterado.subscribe((tamanho) => fontes.push(tamanho));
     comp.colar.subscribe(onPaste);
+    comp.compartilhar.subscribe(onShare);
     comp.limpar.subscribe(onClear);
 
     fixture.componentRef.setInput('speechSuportado', true);
@@ -89,6 +91,7 @@ describe('ToolbarComponent', () => {
       fixture.nativeElement.querySelectorAll('.font-option')
     ) as HTMLButtonElement[];
     const btnPaste = fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
+    const btnShare = fixture.nativeElement.querySelector('#btn-share') as HTMLButtonElement;
     const btnClear = fixture.nativeElement.querySelector('#btn-clear') as HTMLButtonElement;
     const drawer = fixture.nativeElement.querySelector('.toolbar-drawer') as HTMLElement;
     const moreToggle = fixture.nativeElement.querySelector('.more-toggle') as HTMLElement;
@@ -120,6 +123,12 @@ describe('ToolbarComponent', () => {
 
     btnMore.click();
     fixture.detectChanges();
+    btnShare.click();
+    fixture.detectChanges();
+    expect(drawer.classList.contains('is-open')).toBe(false);
+
+    btnMore.click();
+    fixture.detectChanges();
     btnClear.click();
     fixture.detectChanges();
 
@@ -131,6 +140,7 @@ describe('ToolbarComponent', () => {
     expect(onStop).toHaveBeenCalledTimes(1);
     expect(onSpeed).toHaveBeenCalledTimes(1);
     expect(onPaste).toHaveBeenCalledTimes(1);
+    expect(onShare).toHaveBeenCalledTimes(1);
     expect(onClear).toHaveBeenCalledTimes(1);
 
     fixture.componentRef.setInput('estadoLeitura', 'paused');

@@ -201,6 +201,21 @@
           }
 
           <button
+            id="btn-share"
+            type="button"
+            data-tooltip="Compartilhar"
+            [attr.tabindex]="menuAberto() ? null : -1"
+            (click)="acionarCompartilhar()"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5.5" r="2.5"/>
+              <circle cx="6" cy="12" r="2.5"/>
+              <circle cx="18" cy="18.5" r="2.5"/>
+              <path d="m8.2 13.2 7.6 4.1M15.8 6.7l-7.6 4.1"/>
+            </svg>
+          </button>
+
+          <button
             id="btn-clear"
             type="button"
             class="btn-danger"
