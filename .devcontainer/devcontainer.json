@@ -1,6 +1,7 @@
 {
   "name": "audile",
   "image": "mcr.microsoft.com/devcontainers/typescript-node:24",
+  "appPort": ["4200:4200"],
   "forwardPorts": [4200],
   "portsAttributes": {
     "4200": {
