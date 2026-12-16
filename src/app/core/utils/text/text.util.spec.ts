@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   calcularEstatisticas,
   dividirEmFrases,
   dividirEmSegmentos,
+  ehArquivoMarkdown,
+  ehArquivoTexto,
   ehIdiomaValido,
   ehVelocidadeValida,
   formatarNomeVoz,
+  lerTextoArquivo,
+  limparMarkdown,
   obterConfigIdioma,
   tratarTexto
 } from './text.util';
@@ -182,6 +186,92 @@ describe('text.util', () => {
       expect(neural).toBe('Francisca');
       expect(google).toBe('Google português do Brasil');
       expect(apenasSufixo).toBe('- Portuguese');
+    });
+  });
+
+  describe('arquivos de texto e Markdown', () => {
+    it('deve identificar arquivos .txt e .md por MIME type ou extensão', () => {
+      const txtMime = new File(['oi'], 'notas', { type: 'text/plain' });
+      const txtExt = new File(['oi'], 'notas.TXT', { type: '' });
+      const mdMime = new File(['# oi'], 'doc', { type: 'text/markdown' });
+      const mdXMime = new File(['# oi'], 'doc', { type: 'text/x-markdown' });
+      const mdExt = new File(['# oi'], 'guia.md', { type: '' });
+      const zip = new File(['pk'], 'arquivo.zip', { type: 'application/zip' });
+
+      const resultadosTexto = [txtMime, txtExt, mdMime, mdXMime, mdExt, zip].map(ehArquivoTexto);
+      const resultadosMd = [txtMime, mdMime, mdXMime, mdExt, zip].map(ehArquivoMarkdown);
+
+      expect(resultadosTexto).toEqual([true, true, true, true, true, false]);
+      expect(resultadosMd).toEqual([false, true, true, true, false]);
+    });
+
+    it('deve limpar marcações básicas de Markdown preservando o texto legível e colchetes literais', () => {
+      const md = [
+        '# Título Principal',
+        'Texto com **negrito**, __forte__, *itálico*, _ênfase_, ~~riscado~~ e `código`.',
+        'Veja [o guia](https://exemplo.com), ![capa](img.png), [nota literal] (sem url) e [quebrado](sem-fechar.',
+        '> > Citação em bloco.',
+        '- Item de lista.',
+        '---',
+        '***',
+        '___',
+        '```ts',
+        'const x = 1;',
+        '```',
+        '~~~',
+        'Fim.'
+      ].join('\r\n');
+
+      const resultado = tratarTexto(limparMarkdown(md));
+
+      expect(resultado).toBe(
+        [
+          'Título Principal',
+          'Texto com negrito, forte, itálico, ênfase, riscado e código.',
+          'Veja o guia, capa, [nota literal] (sem url) e [quebrado](sem-fechar.',
+          'Citação em bloco.',
+          'Item de lista.',
+          'const x = 1;',
+          'Fim.'
+        ].join('\n\n')
+      );
+    });
+
+    it('deve ler conteúdo via arquivo.text quando disponível e usar FileReader como fallback', async () => {
+      const arquivoComText = {
+        text: vi.fn(async () => 'Via text()')
+      } as unknown as File;
+      const arquivoSemText = new File(['Via FileReader'], 'nota.txt', { type: 'text/plain' });
+
+      const textoDireto = await lerTextoArquivo(arquivoComText);
+      const textoFallback = await lerTextoArquivo(arquivoSemText);
+
+      expect(textoDireto).toBe('Via text()');
+      expect(textoFallback).toBe('Via FileReader');
+    });
+
+    it('deve rejeitar leitura quando FileReader falhar no fallback', async () => {
+      const arquivo = new File(['x'], 'erro.txt', { type: 'text/plain' });
+      const fileReaderOriginal = globalThis.FileReader;
+      class FileReaderErroMock {
+        onload: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        result: string | null = null;
+
+        readAsText(): void {
+          this.onerror?.();
+        }
+      }
+      (globalThis as { FileReader: typeof FileReader }).FileReader =
+        FileReaderErroMock as unknown as typeof FileReader;
+
+      try {
+        const promessa = lerTextoArquivo(arquivo);
+
+        await expect(promessa).rejects.toThrow('Erro ao ler o arquivo.');
+      } finally {
+        (globalThis as { FileReader: typeof FileReader }).FileReader = fileReaderOriginal;
+      }
     });
   });
 });

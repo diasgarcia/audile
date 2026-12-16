@@ -30,7 +30,11 @@ import { StorageService } from './core/services/storage/storage.service';
 import { WINDOW_TOKEN } from './core/tokens/browser.tokens';
 import {
   calcularEstatisticas,
+  ehArquivoMarkdown,
+  ehArquivoTexto,
   formatarNomeVoz,
+  lerTextoArquivo,
+  limparMarkdown,
   obterConfigIdioma,
   tratarTexto
 } from './core/utils/text/text.util';
@@ -178,6 +182,12 @@ export class AppComponent implements AfterViewInit {
     const imagens = arquivos.filter((item) => item.type.startsWith('image/'));
     if (imagens.length > 0) {
       this.abrirRecorteImagens(imagens);
+      return;
+    }
+
+    const arquivosTexto = arquivos.filter((item) => ehArquivoTexto(item));
+    if (arquivosTexto.length > 0) {
+      void this.importarArquivosTexto(arquivosTexto);
       return;
     }
 
@@ -345,6 +355,34 @@ export class AppComponent implements AfterViewInit {
       '--editor-font-size',
       FONT_SIZE_PX[tamanho]
     );
+  }
+
+  private async importarArquivosTexto(arquivos: readonly File[]): Promise<void> {
+    try {
+      const trechos: string[] = [];
+      for (const arquivo of arquivos) {
+        const bruto = await lerTextoArquivo(arquivo);
+        const preparado = ehArquivoMarkdown(arquivo) ? limparMarkdown(bruto) : bruto;
+        const limpo = tratarTexto(preparado);
+        if (limpo) {
+          trechos.push(limpo);
+        }
+      }
+
+      if (trechos.length === 0) {
+        this.status.mostrar('O arquivo está vazio', 2500);
+        return;
+      }
+
+      this.editor().inserirTexto(trechos.join('\n\n'));
+      const mensagem =
+        trechos.length === 1
+          ? 'Texto importado do arquivo'
+          : `Texto importado de ${trechos.length} arquivos`;
+      this.status.mostrar(mensagem, 2000);
+    } catch {
+      this.status.mostrar('Erro ao ler o arquivo.', 3500);
+    }
   }
 
   private abrirRecorteImagens(blobs: readonly Blob[]): void {

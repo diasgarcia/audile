@@ -396,12 +396,12 @@ describe('AppComponent', () => {
     document.dispatchEvent(dropSemArquivos);
     expect(dropSemArquivos.defaultPrevented).toBe(false);
 
-    const dropTextoIgnorado = new Event('drop', { cancelable: true }) as DragEvent;
-    Object.defineProperty(dropTextoIgnorado, 'dataTransfer', {
-      value: { files: [new File(['oi'], 'nota.txt', { type: 'text/plain' })] }
+    const dropArquivoIgnorado = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropArquivoIgnorado, 'dataTransfer', {
+      value: { files: [new File(['pk'], 'arquivo.zip', { type: 'application/zip' })] }
     });
-    document.dispatchEvent(dropTextoIgnorado);
-    expect(dropTextoIgnorado.defaultPrevented).toBe(true);
+    document.dispatchEvent(dropArquivoIgnorado);
+    expect(dropArquivoIgnorado.defaultPrevented).toBe(true);
 
     const dropEvento = new Event('drop', { cancelable: true }) as DragEvent;
     Object.defineProperty(dropEvento, 'dataTransfer', { value: { files: [imagem] } });
@@ -901,5 +901,88 @@ describe('AppComponent', () => {
     });
 
     expect(statusMock.mostrar).toHaveBeenCalledWith('Nenhum texto encontrado nas imagens', 2500);
+  });
+
+  it('deve importar arquivo .txt por arrastar tratando hifenizações e exibindo status', async () => {
+    const { statusMock, storageMock } = criarSetupApp();
+    const arquivoTxt = new File(['Primeira pa-\nlavra do arquivo.'], 'livro.txt', {
+      type: 'text/plain'
+    });
+    const dropTxt = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropTxt, 'dataTransfer', { value: { files: [arquivoTxt] } });
+
+    document.dispatchEvent(dropTxt);
+    await vi.waitFor(() => {
+      const concluiu = statusMock.mostrar.mock.calls.some(
+        ([msg]) => msg === 'Texto importado do arquivo'
+      );
+      if (!concluiu) throw new Error('Aguardando importação do arquivo');
+    });
+
+    expect(storageMock.salvarTexto).toHaveBeenCalledWith('Primeira palavra do arquivo.');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Texto importado do arquivo', 2000);
+  });
+
+  it('deve importar múltiplos arquivos .md e .txt pelo seletor limpando sintaxe Markdown', async () => {
+    const { fixture, statusMock, storageMock } = criarSetupApp();
+    const inputImage = fixture.nativeElement.querySelector('#input-image') as HTMLInputElement;
+    const arquivoMd = new File(['# Capítulo 1\nTexto em **negrito** com [link](https://a.com).'], 'cap1.md', {
+      type: 'text/markdown'
+    });
+    const arquivoTxt = new File(['Segundo texto.'], 'cap2.txt', { type: 'text/plain' });
+
+    Object.defineProperty(inputImage, 'files', {
+      configurable: true,
+      value: [arquivoMd, arquivoTxt]
+    });
+    inputImage.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => {
+      const concluiu = statusMock.mostrar.mock.calls.some(
+        ([msg]) => msg === 'Texto importado de 2 arquivos'
+      );
+      if (!concluiu) throw new Error('Aguardando importação múltipla');
+    });
+
+    expect(storageMock.salvarTexto).toHaveBeenCalledWith(
+      'Capítulo 1\n\nTexto em negrito com link.\n\nSegundo texto.'
+    );
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Texto importado de 2 arquivos', 2000);
+  });
+
+  it('deve avisar quando o arquivo de texto importado estiver vazio', async () => {
+    const { statusMock, storageMock } = criarSetupApp();
+    const arquivoVazio = new File(['   \n\t  '], 'vazio.txt', { type: 'text/plain' });
+    const dropVazio = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropVazio, 'dataTransfer', { value: { files: [arquivoVazio] } });
+
+    document.dispatchEvent(dropVazio);
+    await vi.waitFor(() => {
+      const avisou = statusMock.mostrar.mock.calls.some(([msg]) => msg === 'O arquivo está vazio');
+      if (!avisou) throw new Error('Aguardando aviso de arquivo vazio');
+    });
+
+    expect(storageMock.salvarTexto).not.toHaveBeenCalled();
+    expect(statusMock.mostrar).toHaveBeenCalledWith('O arquivo está vazio', 2500);
+  });
+
+  it('deve exibir erro amigável quando falhar a leitura do arquivo de texto', async () => {
+    const { statusMock } = criarSetupApp();
+    const arquivoComErro = Object.assign(new File(['x'], 'quebrado.txt', { type: 'text/plain' }), {
+      text: vi.fn(async () => {
+        throw new Error('Falha I/O');
+      })
+    });
+    const dropErro = new Event('drop', { cancelable: true }) as DragEvent;
+    Object.defineProperty(dropErro, 'dataTransfer', { value: { files: [arquivoComErro] } });
+
+    document.dispatchEvent(dropErro);
+    await vi.waitFor(() => {
+      const avisou = statusMock.mostrar.mock.calls.some(
+        ([msg]) => msg === 'Erro ao ler o arquivo.'
+      );
+      if (!avisou) throw new Error('Aguardando erro de leitura');
+    });
+
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao ler o arquivo.', 3500);
   });
 });
