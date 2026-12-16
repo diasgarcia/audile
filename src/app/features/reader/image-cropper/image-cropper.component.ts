@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
   inject,
@@ -29,6 +30,23 @@ interface EstadoArraste {
   readonly ultimoY: number;
 }
 
+interface ItemFilaCrop {
+  readonly blob: Blob;
+  readonly url: string;
+  readonly recorte: CropRect;
+  readonly rotacao: number;
+}
+
+function foiEditado(item: ItemFilaCrop): boolean {
+  return (
+    item.rotacao !== 0 ||
+    item.recorte.x !== 0 ||
+    item.recorte.y !== 0 ||
+    item.recorte.w !== 1 ||
+    item.recorte.h !== 1
+  );
+}
+
 @Component({
   selector: 'app-image-cropper',
   standalone: true,
@@ -44,26 +62,54 @@ export class ImageCropperComponent {
   private readonly previewCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('previewCanvas');
   private readonly frameEl = viewChild.required<ElementRef<HTMLDivElement>>('frameEl');
 
-  readonly imagem = input.required<Blob>();
-  readonly confirmado = output<Blob>();
+  readonly imagens = input.required<readonly Blob[]>();
+  readonly confirmado = output<readonly Blob[]>();
   readonly cancelado = output<void>();
 
-  protected readonly recorte = signal<CropRect>(RECORTE_COMPLETO);
-  protected readonly rotacao = signal(0);
+  protected readonly itens = signal<readonly ItemFilaCrop[]>([]);
+  protected readonly indiceAtivo = signal(0);
   protected readonly pronta = signal(false);
   protected readonly processando = signal(false);
+
+  protected readonly temFila = computed(() => this.itens().length > 1);
+  protected readonly itemAtivo = computed(() => this.itens()[this.indiceAtivo()] ?? null);
+  protected readonly recorte = computed(() => this.itemAtivo()!.recorte);
+  protected readonly rotacao = computed(() => this.itemAtivo()!.rotacao);
+  protected readonly labelConfirmar = computed(() =>
+    this.temFila() ? `Ler ${this.itens().length}` : 'Ler'
+  );
+  private readonly urlAtiva = computed(() => this.itemAtivo()?.url ?? null);
 
   private imgCarregada: HTMLImageElement | null = null;
   private arraste: EstadoArraste | null = null;
 
-  private readonly carregarPreview = effect((onCleanup) => {
-    const blob = this.imagem();
-    const url = this.win.URL.createObjectURL(blob);
-    let cancelado = false;
+  private readonly sincronizarFila = effect((onCleanup) => {
+    const blobs = this.imagens();
+    const novos: ItemFilaCrop[] = blobs.map((blob) => ({
+      blob,
+      url: this.win.URL.createObjectURL(blob),
+      recorte: RECORTE_COMPLETO,
+      rotacao: 0
+    }));
 
+    this.arraste = null;
+    this.itens.set(novos);
+    this.indiceAtivo.set(0);
+
+    onCleanup(() => {
+      for (const item of novos) {
+        this.win.URL.revokeObjectURL(item.url);
+      }
+    });
+  });
+
+  private readonly carregarPreview = effect((onCleanup) => {
+    const url = this.urlAtiva();
+    if (!url) return;
+
+    let cancelado = false;
     this.pronta.set(false);
-    this.rotacao.set(0);
-    this.recorte.set(RECORTE_COMPLETO);
+    this.imgCarregada = null;
 
     const img = this.previewCanvas().nativeElement.ownerDocument.createElement('img');
     img.onload = () => {
@@ -74,50 +120,56 @@ export class ImageCropperComponent {
     };
     img.onerror = () => {
       if (cancelado) return;
-      this.confirmado.emit(blob);
+      if (!this.temFila()) {
+        this.confirmado.emit([this.itemAtivo()!.blob]);
+        return;
+      }
+      this.pronta.set(true);
     };
     img.src = url;
 
     onCleanup(() => {
       cancelado = true;
       this.imgCarregada = null;
-      this.win.URL.revokeObjectURL(url);
     });
   });
 
+  protected ehEditado(item: ItemFilaCrop): boolean {
+    return foiEditado(item);
+  }
+
+  protected selecionarImagem(indice: number): void {
+    if (this.processando() || indice === this.indiceAtivo()) return;
+    this.arraste = null;
+    this.indiceAtivo.set(indice);
+  }
+
   protected girar(): void {
-    this.rotacao.update((graus) => (graus + 90) % 360);
-    this.recorte.update((atual) => rotacionarRecorte90(atual));
+    this.atualizarItemAtivo((item) => ({
+      ...item,
+      rotacao: (item.rotacao + 90) % 360,
+      recorte: rotacionarRecorte90(item.recorte)
+    }));
     this.redesenharPreview();
   }
 
   protected async confirmar(): Promise<void> {
     if (this.processando()) return;
 
-    const atual = this.recorte();
-    const semAlteracao =
-      this.rotacao() === 0 &&
-      atual.x === 0 &&
-      atual.y === 0 &&
-      atual.w === 1 &&
-      atual.h === 1;
-
-    if (semAlteracao) {
-      this.confirmado.emit(this.imagem());
+    const lista = this.itens();
+    if (!lista.some(foiEditado)) {
+      this.confirmado.emit(lista.map((item) => item.blob));
       return;
     }
 
     this.processando.set(true);
     try {
-      const blobRecortado = await exportarImagemRecortada(
-        this.imgCarregada!,
-        atual,
-        this.rotacao(),
-        this.previewCanvas().nativeElement.ownerDocument
-      );
-      this.confirmado.emit(blobRecortado);
-    } catch {
-      this.confirmado.emit(this.imagem());
+      const doc = this.previewCanvas().nativeElement.ownerDocument;
+      const resultado: Blob[] = [];
+      for (let i = 0; i < lista.length; i += 1) {
+        resultado.push(await this.exportarItem(lista[i]!, i, doc));
+      }
+      this.confirmado.emit(resultado);
     } finally {
       this.processando.set(false);
     }
@@ -148,13 +200,17 @@ export class ImageCropperComponent {
 
     const dx = (event.clientX - this.arraste.ultimoX) / rect.width;
     const dy = (event.clientY - this.arraste.ultimoY) / rect.height;
+    const handle = this.arraste.handle;
 
     this.arraste = {
       ...this.arraste,
       ultimoX: event.clientX,
       ultimoY: event.clientY
     };
-    this.recorte.update((atual) => ajustarRecorte(atual, this.arraste!.handle, dx, dy));
+    this.atualizarItemAtivo((item) => ({
+      ...item,
+      recorte: ajustarRecorte(item.recorte, handle, dx, dy)
+    }));
   }
 
   protected encerrarArraste(event: PointerEvent): void {
@@ -174,11 +230,48 @@ export class ImageCropperComponent {
     }
   }
 
+  private atualizarItemAtivo(transformar: (item: ItemFilaCrop) => ItemFilaCrop): void {
+    const indice = this.indiceAtivo();
+    this.itens.update((lista) =>
+      lista.map((item, i) => (i === indice ? transformar(item) : item))
+    );
+  }
+
+  private async exportarItem(
+    item: ItemFilaCrop,
+    indice: number,
+    doc: Document
+  ): Promise<Blob> {
+    if (!foiEditado(item)) {
+      return item.blob;
+    }
+
+    try {
+      const img =
+        indice === this.indiceAtivo() && this.imgCarregada
+          ? this.imgCarregada
+          : await this.carregarElementoImagem(item.url, doc);
+      return await exportarImagemRecortada(img, item.recorte, item.rotacao, doc);
+    } catch {
+      return item.blob;
+    }
+  }
+
+  private carregarElementoImagem(url: string, doc: Document): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const img = doc.createElement('img');
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Falha ao carregar imagem para recorte.'));
+      img.src = url;
+    });
+  }
+
   private redesenharPreview(): void {
+    if (!this.imgCarregada) return;
     try {
       desenharImagemRotacionada(
         this.previewCanvas().nativeElement,
-        this.imgCarregada!,
+        this.imgCarregada,
         this.rotacao()
       );
     } catch {

@@ -1,4 +1,4 @@
-<div class="cropper-backdrop" role="dialog" aria-modal="true" aria-label="Recortar imagem">
+<div class="cropper-backdrop" [class.has-queue]="temFila()" role="dialog" aria-modal="true" aria-label="Recortar imagem">
   <div class="cropper-stage">
     <div #frameEl class="cropper-frame">
       <div class="cropper-clip">
@@ -89,6 +89,25 @@
     </div>
   </div>
 
+  @if (temFila()) {
+    <div class="cropper-queue" role="list" aria-label="Fila de imagens">
+      @for (item of itens(); track item.url; let i = $index) {
+        <button
+          type="button"
+          class="queue-thumb"
+          [class.is-active]="i === indiceAtivo()"
+          [class.is-edited]="ehEditado(item)"
+          [disabled]="processando()"
+          [attr.aria-label]="'Imagem ' + (i + 1) + ' de ' + itens().length"
+          [attr.aria-current]="i === indiceAtivo() ? 'true' : null"
+          (click)="selecionarImagem(i)"
+        >
+          <img [src]="item.url" alt="" [style.transform]="'rotate(' + item.rotacao + 'deg)'" />
+        </button>
+      }
+    </div>
+  }
+
   <div class="cropper-dock">
     <button
       id="btn-crop-cancel"
@@ -125,7 +144,7 @@
       [disabled]="!pronta() || processando()"
       (click)="confirmar()"
     >
-      Ler
+      {{ labelConfirmar() }}
     </button>
   </div>
 </div>
