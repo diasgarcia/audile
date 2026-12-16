@@ -2,6 +2,9 @@ import { DOCUMENT } from '@angular/common';
 import { inject, Injectable, OnDestroy, signal } from '@angular/core';
 import {
   IDIOMA_PADRAO,
+  MediaMetadataInitLike,
+  MediaSessionActionName,
+  MediaSessionPlaybackStateLike,
   ReadingLanguageCode,
   ReadingSpeed,
   SpeechSegment,
@@ -9,6 +12,7 @@ import {
   WakeLockSentinelLike
 } from '../../models/reading.model';
 import {
+  MEDIA_SESSION_TOKEN,
   SPEECH_SYNTHESIS_TOKEN,
   WAKE_LOCK_TOKEN,
   WINDOW_TOKEN
@@ -20,6 +24,14 @@ import {
 import { dividirEmSegmentos, obterConfigIdioma } from '../../utils/text/text.util';
 
 const BUFFER_PRE_ENFILEIRAMENTO = 2;
+const LIMITE_TRECHO_MEDIA = 80;
+const ACOES_MEDIA_SESSION: readonly MediaSessionActionName[] = [
+  'play',
+  'pause',
+  'stop',
+  'previoustrack',
+  'nexttrack'
+];
 
 function calcularTamanhoPalavra(texto: string, inicio: number): number {
   const trecho = texto.slice(inicio);
@@ -27,8 +39,15 @@ function calcularTamanhoPalavra(texto: string, inicio: number): number {
   return match ? match[0].length : 0;
 }
 
+function formatarTrechoMedia(texto: string): string {
+  return texto.length > LIMITE_TRECHO_MEDIA
+    ? `${texto.slice(0, LIMITE_TRECHO_MEDIA - 1).trimEnd()}…`
+    : texto;
+}
+
 type WindowComUtterance = Window & {
   readonly SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance;
+  readonly MediaMetadata?: new (init: MediaMetadataInitLike) => unknown;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -37,6 +56,7 @@ export class SpeechService implements OnDestroy {
   private readonly doc = inject(DOCUMENT);
   private readonly synth = inject(SPEECH_SYNTHESIS_TOKEN);
   private readonly wakeLock = inject(WAKE_LOCK_TOKEN);
+  private readonly mediaSession = inject(MEDIA_SESSION_TOKEN);
 
   private readonly _estado = signal<SpeechState>('idle');
   private readonly _velocidade = signal<ReadingSpeed>(1);
@@ -68,6 +88,7 @@ export class SpeechService implements OnDestroy {
 
   private readonly aoSairDaPagina = (): void => {
     this.liberarTelaAcesa();
+    this.limparMediaSession();
     this.synth?.cancel();
   };
 
@@ -107,6 +128,8 @@ export class SpeechService implements OnDestroy {
     this._estado.set('playing');
     this._fraseAtual.set(this.filasSegmentos[this.indiceAtual]!);
     this._segmentoAtual.set(null);
+    this.registrarHandlersMediaSession();
+    this.atualizarMediaSession('playing');
     void this.manterTelaAcesa();
     this.enfileirarBuffer(this.sessaoId);
     return true;
@@ -141,12 +164,14 @@ export class SpeechService implements OnDestroy {
       this.sessaoId += 1;
       this.synth.cancel();
       this._estado.set('paused');
+      this.atualizarMediaSession('paused');
       this.liberarTelaAcesa();
     } else {
       this.indiceProximoEnfileirado = this.indiceAtual;
       this._estado.set('playing');
       this._fraseAtual.set(this.filasSegmentos[this.indiceAtual]!);
       this._segmentoAtual.set(null);
+      this.atualizarMediaSession('playing');
       void this.manterTelaAcesa();
       this.enfileirarBuffer(this.sessaoId);
     }
@@ -216,7 +241,67 @@ export class SpeechService implements OnDestroy {
     this._estado.set('idle');
     this._fraseAtual.set(null);
     this._segmentoAtual.set(null);
+    this.limparMediaSession();
     this.liberarTelaAcesa();
+  }
+
+  private registrarHandlersMediaSession(): void {
+    if (!this.mediaSession) return;
+
+    this.definirHandlerMediaSession('play', () => {
+      if (this._estado() === 'paused') {
+        this.pausarOuRetomar();
+      }
+    });
+    this.definirHandlerMediaSession('pause', () => {
+      if (this._estado() === 'playing') {
+        this.pausarOuRetomar();
+      }
+    });
+    this.definirHandlerMediaSession('stop', () => {
+      this.parar();
+    });
+    this.definirHandlerMediaSession('previoustrack', () => {
+      this.navegarSegmento(-1);
+    });
+    this.definirHandlerMediaSession('nexttrack', () => {
+      this.navegarSegmento(1);
+    });
+  }
+
+  private atualizarMediaSession(estado: MediaSessionPlaybackStateLike): void {
+    if (!this.mediaSession) return;
+
+    this.mediaSession.playbackState = estado;
+    const segmento = this.filasSegmentos[this.indiceAtual]!;
+    const dados: MediaMetadataInitLike = {
+      title: 'audile',
+      artist: `Frase ${this.indiceAtual + 1} de ${this.filasSegmentos.length}`,
+      album: formatarTrechoMedia(segmento.texto)
+    };
+    this.mediaSession.metadata =
+      typeof this.win.MediaMetadata === 'function' ? new this.win.MediaMetadata(dados) : dados;
+  }
+
+  private limparMediaSession(): void {
+    if (!this.mediaSession) return;
+
+    this.mediaSession.playbackState = 'none';
+    this.mediaSession.metadata = null;
+    for (const acao of ACOES_MEDIA_SESSION) {
+      this.definirHandlerMediaSession(acao, null);
+    }
+  }
+
+  private definirHandlerMediaSession(
+    acao: MediaSessionActionName,
+    handler: (() => void) | null
+  ): void {
+    try {
+      this.mediaSession!.setActionHandler(acao, handler);
+    } catch {
+      // Ignora ações não suportadas pelo navegador atual.
+    }
   }
 
   private async manterTelaAcesa(): Promise<void> {
@@ -250,6 +335,7 @@ export class SpeechService implements OnDestroy {
     this._estado.set('playing');
     this._fraseAtual.set(this.filasSegmentos[indice]!);
     this._segmentoAtual.set(null);
+    this.atualizarMediaSession('playing');
     void this.manterTelaAcesa();
     this.enfileirarBuffer(this.sessaoId);
     return true;
@@ -338,6 +424,7 @@ export class SpeechService implements OnDestroy {
       this.indiceAtual = indice;
       this._fraseAtual.set(segmento);
       this._segmentoAtual.set(null);
+      this.atualizarMediaSession('playing');
     };
 
     utterance.onboundary = (event: SpeechSynthesisEvent): void => {
@@ -372,6 +459,7 @@ export class SpeechService implements OnDestroy {
       this.indiceAtual = proximo;
       this._fraseAtual.set(this.filasSegmentos[proximo]!);
       this._segmentoAtual.set(null);
+      this.atualizarMediaSession('playing');
       this.enfileirarBuffer(idSessao);
     };
 

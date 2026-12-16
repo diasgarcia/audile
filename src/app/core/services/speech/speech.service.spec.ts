@@ -1,8 +1,16 @@
 import { DOCUMENT } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { WakeLockApi, WakeLockSentinelLike } from '../../models/reading.model';
 import {
+  MediaMetadataInitLike,
+  MediaSessionActionName,
+  MediaSessionApi,
+  MediaSessionPlaybackStateLike,
+  WakeLockApi,
+  WakeLockSentinelLike
+} from '../../models/reading.model';
+import {
+  MEDIA_SESSION_TOKEN,
   SPEECH_SYNTHESIS_TOKEN,
   WAKE_LOCK_TOKEN,
   WINDOW_TOKEN
@@ -22,7 +30,9 @@ interface MockUtteranceInstance {
 
 function criarMockSpeechEnv(
   vozesIniciais: Partial<SpeechSynthesisVoice>[] = [],
-  wakeLock: WakeLockApi | null = null
+  wakeLock: WakeLockApi | null = null,
+  mediaSession: MediaSessionApi | null = null,
+  mediaMetadataCtor?: new (init: MediaMetadataInitLike) => unknown
 ) {
   const utterances: MockUtteranceInstance[] = [];
   const synthListeners = new Map<string, Set<EventListener>>();
@@ -66,6 +76,7 @@ function criarMockSpeechEnv(
 
   const win = {
     SpeechSynthesisUtterance: MockUtterance,
+    MediaMetadata: mediaMetadataCtor,
     addEventListener: vi.fn((tipo: string, cb: EventListener) => {
       if (!winListeners.has(tipo)) winListeners.set(tipo, new Set());
       winListeners.get(tipo)!.add(cb);
@@ -105,6 +116,7 @@ function criarMockSpeechEnv(
     providers: [
       { provide: SPEECH_SYNTHESIS_TOKEN, useValue: synth },
       { provide: WAKE_LOCK_TOKEN, useValue: wakeLock },
+      { provide: MEDIA_SESSION_TOKEN, useValue: mediaSession },
       { provide: DOCUMENT, useValue: doc },
       { provide: WINDOW_TOKEN, useValue: win }
     ]
@@ -494,5 +506,92 @@ describe('SpeechService', () => {
       fim: texto.indexOf('fim') + 'fim'.length
     });
     expect(destaqueForaLimite).toEqual(destaqueFim);
+  });
+
+  it('deve integrar Media Session API com metadados, estado de reprodução e handlers de mídia', () => {
+    const handlers = new Map<MediaSessionActionName, (() => void) | null>();
+    const mediaSessionMock: MediaSessionApi = {
+      metadata: null,
+      playbackState: 'none' as MediaSessionPlaybackStateLike,
+      setActionHandler: vi.fn((acao: MediaSessionActionName, handler: (() => void) | null) => {
+        handlers.set(acao, handler);
+      })
+    };
+    class MediaMetadataMock {
+      constructor(public readonly init: MediaMetadataInitLike) {}
+    }
+    const fraseLonga =
+      'Esta frase inicial propositalmente ultrapassa oitenta caracteres para validar o truncamento no cartão de mídia.';
+    const { service } = criarMockSpeechEnv(
+      [{ lang: 'pt-BR', name: 'Francisca' }],
+      null,
+      mediaSessionMock,
+      MediaMetadataMock
+    );
+
+    service.iniciar(`${fraseLonga} Segunda frase.`);
+    const metaInicial = mediaSessionMock.metadata as MediaMetadataMock;
+    const estadoInicial = mediaSessionMock.playbackState;
+    handlers.get('play')?.();
+    const estadoPlayRepetido = service.estado();
+    handlers.get('pause')?.();
+    const estadoAposPause = mediaSessionMock.playbackState;
+    handlers.get('pause')?.();
+    handlers.get('play')?.();
+    const estadoAposPlay = mediaSessionMock.playbackState;
+    handlers.get('nexttrack')?.();
+    const metaSegunda = mediaSessionMock.metadata as MediaMetadataMock;
+    handlers.get('previoustrack')?.();
+    const metaVoltou = mediaSessionMock.metadata as MediaMetadataMock;
+    handlers.get('stop')?.();
+
+    expect(estadoInicial).toBe('playing');
+    expect(metaInicial).toBeInstanceOf(MediaMetadataMock);
+    expect(metaInicial.init.title).toBe('audile');
+    expect(metaInicial.init.artist).toBe('Frase 1 de 2');
+    expect(metaInicial.init.album?.endsWith('…')).toBe(true);
+    expect(estadoPlayRepetido).toBe('playing');
+    expect(estadoAposPause).toBe('paused');
+    expect(estadoAposPlay).toBe('playing');
+    expect(metaSegunda.init).toEqual({
+      title: 'audile',
+      artist: 'Frase 2 de 2',
+      album: 'Segunda frase.'
+    });
+    expect(metaVoltou.init.artist).toBe('Frase 1 de 2');
+    expect(service.estado()).toBe('idle');
+    expect(mediaSessionMock.playbackState).toBe('none');
+    expect(mediaSessionMock.metadata).toBeNull();
+    expect(Array.from(handlers.values())).toEqual([null, null, null, null, null]);
+  });
+
+  it('deve ignorar ações não suportadas na Media Session e usar metadados simples sem MediaMetadata global', () => {
+    const mediaSessionMock: MediaSessionApi = {
+      metadata: null,
+      playbackState: 'none',
+      setActionHandler: vi.fn((acao: MediaSessionActionName) => {
+        if (acao === 'stop') {
+          throw new TypeError('Ação não suportada');
+        }
+      })
+    };
+    const { service, win } = criarMockSpeechEnv(
+      [{ lang: 'pt-BR', name: 'Francisca' }],
+      null,
+      mediaSessionMock
+    );
+
+    service.iniciar('Frase curta.');
+    const metaObjeto = mediaSessionMock.metadata;
+    win.dispararBeforeUnload();
+    const estadoAposUnload = mediaSessionMock.playbackState;
+
+    expect(metaObjeto).toEqual({
+      title: 'audile',
+      artist: 'Frase 1 de 1',
+      album: 'Frase curta.'
+    });
+    expect(estadoAposUnload).toBe('none');
+    expect(mediaSessionMock.metadata).toBeNull();
   });
 });
