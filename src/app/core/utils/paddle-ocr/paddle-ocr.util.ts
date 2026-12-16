@@ -7,13 +7,17 @@ import {
   OnnxRuntimeLoader
 } from '../../models/reading.model';
 
-export const PADDLE_DET_MODEL_URL =
-  'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/detection/v3/det.onnx';
-export const PADDLE_REC_MODEL_URL =
-  'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/languages/latin/rec.onnx';
-export const PADDLE_DICT_URL =
-  'https://huggingface.co/monkt/paddleocr-onnx/resolve/main/languages/latin/dict.txt';
-export const PADDLE_OCR_CACHE_NAME = 'audile-paddleocr-latin-v1';
+export const PADDLE_MODEL_REVISION = '7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65';
+const PADDLE_MODEL_BASE_URL = `https://huggingface.co/monkt/paddleocr-onnx/resolve/${PADDLE_MODEL_REVISION}`;
+export const PADDLE_DET_MODEL_URL = `${PADDLE_MODEL_BASE_URL}/detection/v3/det.onnx`;
+export const PADDLE_REC_MODEL_URL = `${PADDLE_MODEL_BASE_URL}/languages/latin/rec.onnx`;
+export const PADDLE_DICT_URL = `${PADDLE_MODEL_BASE_URL}/languages/latin/dict.txt`;
+export const PADDLE_ASSET_SHA256: Readonly<Record<string, string>> = {
+  [PADDLE_DET_MODEL_URL]: 'ee40e80071ba3a320d4efda75f3e22047a7d049e9bf7bcaaf9daea23fc21b935',
+  [PADDLE_REC_MODEL_URL]: '614ffc2d6d3902d360fad7f1b0dd455ee45e877069d14c4e51a99dc4ef144409',
+  [PADDLE_DICT_URL]: '3c0a8a79b612653c25f765271714f71281e4e955962c153e272b7b8c1d2b13ff'
+};
+export const PADDLE_OCR_CACHE_NAME = 'audile-paddleocr-latin-v2';
 export const ORT_WASM_CDN_PATH = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 
 export const DET_MAX_SIDE = 960;
@@ -133,11 +137,43 @@ async function lerStreamComProgresso(
   return combinado.buffer;
 }
 
+function obterSubtleCryptoPadrao(): SubtleCrypto | null {
+  const cryptoApi = globalThis.crypto as Crypto | undefined;
+  return cryptoApi && typeof cryptoApi.subtle?.digest === 'function' ? cryptoApi.subtle : null;
+}
+
+export async function calcularSha256Hex(
+  buffer: ArrayBuffer,
+  subtle: SubtleCrypto | null = obterSubtleCryptoPadrao()
+): Promise<string | null> {
+  if (!subtle) {
+    return null;
+  }
+  const digest = await subtle.digest('SHA-256', buffer);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function validarIntegridadeAssetOcr(
+  url: string,
+  buffer: ArrayBuffer,
+  subtle: SubtleCrypto | null
+): Promise<void> {
+  const esperado = PADDLE_ASSET_SHA256[url];
+  if (!esperado) {
+    return;
+  }
+  const obtido = await calcularSha256Hex(buffer, subtle);
+  if (obtido !== null && obtido !== esperado) {
+    throw new Error('Falha na verificação de integridade do modelo de OCR.');
+  }
+}
+
 export async function buscarAssetOcrComCache(
   url: string,
   aoProgredir?: OcrAssetProgress,
   fetchFn: typeof fetch = fetch,
-  cacheStorage: CacheStorage | null = typeof caches !== 'undefined' ? caches : null
+  cacheStorage: CacheStorage | null = typeof caches !== 'undefined' ? caches : null,
+  subtle: SubtleCrypto | null = obterSubtleCryptoPadrao()
 ): Promise<ArrayBuffer> {
   let cache: Cache | null = null;
   if (cacheStorage) {
@@ -159,21 +195,29 @@ export async function buscarAssetOcrComCache(
     throw new Error(`Não foi possível baixar o modelo de OCR (HTTP ${resposta.status}).`);
   }
 
-  if (cache) {
+  const respostaParaCache = cache ? resposta.clone() : null;
+  const total = Number(resposta.headers?.get('content-length') ?? 0);
+  const usaStream = Boolean(
+    aoProgredir && total > 0 && resposta.body && typeof resposta.body.getReader === 'function'
+  );
+  const buffer = usaStream
+    ? await lerStreamComProgresso(resposta.body!, total, aoProgredir!)
+    : await resposta.arrayBuffer();
+
+  await validarIntegridadeAssetOcr(url, buffer, subtle);
+
+  if (!usaStream) {
+    aoProgredir?.(buffer.byteLength, buffer.byteLength);
+  }
+
+  if (respostaParaCache) {
     try {
-      await cache.put(url, resposta.clone());
+      await cache!.put(url, respostaParaCache);
     } catch {
       // Continua mesmo se o navegador negar persistência em cache.
     }
   }
 
-  const total = Number(resposta.headers?.get('content-length') ?? 0);
-  if (aoProgredir && total > 0 && resposta.body && typeof resposta.body.getReader === 'function') {
-    return lerStreamComProgresso(resposta.body, total, aoProgredir);
-  }
-
-  const buffer = await resposta.arrayBuffer();
-  aoProgredir?.(buffer.byteLength, buffer.byteLength);
   return buffer;
 }
 
