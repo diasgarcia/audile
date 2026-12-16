@@ -1,6 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import {
   ImagePreprocessor,
+  MediaSessionApi,
   OcrAssetFetcher,
   OcrAssetProgress,
   OcrWorkerFactory,
@@ -57,6 +58,13 @@ export function obterWakeLockPadrao(win: Window): WakeLockApi | null {
   return nav.wakeLock && typeof nav.wakeLock.request === 'function' ? nav.wakeLock : null;
 }
 
+export function obterMediaSessionPadrao(win: Window): MediaSessionApi | null {
+  const nav = win.navigator as Navigator & { readonly mediaSession?: MediaSessionApi };
+  return nav.mediaSession && typeof nav.mediaSession.setActionHandler === 'function'
+    ? nav.mediaSession
+    : null;
+}
+
 export const WINDOW_TOKEN = new InjectionToken<Window>('WINDOW_TOKEN', {
   providedIn: 'root',
   factory: () => window
@@ -79,6 +87,14 @@ export const WAKE_LOCK_TOKEN = new InjectionToken<WakeLockApi | null>('WAKE_LOCK
   providedIn: 'root',
   factory: () => obterWakeLockPadrao(window)
 });
+
+export const MEDIA_SESSION_TOKEN = new InjectionToken<MediaSessionApi | null>(
+  'MEDIA_SESSION_TOKEN',
+  {
+    providedIn: 'root',
+    factory: () => obterMediaSessionPadrao(window)
+  }
+);
 
 export const ONNX_RUNTIME_LOADER_TOKEN = new InjectionToken<OnnxRuntimeLoader>(
   'ONNX_RUNTIME_LOADER_TOKEN',

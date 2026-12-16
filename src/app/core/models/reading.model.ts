@@ -108,6 +108,22 @@ export interface WakeLockApi {
   request(type: 'screen'): Promise<WakeLockSentinelLike>;
 }
 
+export type MediaSessionActionName = 'play' | 'pause' | 'stop' | 'previoustrack' | 'nexttrack';
+
+export type MediaSessionPlaybackStateLike = 'none' | 'paused' | 'playing';
+
+export interface MediaMetadataInitLike {
+  readonly title?: string;
+  readonly artist?: string;
+  readonly album?: string;
+}
+
+export interface MediaSessionApi {
+  metadata: unknown;
+  playbackState: MediaSessionPlaybackStateLike;
+  setActionHandler(action: MediaSessionActionName, handler: (() => void) | null): void;
+}
+
 export interface OnnxTensor {
   readonly data: Float32Array;
   readonly dims: readonly number[];
