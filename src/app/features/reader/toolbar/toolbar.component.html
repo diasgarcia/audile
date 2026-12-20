@@ -1,18 +1,35 @@
 <div class="toolbar" aria-hidden="true">
-  <div class="settings-drawer" [class.is-open]="menuPreferenciasAberto()">
-    <div class="settings-drawer-inner">
+  <div class="settings-drawer v-drawer" [class.is-open]="menuPreferenciasAberto()">
+    <div class="settings-drawer-inner v-drawer-inner">
       <div class="settings-row">
-        <div class="font-group">
-          @for (item of opcoesFonte; track item.id) {
-            <button
-              type="button"
-              class="font-option"
-              [class.is-selected]="item.id === tamanhoFonte()"
-              [attr.data-label]="item.label"
-              [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
-              (click)="tamanhoFonteAlterado.emit(item.id)"
-            ></button>
-          }
+        <div class="settings-actions">
+          <button
+            id="btn-font"
+            type="button"
+            class="font-option"
+            [attr.data-label]="labelFonte()"
+            data-tooltip="Tamanho da fonte"
+            [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
+            (click)="ciclarTamanhoFonte()"
+          ></button>
+
+          <button
+            id="btn-translate"
+            type="button"
+            [class.is-active]="painelTraducaoAberto()"
+            data-tooltip="Traduzir"
+            [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
+            (click)="alternarPainelTraducao()"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m5 8 6 6"/>
+              <path d="m4 14 6-6 2-3"/>
+              <path d="M2 5h12"/>
+              <path d="M7 2h1"/>
+              <path d="m22 22-5-10-5 10"/>
+              <path d="M14 18h6"/>
+            </svg>
+          </button>
         </div>
 
         <button
@@ -35,6 +52,78 @@
         </button>
       </div>
 
+      <div class="translate-drawer v-drawer" [class.is-open]="painelTraducaoAberto()">
+        <div class="translate-drawer-inner v-drawer-inner">
+          <div class="translate-row">
+            <button
+              id="btn-translate-from"
+              type="button"
+              class="translate-select"
+              [class.is-active]="listaTraducaoAberta() === 'origem'"
+              [attr.data-name]="nomeOrigemTraducao()"
+              [attr.tabindex]="painelTraducaoAberto() ? null : -1"
+              (click)="alternarListaTraducao('origem')"
+            ></button>
+
+            <svg class="translate-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"/>
+              <path d="m13 6 6 6-6 6"/>
+            </svg>
+
+            <button
+              id="btn-translate-to"
+              type="button"
+              class="translate-select"
+              [class.is-active]="listaTraducaoAberta() === 'destino'"
+              [attr.data-name]="nomeDestinoTraducao()"
+              [attr.tabindex]="painelTraducaoAberto() ? null : -1"
+              (click)="alternarListaTraducao('destino')"
+            ></button>
+
+            <button
+              id="btn-translate-run"
+              type="button"
+              class="translate-run"
+              [disabled]="!podeTraduzir()"
+              [attr.tabindex]="painelTraducaoAberto() ? null : -1"
+              (click)="confirmarTraducao()"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="translate-list-drawer v-drawer" [class.is-open]="listaTraducaoAberta() !== null">
+            <div class="translate-drawer-inner v-drawer-inner">
+              <div class="voice-list">
+                @if (listaTraducaoAberta() === 'origem') {
+                  @for (item of idiomasOrigem; track item.codigo) {
+                    <button
+                      type="button"
+                      class="voice-item translate-lang-item"
+                      [class.is-selected]="item.codigo === origemTraducao()"
+                      [attr.data-name]="item.nome"
+                      (click)="selecionarOrigemTraducao(item.codigo)"
+                    ></button>
+                  }
+                } @else if (listaTraducaoAberta() === 'destino') {
+                  @for (item of idiomas; track item.codigo) {
+                    <button
+                      type="button"
+                      class="voice-item translate-lang-item"
+                      [class.is-selected]="item.codigo === destinoTraducao()"
+                      [attr.data-name]="item.nome"
+                      (click)="selecionarDestinoTraducao(item.codigo)"
+                    ></button>
+                  }
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <span class="settings-divider"></span>
 
       @if (mostrarSeletorVoz()) {
@@ -55,8 +144,8 @@
           </svg>
         </button>
 
-        <div class="voice-drawer" [class.is-open]="listaVozesAberta()">
-          <div class="voice-drawer-inner">
+        <div class="voice-drawer v-drawer" [class.is-open]="listaVozesAberta()">
+          <div class="voice-drawer-inner v-drawer-inner">
             <div class="voice-list">
               @for (voz of vozesDisponiveis(); track voz.voiceURI || voz.name) {
                 <button

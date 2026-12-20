@@ -12,17 +12,22 @@ import {
   AppTheme,
   FontSizePreset,
   IDIOMAS_LEITURA,
+  IDIOMAS_TRADUCAO_ORIGEM,
   ReadingLanguageCode,
   ReadingSpeed,
-  SpeechState
+  SpeechState,
+  TAMANHOS_FONTE,
+  TranslationRequest
 } from '../../../core/models/reading.model';
 import { formatarNomeVoz } from '../../../core/utils/text/text.util';
 
-const OPCOES_FONTE: readonly { readonly id: FontSizePreset; readonly label: string }[] = [
-  { id: 'sm', label: 'A-' },
-  { id: 'md', label: 'A' },
-  { id: 'lg', label: 'A+' }
-];
+const ROTULOS_FONTE: Readonly<Record<FontSizePreset, string>> = {
+  sm: 'A-',
+  md: 'A',
+  lg: 'A+'
+};
+
+type CampoTraducao = 'origem' | 'destino';
 
 @Component({
   selector: 'app-toolbar',
@@ -46,6 +51,7 @@ export class ToolbarComponent {
   readonly tema = input.required<AppTheme>();
   readonly tamanhoFonte = input.required<FontSizePreset>();
   readonly mostrarCamera = input.required<boolean>();
+  readonly traduzindo = input(false);
 
   readonly alternarLeitura = output<void>();
   readonly pararLeitura = output<void>();
@@ -54,20 +60,26 @@ export class ToolbarComponent {
   readonly vozAlterada = output<string>();
   readonly alternarTema = output<void>();
   readonly tamanhoFonteAlterado = output<FontSizePreset>();
+  readonly traduzirTexto = output<TranslationRequest>();
   readonly colar = output<void>();
   readonly arquivosSelecionados = output<readonly File[]>();
   readonly compartilhar = output<void>();
   readonly limpar = output<void>();
 
   protected readonly idiomas = IDIOMAS_LEITURA;
-  protected readonly opcoesFonte = OPCOES_FONTE;
+  protected readonly idiomasOrigem = IDIOMAS_TRADUCAO_ORIGEM;
   protected readonly menuAberto = signal(false);
   protected readonly menuPreferenciasAberto = signal(false);
   protected readonly listaVozesAberta = signal(false);
+  protected readonly painelTraducaoAberto = signal(false);
+  protected readonly listaTraducaoAberta = signal<CampoTraducao | null>(null);
+  protected readonly origemTraducao = signal('en');
+  protected readonly destinoTraducao = signal<ReadingLanguageCode>('pt-BR');
 
   protected readonly estaLendo = computed(() => this.estadoLeitura() === 'playing');
   protected readonly leituraAtiva = computed(() => this.estadoLeitura() !== 'idle');
   protected readonly labelVelocidade = computed(() => `${this.velocidade()}x`);
+  protected readonly labelFonte = computed(() => ROTULOS_FONTE[this.tamanhoFonte()]);
   protected readonly mostrarSeletorVoz = computed(() => this.vozesDisponiveis().length > 1);
   protected readonly nomeVozAtiva = computed(() => {
     const voz = this.vozAtiva();
@@ -79,6 +91,17 @@ export class ToolbarComponent {
     const idx = ativa ? vozes.indexOf(ativa) : 0;
     return `${Math.max(1, idx + 1)}/${vozes.length}`;
   });
+  protected readonly nomeOrigemTraducao = computed(() => {
+    const codigo = this.origemTraducao();
+    return this.idiomasOrigem.find((item) => item.codigo === codigo)?.nome ?? codigo;
+  });
+  protected readonly nomeDestinoTraducao = computed(() => {
+    const codigo = this.destinoTraducao();
+    return this.idiomas.find((item) => item.codigo === codigo)!.nome;
+  });
+  protected readonly podeTraduzir = computed(
+    () => !this.traduzindo() && this.origemTraducao() !== this.destinoTraducao().split('-')[0]
+  );
   protected readonly tooltipTema = computed(() =>
     this.tema() === 'dark' ? 'Tema claro' : 'Tema escuro'
   );
@@ -91,21 +114,68 @@ export class ToolbarComponent {
 
   protected abrirMenu(): void {
     this.menuAberto.set(true);
-    this.menuPreferenciasAberto.set(false);
-    this.listaVozesAberta.set(false);
+    this.fecharPreferencias();
   }
 
   protected alternarMenuPreferencias(): void {
     this.menuPreferenciasAberto.update((aberto) => {
       if (aberto) {
-        this.listaVozesAberta.set(false);
+        this.fecharSubpaineis();
       }
       return !aberto;
     });
   }
 
+  protected ciclarTamanhoFonte(): void {
+    const indiceAtual = TAMANHOS_FONTE.indexOf(this.tamanhoFonte());
+    const proximo = TAMANHOS_FONTE[(indiceAtual + 1) % TAMANHOS_FONTE.length]!;
+    this.tamanhoFonteAlterado.emit(proximo);
+  }
+
+  protected alternarPainelTraducao(): void {
+    this.painelTraducaoAberto.update((aberto) => {
+      if (aberto) {
+        this.listaTraducaoAberta.set(null);
+        return false;
+      }
+      this.listaVozesAberta.set(false);
+      this.destinoTraducao.set(this.idioma());
+      return true;
+    });
+  }
+
+  protected alternarListaTraducao(campo: CampoTraducao): void {
+    this.listaTraducaoAberta.update((atual) => (atual === campo ? null : campo));
+  }
+
+  protected selecionarOrigemTraducao(codigo: string): void {
+    this.origemTraducao.set(codigo);
+    this.listaTraducaoAberta.set(null);
+  }
+
+  protected selecionarDestinoTraducao(codigo: ReadingLanguageCode): void {
+    this.destinoTraducao.set(codigo);
+    this.listaTraducaoAberta.set(null);
+  }
+
+  protected confirmarTraducao(): void {
+    if (!this.podeTraduzir()) return;
+    const pedido: TranslationRequest = {
+      origem: this.origemTraducao(),
+      destino: this.destinoTraducao()
+    };
+    this.fecharTudo();
+    this.traduzirTexto.emit(pedido);
+  }
+
   protected alternarListaVozes(): void {
-    this.listaVozesAberta.update((aberta) => !aberta);
+    this.listaVozesAberta.update((aberta) => {
+      if (!aberta) {
+        this.painelTraducaoAberto.set(false);
+        this.listaTraducaoAberta.set(null);
+      }
+      return !aberta;
+    });
   }
 
   protected selecionarIdioma(codigo: ReadingLanguageCode): void {
@@ -127,30 +197,22 @@ export class ToolbarComponent {
   }
 
   protected acionarColar(): void {
-    this.listaVozesAberta.set(false);
-    this.menuPreferenciasAberto.set(false);
-    this.menuAberto.set(false);
+    this.fecharTudo();
     this.colar.emit();
   }
 
   protected acionarCompartilhar(): void {
-    this.listaVozesAberta.set(false);
-    this.menuPreferenciasAberto.set(false);
-    this.menuAberto.set(false);
+    this.fecharTudo();
     this.compartilhar.emit();
   }
 
   protected acionarLimpar(): void {
-    this.listaVozesAberta.set(false);
-    this.menuPreferenciasAberto.set(false);
-    this.menuAberto.set(false);
+    this.fecharTudo();
     this.limpar.emit();
   }
 
   protected acionarSeletorArquivo(input: HTMLInputElement): void {
-    this.listaVozesAberta.set(false);
-    this.menuPreferenciasAberto.set(false);
-    this.menuAberto.set(false);
+    this.fecharTudo();
     input.click();
   }
 
@@ -158,9 +220,7 @@ export class ToolbarComponent {
     if (!this.menuAberto() || this.hostEl.nativeElement.contains(event.target as Node | null)) {
       return;
     }
-    this.menuAberto.set(false);
-    this.menuPreferenciasAberto.set(false);
-    this.listaVozesAberta.set(false);
+    this.fecharTudo();
   }
 
   protected aoSelecionarArquivos(event: Event): void {
@@ -170,5 +230,21 @@ export class ToolbarComponent {
       this.arquivosSelecionados.emit(arquivos);
     }
     input.value = '';
+  }
+
+  private fecharSubpaineis(): void {
+    this.listaVozesAberta.set(false);
+    this.painelTraducaoAberto.set(false);
+    this.listaTraducaoAberta.set(null);
+  }
+
+  private fecharPreferencias(): void {
+    this.menuPreferenciasAberto.set(false);
+    this.fecharSubpaineis();
+  }
+
+  private fecharTudo(): void {
+    this.menuAberto.set(false);
+    this.fecharPreferencias();
   }
 }

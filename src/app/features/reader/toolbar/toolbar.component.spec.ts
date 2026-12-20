@@ -1,7 +1,11 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { FontSizePreset, ReadingLanguageCode } from '../../../core/models/reading.model';
+import {
+  FontSizePreset,
+  ReadingLanguageCode,
+  TranslationRequest
+} from '../../../core/models/reading.model';
 import { ToolbarComponent } from './toolbar.component';
 
 describe('ToolbarComponent', () => {
@@ -30,13 +34,15 @@ describe('ToolbarComponent', () => {
     expect(drawer.classList.contains('is-open')).toBe(false);
     expect(settingsDrawer.classList.contains('is-open')).toBe(false);
     expect(moreToggle.classList.contains('is-collapsed')).toBe(false);
-    expect(botoes).toHaveLength(18); // 3 fontes + theme + 6 idiomas + play, speed, settings, paste, image, share, clear, more
+    expect(botoes).toHaveLength(20); // font + translate + theme + 3 controles traducao + 6 idiomas + play, speed, settings, paste, image, share, clear, more
     for (const botao of botoes) {
       const clone = botao.cloneNode(true) as HTMLElement;
       clone.querySelectorAll('svg').forEach((svg) => svg.remove());
       expect(clone.textContent?.trim()).toBe('');
     }
     expect(toolbar.querySelector('#btn-speed')?.getAttribute('data-label')).toBe('1.25x');
+    expect(toolbar.querySelector('#btn-font')?.getAttribute('data-label')).toBe('A');
+    expect(toolbar.querySelector('#btn-translate')?.getAttribute('data-tooltip')).toBe('Traduzir');
     expect(toolbar.querySelector('#btn-settings')?.getAttribute('data-tooltip')).toBe('Preferências');
     expect(toolbar.querySelector('#btn-theme')?.getAttribute('data-tooltip')).toBe('Tema claro');
     expect(toolbar.querySelector('#btn-more')?.getAttribute('data-tooltip')).toBe('Mais opções');
@@ -44,7 +50,7 @@ describe('ToolbarComponent', () => {
     expect(toolbar.querySelector('#btn-play')?.getAttribute('data-tooltip')).toBe('Ler agora');
     expect(toolbar.querySelector('#btn-paste')?.getAttribute('tabindex')).toBe('-1');
     expect(toolbar.querySelector('.lang-option')?.getAttribute('tabindex')).toBe('-1');
-    expect(toolbar.querySelector('.font-option')?.getAttribute('tabindex')).toBe('-1');
+    expect(toolbar.querySelector('#btn-font')?.getAttribute('tabindex')).toBe('-1');
   });
 
   it('deve expandir sanfona ocultando botão de menu e recolher ao acionar botões', () => {
@@ -87,9 +93,7 @@ describe('ToolbarComponent', () => {
     const btnMore = fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement;
     const btnSettings = fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement;
     const btnTheme = fixture.nativeElement.querySelector('#btn-theme') as HTMLButtonElement;
-    const opcoesFonte = Array.from(
-      fixture.nativeElement.querySelectorAll('.font-option')
-    ) as HTMLButtonElement[];
+    const btnFont = fixture.nativeElement.querySelector('#btn-font') as HTMLButtonElement;
     const btnPaste = fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement;
     const btnShare = fixture.nativeElement.querySelector('#btn-share') as HTMLButtonElement;
     const btnClear = fixture.nativeElement.querySelector('#btn-clear') as HTMLButtonElement;
@@ -109,11 +113,15 @@ describe('ToolbarComponent', () => {
 
     btnSettings.click();
     fixture.detectChanges();
-    expect(opcoesFonte[0]?.classList.contains('is-selected')).toBe(true);
+    expect(btnFont.getAttribute('data-label')).toBe('A-');
     expect(btnTheme.getAttribute('data-tooltip')).toBe('Tema escuro');
-    opcoesFonte[2]!.click();
+    btnFont.click();
+    fixture.componentRef.setInput('tamanhoFonte', 'lg');
+    fixture.detectChanges();
+    expect(btnFont.getAttribute('data-label')).toBe('A+');
+    btnFont.click();
     btnTheme.click();
-    expect(fontes).toEqual(['lg']);
+    expect(fontes).toEqual(['md', 'sm']);
     expect(onTheme).toHaveBeenCalledTimes(1);
 
     btnPaste.click();
@@ -409,5 +417,109 @@ describe('ToolbarComponent', () => {
     expect(countComAtiva).toBe('1/2');
     expect(clone.textContent?.trim()).toBe('');
     expect(vozesEmitidas).toEqual(['uri-francisca', 'Antonio']);
+  });
+
+  it('deve expandir painel de tradução com seleção de origem e destino, bloquear pares iguais e emitir traduzirTexto', () => {
+    const voz1 = { name: 'Francisca', voiceURI: 'uri-francisca' } as SpeechSynthesisVoice;
+    const voz2 = { name: 'Antonio', voiceURI: 'uri-antonio' } as SpeechSynthesisVoice;
+    TestBed.configureTestingModule({
+      imports: [ToolbarComponent],
+      providers: [provideZonelessChangeDetection()]
+    });
+    const fixture = TestBed.createComponent(ToolbarComponent);
+    const pedidos: TranslationRequest[] = [];
+    fixture.componentInstance.traduzirTexto.subscribe((pedido) => pedidos.push(pedido));
+    fixture.componentRef.setInput('speechSuportado', true);
+    fixture.componentRef.setInput('estadoLeitura', 'idle');
+    fixture.componentRef.setInput('velocidade', 1);
+    fixture.componentRef.setInput('idioma', 'pt-BR');
+    fixture.componentRef.setInput('tema', 'dark');
+    fixture.componentRef.setInput('tamanhoFonte', 'md');
+    fixture.componentRef.setInput('mostrarCamera', false);
+    fixture.componentRef.setInput('vozesDisponiveis', [voz1, voz2]);
+    fixture.componentRef.setInput('vozAtiva', voz1);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const btnTranslate = fixture.nativeElement.querySelector('#btn-translate') as HTMLButtonElement;
+    const btnVoice = fixture.nativeElement.querySelector('#btn-voice') as HTMLButtonElement;
+    const btnFrom = fixture.nativeElement.querySelector('#btn-translate-from') as HTMLButtonElement;
+    const btnTo = fixture.nativeElement.querySelector('#btn-translate-to') as HTMLButtonElement;
+    const btnRun = fixture.nativeElement.querySelector('#btn-translate-run') as HTMLButtonElement;
+    const translateDrawer = fixture.nativeElement.querySelector('.translate-drawer') as HTMLElement;
+
+    // Abre vozes, depois tradução fecha vozes
+    btnVoice.click();
+    fixture.detectChanges();
+    btnTranslate.click();
+    fixture.detectChanges();
+    const abertoAposClique = translateDrawer.classList.contains('is-open');
+
+    // Fecha e reabre tradução
+    btnTranslate.click();
+    fixture.detectChanges();
+    const fechadoAposSegundoClique = translateDrawer.classList.contains('is-open');
+    btnTranslate.click();
+    fixture.detectChanges();
+
+    // Abre lista de origem, fecha clicando de novo, reabre e escolhe Português (igual ao destino pt-BR -> desabilita)
+    btnFrom.click();
+    fixture.detectChanges();
+    btnFrom.click();
+    fixture.detectChanges();
+    btnFrom.click();
+    fixture.detectChanges();
+    const origens = Array.from(
+      fixture.nativeElement.querySelectorAll('.translate-lang-item')
+    ) as HTMLButtonElement[];
+    origens.find((el) => el.getAttribute('data-name') === 'Português')!.click();
+    fixture.detectChanges();
+    const desabilitadoQuandoIgual = btnRun.disabled;
+    // Chamada direta enquanto desabilitado não emite
+    (fixture.componentInstance as unknown as { confirmarTraducao: () => void }).confirmarTraducao();
+
+    // Escolhe destino Inglês e confirma
+    btnTo.click();
+    fixture.detectChanges();
+    const destinos = Array.from(
+      fixture.nativeElement.querySelectorAll('.translate-lang-item')
+    ) as HTMLButtonElement[];
+    destinos.find((el) => el.getAttribute('data-name') === 'English')!.click();
+    fixture.detectChanges();
+
+    // Testa fallback de nome desconhecido na origem e retorno para válido
+    (fixture.componentInstance as unknown as { selecionarOrigemTraducao: (c: string) => void }).selecionarOrigemTraducao('xx');
+    fixture.detectChanges();
+    const nomeFallback = btnFrom.getAttribute('data-name');
+    (fixture.componentInstance as unknown as { selecionarOrigemTraducao: (c: string) => void }).selecionarOrigemTraducao('ja');
+    fixture.detectChanges();
+
+    btnRun.click();
+    fixture.detectChanges();
+
+    // Ao clicar em vozes novamente com tradução aberta, fecha tradução
+    (fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    btnTranslate.click();
+    fixture.detectChanges();
+    btnVoice.click();
+    fixture.detectChanges();
+    btnVoice.click();
+    fixture.detectChanges();
+
+    expect(abertoAposClique).toBe(true);
+    expect(fechadoAposSegundoClique).toBe(false);
+    expect(origens.length).toBeGreaterThan(40);
+    expect(destinos).toHaveLength(6);
+    expect(desabilitadoQuandoIgual).toBe(true);
+    expect(nomeFallback).toBe('xx');
+    expect(pedidos).toEqual([{ origem: 'ja', destino: 'en-US' }]);
+    expect(translateDrawer.classList.contains('is-open')).toBe(false);
   });
 });

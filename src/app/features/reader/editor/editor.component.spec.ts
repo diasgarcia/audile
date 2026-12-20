@@ -444,4 +444,41 @@ describe('EditorComponent', () => {
       fixture.nativeElement.remove();
     }
   });
+
+  it('deve substituir o conteúdo inteiro via edição nativa ou fallback preservando eventos', () => {
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [provideZonelessChangeDetection()]
+    });
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    const emitidos: string[] = [];
+    component.textoAlterado.subscribe((valor) => emitidos.push(valor));
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    const docComExec = document as Document & {
+      execCommand?: (cmd: string, ui?: boolean, val?: string) => boolean;
+    };
+    const originalExec = docComExec.execCommand;
+
+    try {
+      component.definirTexto('Original');
+      docComExec.execCommand = vi.fn((_cmd, _ui, val) => {
+        editorEl.textContent = val ?? '';
+        return true;
+      });
+      component.substituirTexto('Traduzido nativo');
+
+      docComExec.execCommand = vi.fn(() => false);
+      component.substituirTexto('Traduzido fallback');
+
+      expect(emitidos).toEqual(['Traduzido nativo', 'Traduzido fallback']);
+      expect(editorEl.textContent).toBe('Traduzido fallback');
+    } finally {
+      docComExec.execCommand = originalExec;
+      fixture.nativeElement.remove();
+    }
+  });
 });
