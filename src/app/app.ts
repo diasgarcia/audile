@@ -16,6 +16,7 @@ import {
   ReadingLanguageCode,
   TAMANHO_FONTE_PADRAO,
   TEXTO_BOAS_VINDAS,
+  TranslationRequest,
   VELOCIDADES_LEITURA
 } from './core/models/reading.model';
 import { OcrService } from './core/services/ocr/ocr.service';
@@ -27,6 +28,7 @@ import {
 import { SpeechService } from './core/services/speech/speech.service';
 import { StatusService } from './core/services/status/status.service';
 import { StorageService } from './core/services/storage/storage.service';
+import { TranslationService } from './core/services/translation/translation.service';
 import { SHARE_TARGET_CONSUMER_TOKEN, WINDOW_TOKEN } from './core/tokens/browser.tokens';
 import {
   compartilharConteudo,
@@ -77,6 +79,7 @@ export class AppComponent implements AfterViewInit {
   private readonly storage = inject(StorageService);
   protected readonly status = inject(StatusService);
   protected readonly speech = inject(SpeechService);
+  protected readonly translation = inject(TranslationService);
   private readonly ocr = inject(OcrService);
   private readonly pdf = inject(PdfService);
   private readonly consumirCompartilhamento = inject(SHARE_TARGET_CONSUMER_TOKEN);
@@ -191,6 +194,35 @@ export class AppComponent implements AfterViewInit {
   protected aoAlterarTamanhoFonte(novoTamanho: FontSizePreset): void {
     this.aplicarTamanhoFonte(novoTamanho);
     this.storage.salvarTamanhoFonte(novoTamanho);
+  }
+
+  protected async aoTraduzirTexto(pedido: TranslationRequest): Promise<void> {
+    const atual = this.texto();
+    if (!atual.trim()) {
+      this.status.mostrar('Cole um texto antes de traduzir', 2000);
+      return;
+    }
+
+    this.speech.parar();
+    try {
+      const traduzido = await this.translation.traduzir(
+        atual,
+        pedido.origem,
+        pedido.destino,
+        (mensagem) => this.status.mostrar(mensagem)
+      );
+      this.editor().substituirTexto(traduzido);
+      if (this.speech.idioma() !== pedido.destino) {
+        this.speech.definirIdioma(pedido.destino, this.storage.carregarVoz(pedido.destino));
+        this.storage.salvarIdioma(pedido.destino);
+        this.win.document.documentElement.lang = pedido.destino;
+      }
+      this.status.mostrar(`Traduzido para ${obterConfigIdioma(pedido.destino).nome}`, 2000);
+    } catch (erro: unknown) {
+      const mensagem =
+        erro instanceof Error && erro.message ? erro.message : 'Erro ao traduzir o texto.';
+      this.status.mostrar(mensagem, 3500);
+    }
   }
 
   protected limparTudo(): void {

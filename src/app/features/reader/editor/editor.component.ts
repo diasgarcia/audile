@@ -157,6 +157,20 @@ export class EditorComponent {
     this.emitirTexto(el);
   }
 
+  substituirTexto(texto: string): void {
+    const el = this.editorEl().nativeElement;
+    el.focus();
+    const sel = this.win.getSelection();
+    const range = el.ownerDocument.createRange();
+    range.selectNodeContents(el);
+
+    if (!this.executarComandoEdicao(el, sel, range, 'insertText', texto)) {
+      el.textContent = texto;
+    }
+
+    this.emitirTexto(el);
+  }
+
   inserirTexto(textoLimpo: string): void {
     if (!textoLimpo) return;
 

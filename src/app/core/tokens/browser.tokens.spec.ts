@@ -14,6 +14,7 @@ import {
 import {
   buscarAssetOcrComCache,
   criarWorkerOcrPadrao,
+  criarWorkerTraducaoPadrao,
   IMAGE_PREPROCESSOR_TOKEN,
   importarOnnxRuntime,
   LOCAL_STORAGE_TOKEN,
@@ -31,6 +32,8 @@ import {
   resolverModuloOnnxRuntime,
   SHARE_TARGET_CONSUMER_TOKEN,
   SPEECH_SYNTHESIS_TOKEN,
+  TRANSLATION_ASSET_FETCHER_TOKEN,
+  TRANSLATION_WORKER_FACTORY_TOKEN,
   WAKE_LOCK_TOKEN,
   WINDOW_TOKEN
 } from './browser.tokens';
@@ -117,6 +120,8 @@ describe('browser.tokens', () => {
     const preprocessor = TestBed.inject(IMAGE_PREPROCESSOR_TOKEN);
     const pdfLoader = TestBed.inject(PDF_JS_LOADER_TOKEN);
     const shareConsumer = TestBed.inject(SHARE_TARGET_CONSUMER_TOKEN);
+    const translationWorkerFactory = TestBed.inject(TRANSLATION_WORKER_FACTORY_TOKEN);
+    const translationFetcher = TestBed.inject(TRANSLATION_ASSET_FETCHER_TOKEN);
     const createBitmapOriginal = window.createImageBitmap;
     const fetchOriginal = globalThis.fetch;
 
@@ -136,6 +141,8 @@ describe('browser.tokens', () => {
       const ort = await loader();
       const pdfjs = await pdfLoader();
       const buffer = await fetcher('https://example.com/model.onnx');
+      const bufferTraducao = await translationFetcher('https://example.com/model.bin');
+      const workerTraducao = translationWorkerFactory();
       const compartilhado = await shareConsumer();
 
       expect(typeof ort.InferenceSession.create).toBe('function');
@@ -145,6 +152,8 @@ describe('browser.tokens', () => {
       expect(typeof pdfjs.getDocument).toBe('function');
       expect(pdfjs.GlobalWorkerOptions.workerSrc).toMatch(/assets\/pdf\.worker\.min\.mjs$/);
       expect(new Uint8Array(buffer)).toEqual(new Uint8Array([1, 2, 3]));
+      expect(new Uint8Array(bufferTraducao)).toEqual(new Uint8Array([1, 2, 3]));
+      expect(workerTraducao).toBeNull();
       expect(compartilhado).toBeNull();
       await expect(preprocessor(new Blob(['x']))).rejects.toThrow('Dimensões inválidas da imagem.');
     } finally {
@@ -181,12 +190,19 @@ describe('browser.tokens', () => {
 
     try {
       const criado = criarWorkerOcrPadrao();
+      const criadoTraducao = criarWorkerTraducaoPadrao('https://audile.example/');
       (globalThis as { Worker?: typeof Worker }).Worker = undefined;
       const semSuporte = criarWorkerOcrPadrao();
+      const semSuporteTraducao = criarWorkerTraducaoPadrao('https://audile.example/');
 
       expect(criado).toBeInstanceOf(WorkerMock);
       expect(instancias[0]?.opcoes).toEqual({ type: 'module' });
+      expect(criadoTraducao).toBeInstanceOf(WorkerMock);
+      expect(instancias[1]?.url.href).toBe(
+        'https://audile.example/assets/bergamot/translator-worker.js'
+      );
       expect(semSuporte).toBeNull();
+      expect(semSuporteTraducao).toBeNull();
     } finally {
       (globalThis as { Worker?: typeof Worker }).Worker = workerGlobalOriginal;
     }

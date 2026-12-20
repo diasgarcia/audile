@@ -19,6 +19,7 @@ import { PdfService } from './core/services/pdf/pdf.service';
 import { SpeechService } from './core/services/speech/speech.service';
 import { StatusService } from './core/services/status/status.service';
 import { StorageService } from './core/services/storage/storage.service';
+import { TranslationService } from './core/services/translation/translation.service';
 import { SHARE_TARGET_CONSUMER_TOKEN, WINDOW_TOKEN } from './core/tokens/browser.tokens';
 import { criarLinkCompartilhavel } from './core/utils/share-link/share-link.util';
 import { ImageCropperComponent } from './features/reader/image-cropper/image-cropper.component';
@@ -128,6 +129,22 @@ function criarSetupApp(opcoes?: {
     )
   };
 
+  const traduzindoSignal = signal(false);
+  const translationMock = {
+    traduzindo: traduzindoSignal.asReadonly(),
+    traduzir: vi.fn(
+      async (
+        _texto: string,
+        _origem: string,
+        _destino: ReadingLanguageCode,
+        aoProgresso?: (msg: string) => void
+      ) => {
+        aoProgresso?.('Traduzindo…');
+        return 'Texto traduzido.';
+      }
+    )
+  };
+
   const statusMock = {
     mensagem: signal('').asReadonly(),
     mostrar: vi.fn(),
@@ -186,6 +203,7 @@ function criarSetupApp(opcoes?: {
       { provide: SpeechService, useValue: speechMock },
       { provide: OcrService, useValue: ocrMock },
       { provide: PdfService, useValue: pdfMock },
+      { provide: TranslationService, useValue: translationMock },
       { provide: StatusService, useValue: statusMock },
       { provide: WINDOW_TOKEN, useValue: winMock },
       { provide: SHARE_TARGET_CONSUMER_TOKEN, useValue: shareConsumerMock }
@@ -203,6 +221,8 @@ function criarSetupApp(opcoes?: {
     ocrEmAndamento,
     pdfMock,
     pdfEmAndamento,
+    translationMock,
+    traduzindoSignal,
     statusMock,
     winMock,
     metaTemaMock,
@@ -717,9 +737,7 @@ describe('AppComponent', () => {
     (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
     fixture.detectChanges();
     const btnTheme = fixture.nativeElement.querySelector('#btn-theme') as HTMLButtonElement;
-    const opcoesFonte = Array.from(
-      fixture.nativeElement.querySelectorAll('.font-option')
-    ) as HTMLButtonElement[];
+    const btnFont = fixture.nativeElement.querySelector('#btn-font') as HTMLButtonElement;
 
     expect(winMock.document.documentElement.dataset['theme']).toBe('light');
     expect(metaTemaMock.setAttribute).toHaveBeenCalledWith('content', '#f7f7f5');
@@ -727,8 +745,9 @@ describe('AppComponent', () => {
 
     btnTheme.click();
     btnTheme.click();
-    opcoesFonte[1]!.click();
-    opcoesFonte[2]!.click();
+    btnFont.click();
+    fixture.detectChanges();
+    btnFont.click();
     fixture.detectChanges();
 
     expect(storageMock.salvarTema).toHaveBeenNthCalledWith(1, 'dark');
@@ -1196,5 +1215,89 @@ describe('AppComponent', () => {
     expect(speechMock.parar).toHaveBeenCalledTimes(1);
     expect(textoNoEditor).toBe('Texto colado na mesma aba.');
     expect(storageMock.salvarTexto).toHaveBeenCalledWith('Texto colado na mesma aba.');
+  });
+
+  it('deve traduzir o texto do editor, atualizar idioma de leitura quando mudar e tratar texto vazio ou erros', async () => {
+    const setupVazio = criarSetupApp({ textoSalvo: '' });
+    abrirMenu(setupVazio.fixture);
+    (setupVazio.fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
+    setupVazio.fixture.detectChanges();
+    (setupVazio.fixture.nativeElement.querySelector('#btn-translate') as HTMLButtonElement).click();
+    setupVazio.fixture.detectChanges();
+    (setupVazio.fixture.nativeElement.querySelector('#btn-translate-run') as HTMLButtonElement).click();
+    await Promise.resolve();
+    expect(setupVazio.statusMock.mostrar).toHaveBeenCalledWith(
+      'Cole um texto antes de traduzir',
+      2000
+    );
+
+    TestBed.resetTestingModule();
+    const { fixture, speechMock, storageMock, statusMock, translationMock, winMock } =
+      criarSetupApp({ textoSalvo: 'Hello world.', idiomaSalvo: 'pt-BR' });
+
+    abrirMenu(fixture);
+    (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#btn-translate') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#btn-translate-run') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      if (!statusMock.mostrar.mock.calls.some(([msg]) => msg === 'Traduzido para Português')) {
+        throw new Error('Aguardando tradução');
+      }
+    });
+
+    // Traduzindo para outro idioma (en-US) deve trocar idioma do leitor
+    abrirMenu(fixture);
+    (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#btn-translate') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#btn-translate-from') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const origens = Array.from(
+      fixture.nativeElement.querySelectorAll('.translate-lang-item')
+    ) as HTMLButtonElement[];
+    origens.find((el) => el.getAttribute('data-name') === 'Português')!.click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#btn-translate-to') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const destinos = Array.from(
+      fixture.nativeElement.querySelectorAll('.translate-lang-item')
+    ) as HTMLButtonElement[];
+    destinos.find((el) => el.getAttribute('data-name') === 'English')!.click();
+    fixture.detectChanges();
+    translationMock.traduzir.mockResolvedValueOnce('Translated text.');
+    (fixture.nativeElement.querySelector('#btn-translate-run') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      if (!statusMock.mostrar.mock.calls.some(([msg]) => msg === 'Traduzido para English')) {
+        throw new Error('Aguardando tradução para inglês');
+      }
+    });
+
+    // Erros com mensagem e sem mensagem
+    translationMock.traduzir.mockRejectedValueOnce(new Error('Falha de rede'));
+    await (fixture.componentInstance as unknown as {
+      aoTraduzirTexto: (p: { origem: string; destino: ReadingLanguageCode }) => Promise<void>;
+    }).aoTraduzirTexto({ origem: 'en', destino: 'pt-BR' });
+
+    translationMock.traduzir.mockRejectedValueOnce('erro-desconhecido');
+    await (fixture.componentInstance as unknown as {
+      aoTraduzirTexto: (p: { origem: string; destino: ReadingLanguageCode }) => Promise<void>;
+    }).aoTraduzirTexto({ origem: 'en', destino: 'pt-BR' });
+
+    expect(speechMock.parar).toHaveBeenCalled();
+    expect(translationMock.traduzir).toHaveBeenNthCalledWith(
+      1,
+      'Hello world.',
+      'en',
+      'pt-BR',
+      expect.any(Function)
+    );
+    expect(storageMock.salvarIdioma).toHaveBeenCalledWith('en-US');
+    expect(winMock.document.documentElement.lang).toBe('en-US');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Traduzindo…');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Falha de rede', 3500);
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao traduzir o texto.', 3500);
   });
 });
