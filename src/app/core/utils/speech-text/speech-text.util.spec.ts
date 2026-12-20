@@ -28,22 +28,27 @@ describe('speech-text.util', () => {
   });
 
   it('deve identificar pontos de abreviações simples e compostas sem confundir reticências ou fim de frase', () => {
-    const pt = 'Veja a fig. 3, p. ex. na pág. 12. Fim...';
-    const en = 'Use e.g. this and i.e. that. End.';
+    const pt = 'Veja a fig. 3, p. ex. na pág. 12 em 370 a.C. e 50 d.C. Fim...';
+    const en = 'Use e.g. this, i.e. that and x.y. End.';
 
     const resultados = {
       fig: ehPontoDeAbreviacao(pt, pt.indexOf('fig.') + 3),
       pExPrimeiro: ehPontoDeAbreviacao(pt, pt.indexOf('p. ex.') + 1),
       pExSegundo: ehPontoDeAbreviacao(pt, pt.indexOf('ex.') + 2),
       pag: ehPontoDeAbreviacao(pt, pt.indexOf('pág.') + 3),
-      numero: ehPontoDeAbreviacao(pt, pt.indexOf('12.') + 2),
+      acPrimeiro: ehPontoDeAbreviacao(pt, pt.indexOf('a.C.') + 1),
+      acSegundo: ehPontoDeAbreviacao(pt, pt.indexOf('a.C.') + 3),
+      dcPrimeiro: ehPontoDeAbreviacao(pt, pt.indexOf('d.C.') + 1),
+      dcSegundo: ehPontoDeAbreviacao(pt, pt.indexOf('d.C.') + 3),
+      numero: ehPontoDeAbreviacao(pt, pt.indexOf('12') + 1),
       reticencias: ehPontoDeAbreviacao(pt, pt.indexOf('...')),
       naoPonto: ehPontoDeAbreviacao(pt, 0),
       egPrimeiro: ehPontoDeAbreviacao(en, en.indexOf('e.g.') + 1),
       egSegundo: ehPontoDeAbreviacao(en, en.indexOf('e.g.') + 3),
       iePrimeiro: ehPontoDeAbreviacao(en, en.indexOf('i.e.') + 1),
       ieSegundo: ehPontoDeAbreviacao(en, en.indexOf('i.e.') + 3),
-      fimEn: ehPontoDeAbreviacao(en, en.indexOf('that.') + 4)
+      desconhecida: ehPontoDeAbreviacao(en, en.indexOf('x.y.') + 1),
+      fimEn: ehPontoDeAbreviacao(en, en.indexOf('End.') + 3)
     };
 
     expect(resultados).toEqual({
@@ -51,6 +56,10 @@ describe('speech-text.util', () => {
       pExPrimeiro: true,
       pExSegundo: true,
       pag: true,
+      acPrimeiro: true,
+      acSegundo: true,
+      dcPrimeiro: true,
+      dcSegundo: true,
       numero: false,
       reticencias: false,
       naoPonto: false,
@@ -58,17 +67,18 @@ describe('speech-text.util', () => {
       egSegundo: true,
       iePrimeiro: true,
       ieSegundo: true,
+      desconhecida: false,
       fimEn: false
     });
   });
 
   it('deve expandir abreviações e romanos contextuais em pt-BR sem afetar letras isoladas', () => {
-    const entrada = 'Veja a fig. 3 no cap. II, p. ex. na pág. 12 do séc. XXI (Canto I).';
+    const entrada = 'Veja a fig. 3 no cap. II, p. ex. na pág. 12 de 370 a.C. ao séc. XXI d.C. (Canto I).';
 
     const resultado = prepararTextoParaFala(entrada, 'pt-BR');
 
     expect(resultado).toBe(
-      'Veja a figura 3 no capítulo 2, por exemplo na página 12 do século 21 (Canto 1)'
+      'Veja a figura 3 no capítulo 2, por exemplo na página 12 de 370 antes de Cristo ao século 21 depois de Cristo (Canto 1)'
     );
   });
 

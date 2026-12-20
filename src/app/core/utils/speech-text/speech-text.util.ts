@@ -77,13 +77,17 @@ const ABREVIACOES_COMPOSTAS: Readonly<
 > = {
   'pt-BR': [
     ['p. ex.', 'por exemplo'],
-    ['p.ex.', 'por exemplo']
+    ['p.ex.', 'por exemplo'],
+    ['a.c.', 'antes de Cristo'],
+    ['d.c.', 'depois de Cristo']
   ],
   'en-US': [
     ['e.g.', 'for example'],
     ['i.e.', 'that is']
   ]
 };
+
+const PARES_PONTO_COMPOSTO = new Set<string>(['e.g', 'i.e', 'a.c', 'd.c']);
 
 const TODAS_ABREVIACOES_PONTO = new Set<string>(
   Object.values(ABREVIACOES_POR_IDIOMA).flatMap((mapa) => Object.keys(mapa))
@@ -196,11 +200,12 @@ function ehAbreviacaoCompostaPonto(
 ): boolean {
   const apos = paragrafo.slice(indicePonto + 1).toLowerCase();
   if (palavra === 'p' && apos.trimStart().startsWith('ex.')) return true;
-  if (palavra === 'e' && apos.startsWith('g.')) return true;
-  if (palavra === 'i' && apos.startsWith('e.')) return true;
+  if (apos.length >= 2 && apos[1] === '.' && PARES_PONTO_COMPOSTO.has(`${palavra}.${apos[0]}`)) {
+    return true;
+  }
 
   const antes = paragrafo.slice(Math.max(0, indicePonto - 3), indicePonto).toLowerCase();
-  return (palavra === 'g' && antes === 'e.g') || (palavra === 'e' && antes === 'i.e');
+  return PARES_PONTO_COMPOSTO.has(antes);
 }
 
 /**
