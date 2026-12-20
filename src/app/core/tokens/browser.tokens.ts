@@ -10,6 +10,9 @@ import {
   PdfJsApi,
   PdfJsLoader,
   ShareTargetConsumer,
+  TranslationAssetFetcher,
+  TranslationWorkerFactory,
+  TranslationWorkerLike,
   WakeLockApi
 } from '../models/reading.model';
 import { preprocessarImagemParaOcr } from '../utils/image-preprocessor/image-preprocessor.util';
@@ -20,6 +23,7 @@ import {
   resolverModuloOnnxRuntime
 } from '../utils/paddle-ocr/paddle-ocr.util';
 import { consumirCompartilhamentoPendente } from '../utils/share-target/share-target.util';
+import { buscarAssetTraducaoComCache } from '../utils/translation/translation.util';
 
 export { buscarAssetOcrComCache, importarOnnxRuntime, resolverModuloOnnxRuntime };
 export type { ModuloOnnxRuntime };
@@ -39,6 +43,15 @@ export function criarWorkerOcrPadrao(): OcrWorkerLike | null {
   return new Worker(new URL('../workers/ocr.worker', import.meta.url), {
     type: 'module'
   });
+}
+
+export function criarWorkerTraducaoPadrao(
+  baseUri: string = document.baseURI
+): TranslationWorkerLike | null {
+  if (typeof Worker !== 'function') {
+    return null;
+  }
+  return new Worker(new URL('assets/bergamot/translator-worker.js', baseUri));
 }
 
 export function obterLocalStoragePadrao(win: Window): Storage | null {
@@ -144,5 +157,22 @@ export const SHARE_TARGET_CONSUMER_TOKEN = new InjectionToken<ShareTargetConsume
   {
     providedIn: 'root',
     factory: () => () => consumirCompartilhamentoPendente()
+  }
+);
+
+export const TRANSLATION_WORKER_FACTORY_TOKEN = new InjectionToken<TranslationWorkerFactory>(
+  'TRANSLATION_WORKER_FACTORY_TOKEN',
+  {
+    providedIn: 'root',
+    factory: () => () => criarWorkerTraducaoPadrao()
+  }
+);
+
+export const TRANSLATION_ASSET_FETCHER_TOKEN = new InjectionToken<TranslationAssetFetcher>(
+  'TRANSLATION_ASSET_FETCHER_TOKEN',
+  {
+    providedIn: 'root',
+    factory: () => (url: string, aoProgredir?: OcrAssetProgress) =>
+      buscarAssetTraducaoComCache(url, aoProgredir)
   }
 );

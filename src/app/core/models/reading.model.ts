@@ -260,3 +260,49 @@ export interface SharedContent {
 }
 
 export type ShareTargetConsumer = () => Promise<SharedContent | null>;
+
+export interface TranslationSourceLanguage {
+  readonly codigo: string;
+  readonly nome: string;
+}
+
+export interface TranslationRequest {
+  readonly origem: string;
+  readonly destino: ReadingLanguageCode;
+}
+
+export interface TranslationWorkerLike {
+  postMessage(message: unknown, transfer?: Transferable[]): void;
+  addEventListener(type: 'message' | 'error', listener: (event: unknown) => void): void;
+  removeEventListener(type: 'message' | 'error', listener: (event: unknown) => void): void;
+  terminate(): void;
+}
+
+export type TranslationWorkerFactory = () => TranslationWorkerLike | null;
+
+export type TranslationAssetFetcher = (
+  url: string,
+  aoProgredir?: OcrAssetProgress
+) => Promise<ArrayBuffer>;
+
+const CODIGOS_TRADUCAO_PRINCIPAIS = ['en', 'pt', 'es', 'fr', 'de', 'it'] as const;
+const CODIGOS_TRADUCAO_EXTRAS = [
+  'af', 'ar', 'bg', 'bn', 'ca', 'cs', 'da', 'el', 'et', 'eu', 'fa', 'fi', 'gl', 'gu', 'hbs',
+  'he', 'hi', 'hu', 'id', 'is', 'ja', 'kn', 'ko', 'lt', 'lv', 'ml', 'mr', 'ms', 'nb', 'nl',
+  'no', 'pl', 'ro', 'ru', 'sk', 'sl', 'sq', 'sv', 'ta', 'te', 'th', 'tr', 'uk', 'ur', 'vi', 'zh'
+] as const;
+
+function criarIdiomasTraducaoOrigem(): readonly TranslationSourceLanguage[] {
+  const nomes = new Intl.DisplayNames(['pt-BR'], { type: 'language' });
+  const formatar = (codigo: string): TranslationSourceLanguage => {
+    const rotulo = nomes.of(codigo)!;
+    return { codigo, nome: rotulo[0]!.toUpperCase() + rotulo.slice(1) };
+  };
+  const extras = CODIGOS_TRADUCAO_EXTRAS.map(formatar).sort((a, b) =>
+    a.nome.localeCompare(b.nome, 'pt-BR')
+  );
+  return [...CODIGOS_TRADUCAO_PRINCIPAIS.map(formatar), ...extras];
+}
+
+export const IDIOMAS_TRADUCAO_ORIGEM: readonly TranslationSourceLanguage[] =
+  criarIdiomasTraducaoOrigem();
