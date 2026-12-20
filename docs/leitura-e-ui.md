@@ -15,7 +15,7 @@ Arquivos `.txt` e `.md` são lidos localmente via `arquivo.text()` (com fallback
 
 ## Normalização de pronúncia apenas para a fala (`speech-text.util.ts`)
 
-Sem alterar o texto exibido no editor, `prepararFalaComMapa` expande abreviações comuns em `pt-BR` e `en-US` (ex.: `p. ex.`, `fig.`, `cap.`, `pág.`, `séc.`, `dr.`, `e.g.`, `i.e.`, `ch.`, `pp.`), converte numerais romanos contextuais (`Capítulo IV` → `Capítulo 4`, `Canto I` → `Canto 1`) e omite ponto final simples no fim da utterance para evitar pausa dupla do sintetizador. `mapearIntervaloFala` traduz os índices do `onboundary` de volta para o texto original, mantendo o sublinhado alinhado palavra por palavra.
+Sem alterar o texto exibido no editor, `prepararFalaComMapa` expande abreviações comuns em `pt-BR` e `en-US` (ex.: `p. ex.`, `fig.`, `cap.`, `pág.`, `séc.`, `dr.`, `a.C.`, `d.C.`, `e.g.`, `i.e.`, `ch.`, `pp.`), converte numerais romanos contextuais (`Capítulo IV` → `Capítulo 4`, `Canto I` → `Canto 1`) e omite ponto final simples no fim da utterance para evitar pausa dupla do sintetizador. `mapearIntervaloFala` traduz os índices do `onboundary` de volta para o texto original, mantendo o sublinhado alinhado palavra por palavra.
 
 ## Estimativa de tempo (`calcularEstatisticas`)
 
@@ -37,7 +37,13 @@ $$\text{segundos} = \frac{\text{caracteres}}{13{,}5 \cdot v} + \frac{0{,}45 \cdo
 - **Abrir link `#t=`:** substitui o conteúdo do editor apenas pelo texto compartilhado (em nova aba ou na mesma aba via `hashchange`/`popstate`) e limpa o `#t=` do histórico.
 - **Receber no Android (Web Share Target):** com o PWA instalado, o audile aparece no menu **Compartilhar** para imagens, PDFs, textos e arquivos `.txt`/`.md`.
 
+## Tradução local no navegador (`TranslationService` e `translation.util.ts`)
+
+- **Motor Bergamot em Web Worker:** usa os binários WASM do `@mkljczk/bergamot-translator` servidos sob demanda em `assets/bergamot/` (sem impactar o bundle inicial) e os modelos do Mozilla Firefox Translations fixados em commit SHA do Hugging Face (`midudev/firefox-translations`), cacheados na Cache API (`audile-bergamot-v1`).
+- **52 idiomas de origem e pivô automático:** aceita qualquer idioma suportado na origem (nomes localizados via `Intl.DisplayNames('pt-BR')`) para os 6 idiomas de leitura do site, usando pivô automático via inglês (`translateViaPivoting`) quando não há modelo direto.
+- **Integração com o editor:** traduz os parágrafos em lote preservando quebras de linha e o histórico nativo de desfazer (`Ctrl + Z`), e atualiza o idioma de leitura do `SpeechService` para o idioma traduzido.
+
 ## Engenharia da interface (`ToolbarComponent`)
 
 - **Compatibilidade com o Ler em Voz Alta do Edge:** toda a `.toolbar` leva `aria-hidden="true"` e **nenhum botão contém nós de texto no DOM** — rótulos, tooltips e opções são renderizados via atributos `data-*` e pseudo-elementos CSS (`::before`/`::after`).
-- **Sanfona horizontal + preferências (`⚙`):** ao tocar em `⋮`, a barra expande para a esquerda revelando Preferências, Colar, Imagem/PDF/Texto, Câmera (Android), Compartilhar e Limpar. A engrenagem abre a sanfona vertical no próprio card agrupando tamanho da fonte (`A-`, `A`, `A+`), tema claro/escuro, lista rolável expansível de vozes e grade de idiomas (mantendo o painel aberto ao trocar idioma até clicar fora).
+- **Sanfona horizontal + preferências (`⚙`):** ao tocar em `⋮`, a barra expande para a esquerda revelando Preferências, Colar, Imagem/PDF/Texto, Câmera (Android), Compartilhar e Limpar. A engrenagem abre a sanfona vertical no próprio card agrupando o botão cíclico de tamanho da fonte (`A-` / `A` / `A+`), o botão de tradução local (com gaveta expansível `[Origem] → [Destino] [✓]`), tema claro/escuro, lista rolável expansível de vozes e grade de idiomas (mantendo o painel aberto ao trocar idioma até clicar fora).

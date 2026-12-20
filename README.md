@@ -13,7 +13,7 @@
   </p>
 
   <p>
-    Leitura em voz alta, PDF e OCR minimalista<br />
+    Leitura em voz alta, tradução local, PDF e OCR minimalista<br />
     que rodam direto no seu navegador.
   </p>
 
@@ -37,7 +37,8 @@ Cole trechos de PDFs e e-books, importe arquivos `.pdf`, `.txt` ou `.md`, jogue 
 - **OCR local em Web Worker e em lote (PaddleOCR ONNX + `onnxruntime-web`):** carrega o runtime WASM e o modelo único `latin` (`PP-OCRv3_mobile_det` + `latin_PP-OCRv5_mobile_rec`) sob demanda com commit SHA fixo e validação `SHA-256` antes do cache, aceitando múltiplas imagens em fila sequencial com miniaturas no recorte/rotação e pré-processamento calibrado (*flat-field*, dark mode e alinhamento por faixas).
 - **Leitura de PDF sob demanda (`pdfjs-dist`):** importa PDFs pesquisáveis diretamente (com seletor de intervalo para documentos longos) e aplica fallback automático para OCR em PDFs escaneados (até 20 páginas por vez).
 - **Leitura fluida com modo foco e controles nativos:** player via Web Speech API (`1x` a `2x`) com pré-enfileiramento de frases, omissão de pausa dupla no ponto final, normalização de pronúncia para abreviações e romanos contextuais, modo foco na frase ativa com sublinhado sincronizado palavra por palavra, auto-scroll suave, Screen Wake Lock (tela acesa), controles de mídia em fones Bluetooth/notificação (Media Session API) e interface isolada (`aria-hidden="true"`) para o leitor nativo do Edge (*Microsoft Francisca*).
-- **Personalização, PWA e compartilhamento sem backend:** tema claro/escuro, tamanho de fonte (`A-` / `A` / `A+`), seletor de idioma (`PT`, `EN`, `ES`, `FR`, `DE`, `IT`) e de voz por idioma na sanfona de preferências; recebe imagens, PDFs e textos pelo menu **Compartilhar** do Android (Web Share Target) e compartilha textos por link comprimido `#t=...` (até `2.000` caracteres, compatível com Discord e Telegram) ou fallback automático em `.txt`.
+- **Tradução local 100% no navegador (Bergamot WASM em Web Worker):** traduz textos entre **52 idiomas de origem** e os 6 idiomas de leitura do site (`PT`, `EN`, `ES`, `FR`, `DE`, `IT`) direto no navegador via modelos do Mozilla Firefox Translations baixados sob demanda e cacheados na Cache API (`audile-bergamot-v1`), com pivô automático via inglês, preservação de parágrafos e `Ctrl + Z`, ajustando automaticamente a voz do leitor para o idioma traduzido.
+- **Personalização, PWA e compartilhamento sem backend:** tema claro/escuro, botão cíclico de tamanho de fonte (`A-` / `A` / `A+`), tradutor local, seletor de idioma (`PT`, `EN`, `ES`, `FR`, `DE`, `IT`) e de voz por idioma na sanfona de preferências; recebe imagens, PDFs e textos pelo menu **Compartilhar** do Android (Web Share Target) e compartilha textos por link comprimido `#t=...` (até `2.000` caracteres, compatível com Discord e Telegram) ou fallback automático em `.txt`.
 
 ## Uso rápido
 
@@ -48,7 +49,7 @@ Cole trechos de PDFs e e-books, importe arquivos `.pdf`, `.txt` ou `.md`, jogue 
 | Reproduzir / Pausar | `Ctrl + Enter` ou `▶` / `⏸` | Inicia (a partir do cursor/seleção) ou pausa o player embutido |
 | Navegar entre frases | `←` / `→` ou 1 toque no trecho | Volta/avança frase (também via botões do fone/teclado multimídia) |
 | Velocidade | `1x` .. `2x` | Ajusta o ritmo e reinicia a frase atual na nova taxa |
-| Preferências | `⋮ → ⚙` | Ajusta tamanho da fonte, tema claro/escuro, idioma e voz TTS |
+| Preferências | `⋮ → ⚙` | Ajusta tamanho da fonte, tradução local, tema claro/escuro, idioma e voz TTS |
 | Compartilhar | `⋮ → Compartilhar` | Gera/copia link `#t=...` (≤ 2.000 chars) ou compartilha/baixa `.txt` |
 | Parar leitura / Limpar | `Esc` (1º para, 2º limpa) ou `⋮ → Lixeira` | Para a fala mantendo o texto; pressionar `Esc` novamente limpa o editor |
 | Ler em voz alta (Edge) | `Ctrl + Shift + U` | Usa a voz neural nativa do Edge direto no texto |

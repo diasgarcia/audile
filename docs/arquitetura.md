@@ -9,7 +9,7 @@ flowchart LR
   Editor["EditorComponent<br/>(modo foco, destaque, undo, toque)"] --> App["AppComponent<br/>(signals, fila OCR e compartilhamento)"]
   Cropper["ImageCropperComponent<br/>(recorte, rotação 90° e fila)"] --> App
   PdfRange["PdfRangeComponent<br/>(intervalo de páginas)"] --> App
-  Toolbar["ToolbarComponent<br/>(sanfona, preferências e voz)"] --> App
+  Toolbar["ToolbarComponent<br/>(sanfona, preferências, tradutor e voz)"] --> App
   App --> StatusBar["StatusBarComponent<br/>(status + tempo)"]
 
   App --> TextUtil["text.util.ts<br/>(tratarTexto / Markdown / segmentos)"]
@@ -17,6 +17,8 @@ flowchart LR
   App --> Storage["StorageService<br/>(localStorage)"]
   App --> Speech["SpeechService<br/>(Web Speech + Wake Lock + Media Session)"]
   Speech --> SpeechText["speech-text.util.ts<br/>(normalização de pronúncia + offsets)"]
+  App --> Translation["TranslationService<br/>(Bergamot WASM Worker + Cache API)"]
+  Translation --> TranslationUtil["translation.util.ts<br/>(pares / pivô EN / cache HF)"]
   App --> Pdf["PdfService<br/>(pdfjs-dist v6 lazy + fallback OCR)"]
   App --> Ocr["OcrService<br/>(Web Worker + PaddleOCR ONNX lazy)"]
   Pdf --> Ocr
@@ -66,13 +68,15 @@ flowchart LR
         │   │   ├── share-link/share-link.util.{ts,spec.ts}
         │   │   ├── share-target/share-target.util.{ts,spec.ts}
         │   │   ├── speech-text/speech-text.util.{ts,spec.ts}
-        │   │   └── text/text.util.{ts,spec.ts}
+        │   │   ├── text/text.util.{ts,spec.ts}
+        │   │   └── translation/translation.util.{ts,spec.ts}
         │   └── services/
         │       ├── ocr/ocr.service.{ts,spec.ts}
         │       ├── pdf/pdf.service.{ts,spec.ts}
         │       ├── speech/speech.service.{ts,spec.ts}
         │       ├── status/status.service.{ts,spec.ts}
-        │       └── storage/storage.service.{ts,spec.ts}
+        │       ├── storage/storage.service.{ts,spec.ts}
+        │       └── translation/translation.service.{ts,spec.ts}
         └── features/reader/
             ├── editor/editor.component.{ts,html,scss,spec.ts}
             ├── image-cropper/image-cropper.component.{ts,html,scss,spec.ts}
@@ -99,6 +103,8 @@ Todas as dependências globais do ambiente ficam atrás de `InjectionToken` em [
 | `OCR_IDLE_TIMEOUT_MS` | Timeout padrão de `25 minutos` (`OCR_IDLE_TIMEOUT_DEFAULT_MS`) para liberar as sessões ONNX |
 | `PDF_JS_LOADER_TOKEN` | Dynamic `import('pdfjs-dist')` sob demanda com configuração de `workerSrc` |
 | `SHARE_TARGET_CONSUMER_TOKEN` | Leitura e limpeza do cache temporário `audile-share-target` preenchido pelo Service Worker |
+| `TRANSLATION_WORKER_FACTORY_TOKEN` | Criação sob demanda do Web Worker Bergamot (`assets/bergamot/translator-worker.js`) |
+| `TRANSLATION_ASSET_FETCHER_TOKEN` | Download em stream com Cache API (`audile-bergamot-v1`) e progresso dos modelos Firefox Translations |
 
 Esse desenho permite injetar dublês em todos os testes sem depender de rede, APIs nativas de áudio ou DOM global real.
 
