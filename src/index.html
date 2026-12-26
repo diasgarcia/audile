@@ -4,10 +4,53 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#181818">
-  <title>audile</title>
+  <title>audile — Leitura em voz alta, tradução local, PDF e OCR no navegador</title>
+  <meta
+    name="description"
+    content="Bloco de notas minimalista PWA para leitura em voz alta (TTS), tradução local com Bergamot WASM, leitura de PDF e OCR offline com PaddleOCR ONNX direto no navegador, sem backend."
+  >
+  <meta name="author" content="Rafael Dias Garcia">
+  <meta name="robots" content="index, follow">
   <base href="/">
+  <link rel="canonical" href="https://audile.diasgarcia.com/">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="audile">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="audile — Leitura em voz alta, tradução local, PDF e OCR">
+  <meta
+    property="og:description"
+    content="Cole textos, importe PDFs ou fotografe páginas: OCR local ONNX, tradução offline em 52 idiomas e leitura em voz alta com modo foco direto no navegador."
+  >
+  <meta property="og:url" content="https://audile.diasgarcia.com/">
+
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="audile — Leitura em voz alta, tradução local, PDF e OCR">
+  <meta
+    name="twitter:description"
+    content="Leitura em voz alta, tradução local, PDF e OCR minimalista 100% client-side no navegador."
+  >
+
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "audile",
+      "url": "https://audile.diasgarcia.com/",
+      "applicationCategory": "ProductivityApplication",
+      "operatingSystem": "Any",
+      "inLanguage": ["pt-BR", "en", "es", "fr", "de", "it"],
+      "isAccessibleForFree": true,
+      "description": "PWA 100% client-side para leitura em voz alta, tradução local com Bergamot WASM, importação de PDF e OCR offline com PaddleOCR ONNX.",
+      "author": {
+        "@type": "Person",
+        "name": "Rafael Dias Garcia",
+        "url": "https://diasgarcia.com/"
+      }
+    }
+  </script>
 </head>
 <body>
   <app-root></app-root>

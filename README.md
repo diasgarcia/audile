@@ -18,7 +18,7 @@
   </p>
 
   <p>
-    <a href="https://diasgarcia.github.io/audile/">Abrir app</a> ·
+    <a href="https://audile.diasgarcia.com/">Abrir app</a> ·
     <a href="docs/arquitetura.md">Arquitetura</a> ·
     <a href="docs/pipeline-ocr.md">Pipeline OCR &amp; PDF</a> ·
     <a href="docs/leitura-e-ui.md">Leitura &amp; UI</a>
