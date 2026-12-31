@@ -14,7 +14,7 @@ export class ToolbarSection {
   readonly shareButton: Locator;
   readonly clearButton: Locator;
 
-  constructor(private readonly page: Page) {
+  constructor(page: Page) {
     this.root = page.getByTestId('toolbar');
     this.playButton = page.getByTestId('play-button');
     this.stopButton = page.getByTestId('stop-button');

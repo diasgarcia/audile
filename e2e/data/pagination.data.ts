@@ -1,9 +1,18 @@
+import {
+  E2E_FONT_LABELS,
+  E2E_LANGUAGES,
+  E2E_THEMES,
+  type E2eFontLabel,
+  type E2eLanguage,
+  type E2eTheme
+} from './options.data';
+
 export interface PaginationData {
   readonly homeRoute: string;
   readonly longText: string;
-  readonly lightTheme: 'light';
-  readonly englishLanguage: 'en-US';
-  readonly largeFont: 'A+';
+  readonly lightTheme: E2eTheme;
+  readonly englishLanguage: E2eLanguage;
+  readonly largeFont: E2eFontLabel;
   readonly secondaryVoice: { readonly index: number; readonly displayName: string };
   readonly pagePrefix: RegExp;
   readonly singlePageLabel: string;
@@ -24,9 +33,9 @@ export function createPaginationData(): PaginationData {
   return {
     homeRoute: '/',
     longText,
-    lightTheme: 'light',
-    englishLanguage: 'en-US',
-    largeFont: 'A+',
+    lightTheme: E2E_THEMES.light,
+    englishLanguage: E2E_LANGUAGES.enUs,
+    largeFont: E2E_FONT_LABELS.large,
     secondaryVoice: { index: 1, displayName: 'Guy' },
     pagePrefix: /Pág/,
     singlePageLabel: '1/1',

@@ -1,4 +1,10 @@
 import path from 'node:path';
+import {
+  E2E_LANGUAGES,
+  E2E_TRANSLATE_SOURCES,
+  type E2eLanguage,
+  type E2eTranslateSource
+} from './options.data';
 
 const DATA_FILES_DIR = path.resolve(process.cwd(), 'e2e', 'data', 'files');
 
@@ -11,9 +17,9 @@ export interface WasmModelsData {
   };
   readonly translation: {
     readonly englishInput: string;
-    readonly initialLanguage: 'en-US';
-    readonly source: 'en';
-    readonly target: 'pt-BR';
+    readonly initialLanguage: E2eLanguage;
+    readonly source: E2eTranslateSource;
+    readonly target: E2eLanguage;
     readonly expectedPattern: RegExp;
     readonly doneToast: string;
   };
@@ -29,9 +35,9 @@ export function createWasmModelsData(): WasmModelsData {
     },
     translation: {
       englishInput: 'Good morning, welcome to the reading application.',
-      initialLanguage: 'en-US',
-      source: 'en',
-      target: 'pt-BR',
+      initialLanguage: E2E_LANGUAGES.enUs,
+      source: E2E_TRANSLATE_SOURCES.en,
+      target: E2E_LANGUAGES.ptBr,
       expectedPattern: /bom dia/i,
       doneToast: 'Traduzido para Português'
     }

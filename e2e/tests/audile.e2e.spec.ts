@@ -2,7 +2,7 @@ import { test } from '../fixtures/e2e.fixture';
 
 test.describe('audile', () => {
   test(
-    'deve percorrer leitura, continuidade após reload, atalhos e placeholder no tema escuro',
+    'should handle reading flow, reload resume, shortcuts and empty placeholder in dark theme',
     { tag: ['@e2e', '@reading'] },
     async ({ readerPage, readingData }) => {
       await readerPage.goto(readingData.homeRoute);
@@ -111,7 +111,7 @@ test.describe('audile', () => {
   );
 
   test(
-    'deve percorrer modo páginas, scrubber, preferências persistidas e travamento na fala',
+    'should handle paged mode, scrubber, persisted preferences and locked pagination while speaking',
     { tag: ['@e2e', '@pagination', '@preferences'] },
     async ({ readerPage, paginationData }) => {
       await readerPage.goto(paginationData.homeRoute);
@@ -164,7 +164,7 @@ test.describe('audile', () => {
   );
 
   test(
-    'deve importar markdown, abrir fila do cropper de imagens, extrair intervalo de PDF e validar gaveta de tradução',
+    'should import markdown, handle image cropper queue, extract PDF page range and validate translate drawer',
     { tag: ['@e2e', '@import', '@translation'] },
     async ({ readerPage, importData }) => {
       await readerPage.goto(importData.homeRoute);
@@ -209,7 +209,7 @@ test.describe('audile', () => {
   );
 
   test(
-    'deve compartilhar texto curto via link hash e texto longo via download txt',
+    'should share short text via hash link and long text via txt download',
     { tag: ['@e2e', '@share'] },
     async ({ readerPage, shareData }) => {
       await readerPage.goto(shareData.homeRoute);
