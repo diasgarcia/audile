@@ -40,6 +40,7 @@ import {
   calcularEstatisticas,
   dividirEmSegmentos,
   formatarNomeVoz,
+  formatarTituloAba,
   obterConfigIdioma,
   tratarTexto
 } from './core/utils/text/text.util';
@@ -119,6 +120,10 @@ export class AppComponent implements AfterViewInit {
     if (this.speech.leiturasConcluidas() > 0) {
       this.atualizarPosicaoSalva(0);
     }
+  });
+
+  private readonly sincronizarTituloAba = effect(() => {
+    this.win.document.title = formatarTituloAba(this.texto());
   });
 
   ngAfterViewInit(): void {

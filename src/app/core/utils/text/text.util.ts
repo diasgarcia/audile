@@ -363,3 +363,31 @@ export function dividirEmSegmentos(texto: string, maxCaracteres = 240): SpeechSe
 export function dividirEmFrases(texto: string, maxCaracteres = 240): string[] {
   return dividirEmSegmentos(texto, maxCaracteres).map((segmento) => segmento.texto);
 }
+
+const LIMITE_TITULO_ABA = 48;
+
+/**
+ * Formata o título da aba do navegador como `Audile` (quando vazio)
+ * ou `Audile | <início do primeiro parágrafo>`.
+ */
+export function formatarTituloAba(texto: string): string {
+  const primeiraLinha = texto
+    .split(/\r?\n/)
+    .map((linha) => linha.replace(/\s+/g, ' ').trim())
+    .find((linha) => linha.length > 0);
+
+  if (!primeiraLinha) {
+    return 'Audile';
+  }
+
+  if (primeiraLinha.length <= LIMITE_TITULO_ABA) {
+    return `Audile | ${primeiraLinha}`;
+  }
+
+  const corte = primeiraLinha.slice(0, LIMITE_TITULO_ABA);
+  const ultimoEspaco = corte.lastIndexOf(' ');
+  const resumo = (ultimoEspaco >= 24 ? corte.slice(0, ultimoEspaco) : corte)
+    .replace(/[\s,.;:!?—–-]+$/, '')
+    .trimEnd();
+  return `Audile | ${resumo}…`;
+}

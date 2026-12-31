@@ -180,6 +180,7 @@ function criarSetupApp(opcoes?: {
       revokeObjectURL: vi.fn()
     },
     document: {
+      title: '',
       documentElement: {
         lang: 'pt-BR',
         dataset: {} as Record<string, string>,
@@ -1526,5 +1527,15 @@ describe('AppComponent', () => {
       posicaoSalva: 8
     });
     expect(setupEspacos.storageMock.carregarPosicao).toHaveBeenCalled();
+    expect(setupEspacos.winMock.document.title).toBe('Audile | Curto.');
+
+    // Título volta para Audile quando o texto é limpo
+    const editorEspacos = setupEspacos.fixture.nativeElement.querySelector(
+      '#editor'
+    ) as HTMLDivElement;
+    editorEspacos.textContent = '';
+    editorEspacos.dispatchEvent(new Event('input'));
+    setupEspacos.fixture.detectChanges();
+    expect(setupEspacos.winMock.document.title).toBe('Audile');
   });
 });

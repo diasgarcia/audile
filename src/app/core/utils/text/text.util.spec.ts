@@ -9,6 +9,7 @@ import {
   ehLayoutValido,
   ehVelocidadeValida,
   formatarNomeVoz,
+  formatarTituloAba,
   lerTextoArquivo,
   limparMarkdown,
   obterConfigIdioma,
@@ -277,6 +278,27 @@ describe('text.util', () => {
       } finally {
         (globalThis as { FileReader: typeof FileReader }).FileReader = fileReaderOriginal;
       }
+    });
+  });
+
+  describe('formatarTituloAba', () => {
+    it('deve retornar Audile quando vazio e prefixar o início do primeiro parágrafo quando preenchido', () => {
+      const textoCurto = '\n\n  Capítulo 1   —   Introdução\nSegundo parágrafo.';
+      const textoLongo =
+        'Dizem que em Náucratis, no Egito, existiu um antigo deus ligado à ave sagrada Íbis.';
+      const palavraGigante = 'a'.repeat(60);
+
+      const tituloVazio = formatarTituloAba('');
+      const tituloEspacos = formatarTituloAba('   \n\t  ');
+      const tituloCurto = formatarTituloAba(textoCurto);
+      const tituloLongo = formatarTituloAba(textoLongo);
+      const tituloPalavraGigante = formatarTituloAba(palavraGigante);
+
+      expect(tituloVazio).toBe('Audile');
+      expect(tituloEspacos).toBe('Audile');
+      expect(tituloCurto).toBe('Audile | Capítulo 1 — Introdução');
+      expect(tituloLongo).toBe('Audile | Dizem que em Náucratis, no Egito, existiu um…');
+      expect(tituloPalavraGigante).toBe(`Audile | ${'a'.repeat(48)}…`);
     });
   });
 });
