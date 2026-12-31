@@ -1,5 +1,6 @@
 .page {
-  max-width: 720px;
+  --page-col-width: min(640px, calc(100vw - 48px));
+  max-width: calc(var(--page-col-width) + 48px);
   margin: 0 auto;
 }
 
@@ -9,6 +10,7 @@
 }
 
 #editor {
+  position: relative;
   min-height: 100vh;
   padding: 48px 24px 96px;
   font-size: var(--editor-font-size);
@@ -20,6 +22,10 @@
 
   &.vazio::before {
     content: attr(data-placeholder);
+    position: absolute;
+    top: 48px;
+    left: 24px;
+    right: 24px;
     color: var(--text-placeholder);
     pointer-events: none;
   }
@@ -31,7 +37,6 @@
 }
 
 .page.modo-paginado {
-  --page-col-width: min(640px, calc(100vw - 48px));
   --page-col-gap: 64px;
   --page-active-cols: 1;
   --page-focus-width: calc(
@@ -74,8 +79,7 @@
     position: relative;
     height: 100%;
     min-width: 100%;
-    padding: 56px 0 88px var(--page-side-pad);
-    transition: padding-left 0.22s ease;
+    padding: 48px 0 88px var(--page-side-pad);
   }
 
   .page-snap-anchor {
@@ -96,6 +100,12 @@
     column-width: var(--page-col-width);
     column-gap: var(--page-col-gap);
     column-fill: auto;
+
+    &.vazio::before {
+      top: 0;
+      left: 0;
+      right: 0;
+    }
   }
 }
 
@@ -138,23 +148,16 @@
 }
 
 @media (min-width: 1280px) {
-  .page.modo-paginado {
+  .page {
     --page-col-width: 580px;
+  }
+
+  .page.modo-paginado {
     --page-col-gap: 56px;
   }
 }
 
 @media (max-width: 760px) {
-  .page.modo-paginado {
-    --page-col-width: calc(100vw - 36px);
-    --page-col-gap: 36px;
-    --page-side-pad: 18px;
-
-    .page-track {
-      padding: 46px 0 92px var(--page-side-pad);
-    }
-  }
-
   .page-fade {
     display: none;
   }
@@ -167,8 +170,28 @@
 }
 
 @media (max-width: 600px) {
+  .page {
+    --page-col-width: calc(100vw - 36px);
+    max-width: none;
+  }
+
   #editor {
     padding: 42px 18px 88px;
     font-size: calc(var(--editor-font-size) - 2px);
+
+    &.vazio::before {
+      top: 42px;
+      left: 18px;
+      right: 18px;
+    }
+  }
+
+  .page.modo-paginado {
+    --page-col-gap: 36px;
+    --page-side-pad: 18px;
+
+    .page-track {
+      padding: 42px 0 88px var(--page-side-pad);
+    }
   }
 }

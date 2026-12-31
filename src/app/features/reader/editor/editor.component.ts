@@ -273,6 +273,7 @@ export class EditorComponent {
   readonly paginacaoAlterada = output<PageProgress | null>();
 
   protected readonly vazio = signal(true);
+  protected readonly ocultarPlaceholder = signal(false);
   protected readonly paginado = computed(() => this.layout() === 'paged');
   protected readonly larguraTrilha = signal<number | null>(null);
   protected readonly recuoEsquerdo = signal<number | null>(null);
@@ -370,6 +371,7 @@ export class EditorComponent {
   definirTexto(texto: string): void {
     this.editorEl().nativeElement.textContent = texto;
     this.vazio.set(!texto.trim());
+    this.ocultarPlaceholder.set(false);
     this.agendarMedicaoPaginas(false);
   }
 
@@ -400,6 +402,7 @@ export class EditorComponent {
       el.textContent = '';
     }
 
+    this.ocultarPlaceholder.set(false);
     this.emitirTexto(el, false);
   }
 
@@ -462,6 +465,16 @@ export class EditorComponent {
 
     el.normalize();
     this.emitirTexto(el, true);
+  }
+
+  protected aoPressionarEditor(): void {
+    if (this.vazio() && !this.modoLeitura()) {
+      this.ocultarPlaceholder.set(true);
+    }
+  }
+
+  protected aoDesfocarEditor(): void {
+    this.ocultarPlaceholder.set(false);
   }
 
   protected aoDigitar(): void {

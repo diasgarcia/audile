@@ -913,4 +913,48 @@ describe('EditorComponent', () => {
     // Assert
     expect(component.obterTexto()).toBe('Texto curto');
   });
+
+  it('deve ocultar o placeholder ao clicar no editor vazio e restaurá-lo ao perder foco ou limpar', () => {
+    // Arrange
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [provideZonelessChangeDetection()]
+    });
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    fixture.detectChanges();
+
+    // Assert inicial
+    expect(editorEl.classList.contains('vazio')).toBe(true);
+
+    // Act — clicar no editor vazio oculta o placeholder imediatamente
+    editorEl.dispatchEvent(new Event('pointerdown'));
+    fixture.detectChanges();
+    expect(editorEl.classList.contains('vazio')).toBe(false);
+
+    // Act — sair do editor sem digitar restaura o placeholder
+    editorEl.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(editorEl.classList.contains('vazio')).toBe(true);
+
+    // Act — modo leitura ou texto preenchido não altera placeholder no pointerdown
+    fixture.componentRef.setInput('modoLeitura', true);
+    fixture.detectChanges();
+    editorEl.dispatchEvent(new Event('pointerdown'));
+    fixture.detectChanges();
+    expect(editorEl.classList.contains('vazio')).toBe(true);
+
+    fixture.componentRef.setInput('modoLeitura', false);
+    component.definirTexto('Algum texto');
+    fixture.detectChanges();
+    editorEl.dispatchEvent(new Event('pointerdown'));
+    fixture.detectChanges();
+    expect(editorEl.classList.contains('vazio')).toBe(false);
+
+    // Act — limpar restaura placeholder
+    component.limpar();
+    fixture.detectChanges();
+    expect(editorEl.classList.contains('vazio')).toBe(true);
+  });
 });
