@@ -1300,4 +1300,21 @@ describe('AppComponent', () => {
     expect(statusMock.mostrar).toHaveBeenCalledWith('Falha de rede', 3500);
     expect(statusMock.mostrar).toHaveBeenCalledWith('Erro ao traduzir o texto.', 3500);
   });
+
+  it('deve exibir link discreto do repositório GitHub com aria-hidden e sem texto no DOM', () => {
+    // Arrange
+    const { fixture } = criarSetupApp();
+
+    // Act
+    const link = fixture.nativeElement.querySelector('#repo-link') as HTMLAnchorElement;
+
+    // Assert
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('href')).toBe('https://github.com/diasgarcia/audile');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link.getAttribute('aria-hidden')).toBe('true');
+    expect(link.textContent?.trim()).toBe('');
+    expect(link.querySelector('svg')).not.toBeNull();
+  });
 });

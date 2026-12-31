@@ -64,6 +64,7 @@ import { ToolbarComponent } from './features/reader/toolbar/toolbar.component';
     ToolbarComponent
   ],
   templateUrl: './app.html',
+  styleUrl: './app.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:paste)': 'aoColarDocumento($event)',
