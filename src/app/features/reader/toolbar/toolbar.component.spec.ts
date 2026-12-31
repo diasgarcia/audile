@@ -479,8 +479,6 @@ describe('ToolbarComponent', () => {
     origens.find((el) => el.getAttribute('data-name') === 'Português')!.click();
     fixture.detectChanges();
     const desabilitadoQuandoIgual = btnRun.disabled;
-    // Chamada direta enquanto desabilitado não emite
-    (fixture.componentInstance as unknown as { confirmarTraducao: () => void }).confirmarTraducao();
 
     // Escolhe destino Inglês e confirma
     btnTo.click();
@@ -491,11 +489,12 @@ describe('ToolbarComponent', () => {
     destinos.find((el) => el.getAttribute('data-name') === 'English')!.click();
     fixture.detectChanges();
 
-    // Testa fallback de nome desconhecido na origem e retorno para válido
-    (fixture.componentInstance as unknown as { selecionarOrigemTraducao: (c: string) => void }).selecionarOrigemTraducao('xx');
+    btnFrom.click();
     fixture.detectChanges();
-    const nomeFallback = btnFrom.getAttribute('data-name');
-    (fixture.componentInstance as unknown as { selecionarOrigemTraducao: (c: string) => void }).selecionarOrigemTraducao('ja');
+    const origensNovas = Array.from(
+      fixture.nativeElement.querySelectorAll('.translate-lang-item')
+    ) as HTMLButtonElement[];
+    origensNovas.find((el) => el.getAttribute('data-name') === 'Japonês')!.click();
     fixture.detectChanges();
 
     btnRun.click();
@@ -518,7 +517,6 @@ describe('ToolbarComponent', () => {
     expect(origens.length).toBeGreaterThan(40);
     expect(destinos).toHaveLength(6);
     expect(desabilitadoQuandoIgual).toBe(true);
-    expect(nomeFallback).toBe('xx');
     expect(pedidos).toEqual([{ origem: 'ja', destino: 'en-US' }]);
     expect(translateDrawer.classList.contains('is-open')).toBe(false);
   });

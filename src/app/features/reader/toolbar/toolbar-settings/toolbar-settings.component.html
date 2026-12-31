@@ -1,0 +1,75 @@
+<div class="settings-drawer v-drawer" [class.is-open]="aberto()">
+  <div class="settings-drawer-inner v-drawer-inner">
+    <div class="settings-row">
+      <div class="settings-actions">
+        <button
+          id="btn-font"
+          type="button"
+          class="font-option"
+          [attr.data-label]="labelFonte()"
+          data-tooltip="Tamanho da fonte"
+          [attr.tabindex]="aberto() ? null : -1"
+          (click)="ciclarTamanhoFonte()"
+        ></button>
+
+        <button
+          id="btn-translate"
+          type="button"
+          [class.is-active]="painelTraducaoAberto()"
+          data-tooltip="Traduzir"
+          [attr.tabindex]="aberto() ? null : -1"
+          (click)="alternarPainelTraducao()"
+        >
+          <app-icon name="translate" />
+        </button>
+      </div>
+
+      <button
+        id="btn-theme"
+        type="button"
+        [attr.data-tooltip]="tooltipTema()"
+        [attr.tabindex]="aberto() ? null : -1"
+        (click)="alternarTema.emit()"
+      >
+        <app-icon [name]="tema() === 'dark' ? 'sun' : 'moon'" />
+      </button>
+    </div>
+
+    <app-toolbar-translate
+      [aberto]="painelTraducaoAberto()"
+      [idiomaAtual]="idioma()"
+      [traduzindo]="traduzindo()"
+      (traduzir)="traduzirTexto.emit($event)"
+    />
+
+    <span class="settings-divider"></span>
+
+    @if (mostrarSeletorVoz()) {
+      <app-toolbar-voice-selector
+        [aberto]="listaVozesAberta()"
+        [menuPreferenciasAberto]="aberto()"
+        [vozesDisponiveis]="vozesDisponiveis()"
+        [vozAtiva]="vozAtiva()"
+        (alternar)="alternarListaVozes()"
+        (vozSelecionada)="vozAlterada.emit($event)"
+      />
+
+      <span class="settings-divider"></span>
+    }
+
+    <div class="lang-grid">
+      @for (item of idiomas; track item.codigo) {
+        <button
+          type="button"
+          class="lang-option"
+          [class.is-selected]="item.codigo === idioma()"
+          [attr.data-code]="item.sigla"
+          [attr.data-name]="item.nome"
+          [attr.tabindex]="aberto() ? null : -1"
+          (click)="selecionarIdioma(item.codigo)"
+        ></button>
+      }
+    </div>
+    <span class="settings-divider"></span>
+  </div>
+</div>

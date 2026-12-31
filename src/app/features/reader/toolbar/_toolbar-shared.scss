@@ -1,0 +1,150 @@
+@mixin icon-button {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--icon-default);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--hover-bg);
+    color: var(--hover-text);
+    outline: none;
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+
+  &.is-active {
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+
+  &[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    padding: 5px 9px;
+    border-radius: 7px;
+    background: var(--tooltip-bg);
+    border: 1px solid var(--tooltip-border);
+    color: var(--tooltip-text);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+
+  &[data-tooltip]:hover::after,
+  &[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (hover: none) {
+    &[data-tooltip]::after {
+      display: none;
+    }
+  }
+}
+
+@mixin v-drawer {
+  .v-drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.16s ease,
+      visibility 0s linear 0.22s;
+
+    &.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      pointer-events: auto;
+      visibility: visible;
+      transition:
+        grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.18s ease,
+        visibility 0s linear 0s;
+    }
+  }
+
+  .v-drawer-inner {
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+@mixin scrollable-list {
+  .voice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 132px;
+    overflow-y: auto;
+    padding: 0 2px 5px;
+
+    &::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--divider);
+      border-radius: 999px;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+      scrollbar-width: thin;
+      scrollbar-color: var(--divider) transparent;
+    }
+  }
+
+  button.voice-item {
+    width: 100%;
+    height: auto;
+    justify-content: flex-start;
+    padding: 7px 9px;
+    border-radius: 8px;
+    flex-shrink: 0;
+
+    &::before {
+      content: attr(data-name);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.2;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &.is-selected {
+      background: var(--accent-bg);
+      color: var(--accent);
+    }
+  }
+}

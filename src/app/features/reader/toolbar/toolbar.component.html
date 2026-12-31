@@ -1,185 +1,18 @@
 <div class="toolbar" aria-hidden="true">
-  <div class="settings-drawer v-drawer" [class.is-open]="menuPreferenciasAberto()">
-    <div class="settings-drawer-inner v-drawer-inner">
-      <div class="settings-row">
-        <div class="settings-actions">
-          <button
-            id="btn-font"
-            type="button"
-            class="font-option"
-            [attr.data-label]="labelFonte()"
-            data-tooltip="Tamanho da fonte"
-            [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
-            (click)="ciclarTamanhoFonte()"
-          ></button>
-
-          <button
-            id="btn-translate"
-            type="button"
-            [class.is-active]="painelTraducaoAberto()"
-            data-tooltip="Traduzir"
-            [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
-            (click)="alternarPainelTraducao()"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m5 8 6 6"/>
-              <path d="m4 14 6-6 2-3"/>
-              <path d="M2 5h12"/>
-              <path d="M7 2h1"/>
-              <path d="m22 22-5-10-5 10"/>
-              <path d="M14 18h6"/>
-            </svg>
-          </button>
-        </div>
-
-        <button
-          id="btn-theme"
-          type="button"
-          [attr.data-tooltip]="tooltipTema()"
-          [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
-          (click)="alternarTema.emit()"
-        >
-          @if (tema() === 'dark') {
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"/>
-              <path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
-            </svg>
-          } @else {
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.5 6.5 0 0 0 11 11Z"/>
-            </svg>
-          }
-        </button>
-      </div>
-
-      <div class="translate-drawer v-drawer" [class.is-open]="painelTraducaoAberto()">
-        <div class="translate-drawer-inner v-drawer-inner">
-          <div class="translate-row">
-            <button
-              id="btn-translate-from"
-              type="button"
-              class="translate-select"
-              [class.is-active]="listaTraducaoAberta() === 'origem'"
-              [attr.data-name]="nomeOrigemTraducao()"
-              [attr.tabindex]="painelTraducaoAberto() ? null : -1"
-              (click)="alternarListaTraducao('origem')"
-            ></button>
-
-            <svg class="translate-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 12h14"/>
-              <path d="m13 6 6 6-6 6"/>
-            </svg>
-
-            <button
-              id="btn-translate-to"
-              type="button"
-              class="translate-select"
-              [class.is-active]="listaTraducaoAberta() === 'destino'"
-              [attr.data-name]="nomeDestinoTraducao()"
-              [attr.tabindex]="painelTraducaoAberto() ? null : -1"
-              (click)="alternarListaTraducao('destino')"
-            ></button>
-
-            <button
-              id="btn-translate-run"
-              type="button"
-              class="translate-run"
-              [disabled]="!podeTraduzir()"
-              [attr.tabindex]="painelTraducaoAberto() ? null : -1"
-              (click)="confirmarTraducao()"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M20 6 9 17l-5-5"/>
-              </svg>
-            </button>
-          </div>
-
-          <div class="translate-list-drawer v-drawer" [class.is-open]="listaTraducaoAberta() !== null">
-            <div class="translate-drawer-inner v-drawer-inner">
-              <div class="voice-list">
-                @if (listaTraducaoAberta() === 'origem') {
-                  @for (item of idiomasOrigem; track item.codigo) {
-                    <button
-                      type="button"
-                      class="voice-item translate-lang-item"
-                      [class.is-selected]="item.codigo === origemTraducao()"
-                      [attr.data-name]="item.nome"
-                      (click)="selecionarOrigemTraducao(item.codigo)"
-                    ></button>
-                  }
-                } @else if (listaTraducaoAberta() === 'destino') {
-                  @for (item of idiomas; track item.codigo) {
-                    <button
-                      type="button"
-                      class="voice-item translate-lang-item"
-                      [class.is-selected]="item.codigo === destinoTraducao()"
-                      [attr.data-name]="item.nome"
-                      (click)="selecionarDestinoTraducao(item.codigo)"
-                    ></button>
-                  }
-                }
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <span class="settings-divider"></span>
-
-      @if (mostrarSeletorVoz()) {
-        <button
-          id="btn-voice"
-          type="button"
-          class="voice-option"
-          [class.is-active]="listaVozesAberta()"
-          [attr.data-name]="nomeVozAtiva()"
-          [attr.data-count]="contadorVoz()"
-          [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
-          (click)="alternarListaVozes()"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/>
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-            <path d="M12 19v3"/>
-          </svg>
-        </button>
-
-        <div class="voice-drawer v-drawer" [class.is-open]="listaVozesAberta()">
-          <div class="voice-drawer-inner v-drawer-inner">
-            <div class="voice-list">
-              @for (voz of vozesDisponiveis(); track voz.voiceURI || voz.name) {
-                <button
-                  type="button"
-                  class="voice-item"
-                  [class.is-selected]="ehVozAtiva(voz)"
-                  [attr.data-name]="formatarVoz(voz)"
-                  [attr.tabindex]="listaVozesAberta() ? null : -1"
-                  (click)="selecionarVoz(voz)"
-                ></button>
-              }
-            </div>
-          </div>
-        </div>
-
-        <span class="settings-divider"></span>
-      }
-
-      <div class="lang-grid">
-        @for (item of idiomas; track item.codigo) {
-          <button
-            type="button"
-            class="lang-option"
-            [class.is-selected]="item.codigo === idioma()"
-            [attr.data-code]="item.sigla"
-            [attr.data-name]="item.nome"
-            [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
-            (click)="selecionarIdioma(item.codigo)"
-          ></button>
-        }
-      </div>
-      <span class="settings-divider"></span>
-    </div>
-  </div>
+  <app-toolbar-settings
+    [aberto]="menuPreferenciasAberto()"
+    [idioma]="idioma()"
+    [vozesDisponiveis]="vozesDisponiveis()"
+    [vozAtiva]="vozAtiva()"
+    [tema]="tema()"
+    [tamanhoFonte]="tamanhoFonte()"
+    [traduzindo]="traduzindo()"
+    (tamanhoFonteAlterado)="tamanhoFonteAlterado.emit($event)"
+    (alternarTema)="alternarTema.emit()"
+    (idiomaAlterado)="idiomaAlterado.emit($event)"
+    (vozAlterada)="vozAlterada.emit($event)"
+    (traduzirTexto)="aoTraduzirTexto($event)"
+  />
 
   <div class="toolbar-row">
     @if (speechSuportado()) {
@@ -190,16 +23,7 @@
         [attr.data-tooltip]="tooltipPlay()"
         (click)="alternarLeitura.emit()"
       >
-        @if (estaLendo()) {
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="6.5" y="5" width="4" height="14" rx="1.2"/>
-            <rect x="13.5" y="5" width="4" height="14" rx="1.2"/>
-          </svg>
-        } @else {
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7.5 5.6a1 1 0 0 1 1.5-.86l10.2 6.4a1 1 0 0 1 0 1.72L9 19.26a1 1 0 0 1-1.5-.86Z"/>
-          </svg>
-        }
+        <app-icon [name]="estaLendo() ? 'pause' : 'play'" />
       </button>
 
       @if (leituraAtiva()) {
@@ -209,9 +33,7 @@
           data-tooltip="Parar"
           (click)="pararLeitura.emit()"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="6" y="6" width="12" height="12" rx="2"/>
-          </svg>
+          <app-icon name="stop" />
         </button>
       }
 
@@ -227,146 +49,17 @@
       <span class="toolbar-divider"></span>
     }
 
-    <div class="toolbar-extra">
-      <div class="toolbar-drawer" [class.is-open]="menuAberto()">
-        <div class="toolbar-drawer-inner">
-          <button
-            id="btn-settings"
-            type="button"
-            [class.is-active]="menuPreferenciasAberto()"
-            data-tooltip="Preferências"
-            [attr.tabindex]="menuAberto() ? null : -1"
-            (click)="alternarMenuPreferencias()"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
-            </svg>
-          </button>
-
-          <button
-            id="btn-paste"
-            type="button"
-            data-tooltip="Colar (Ctrl + V)"
-            [attr.tabindex]="menuAberto() ? null : -1"
-            (click)="acionarColar()"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="8" y="2.5" width="8" height="4" rx="1.2"/>
-              <path d="M16 4.5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h2"/>
-              <path d="M9 12h6"/>
-              <path d="M9 16h4"/>
-            </svg>
-          </button>
-
-          <button
-            id="btn-image"
-            type="button"
-            data-tooltip="Ler imagem, PDF ou texto"
-            [attr.tabindex]="menuAberto() ? null : -1"
-            (click)="acionarSeletorArquivo(inputImagem)"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/>
-              <circle cx="8.75" cy="9.75" r="1.5"/>
-              <path d="m20.5 15.5-4.5-4.5-6.5 6.5"/>
-              <path d="m14 17.5-2.5-2.5-4 4"/>
-            </svg>
-          </button>
-
-          @if (mostrarCamera()) {
-            <button
-              id="btn-camera"
-              type="button"
-              data-tooltip="Tirar foto"
-              [attr.tabindex]="menuAberto() ? null : -1"
-              (click)="acionarSeletorArquivo(inputCamera)"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4.5 7.5h2.4l1.5-2.2a1 1 0 0 1 .83-.45h5.54a1 1 0 0 1 .83.45l1.5 2.2h2.4a2 2 0 0 1 2 2v8.2a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2Z"/>
-                <circle cx="12" cy="13.5" r="3.4"/>
-              </svg>
-            </button>
-          }
-
-          <button
-            id="btn-share"
-            type="button"
-            data-tooltip="Compartilhar"
-            [attr.tabindex]="menuAberto() ? null : -1"
-            (click)="acionarCompartilhar()"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="18" cy="5.5" r="2.5"/>
-              <circle cx="6" cy="12" r="2.5"/>
-              <circle cx="18" cy="18.5" r="2.5"/>
-              <path d="m8.2 13.2 7.6 4.1M15.8 6.7l-7.6 4.1"/>
-            </svg>
-          </button>
-
-          <button
-            id="btn-clear"
-            type="button"
-            class="btn-danger"
-            data-tooltip="Limpar (Esc)"
-            [attr.tabindex]="menuAberto() ? null : -1"
-            (click)="acionarLimpar()"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 6.5h16"/>
-              <path d="M9.5 6.5V4.8a1.3 1.3 0 0 1 1.3-1.3h2.4a1.3 1.3 0 0 1 1.3 1.3v1.7"/>
-              <path d="M6.5 6.5l.9 12.2a2 2 0 0 0 2 1.8h5.2a2 2 0 0 0 2-1.8l.9-12.2"/>
-              <path d="M10 11v5"/>
-              <path d="M14 11v5"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="more-toggle" [class.is-collapsed]="menuAberto()">
-        <div class="more-toggle-inner">
-          <button
-            id="btn-more"
-            type="button"
-            class="btn-more"
-            data-tooltip="Mais opções"
-            [attr.tabindex]="menuAberto() ? -1 : null"
-            (click)="abrirMenu()"
-          >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <circle cx="12" cy="5.5" r="1.6"/>
-              <circle cx="12" cy="12" r="1.6"/>
-              <circle cx="12" cy="18.5" r="1.6"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-    </div>
+    <app-toolbar-actions
+      [menuAberto]="menuAberto()"
+      [menuPreferenciasAberto]="menuPreferenciasAberto()"
+      [mostrarCamera]="mostrarCamera()"
+      (abrirMenu)="abrirMenu()"
+      (fecharMenu)="fecharTudo()"
+      (alternarPreferencias)="alternarMenuPreferencias()"
+      (colar)="acionarColar()"
+      (arquivosSelecionados)="arquivosSelecionados.emit($event)"
+      (compartilhar)="acionarCompartilhar()"
+      (limpar)="acionarLimpar()"
+    />
   </div>
-
-  <input
-    #inputImagem
-    id="input-image"
-    type="file"
-    accept="image/*,application/pdf,.pdf,text/plain,text/markdown,.txt,.md"
-    multiple
-    class="is-hidden"
-    aria-label="Selecionar imagem, PDF ou texto"
-    aria-hidden="true"
-    tabindex="-1"
-    (change)="aoSelecionarArquivos($event)"
-  />
-
-  <input
-    #inputCamera
-    id="input-camera"
-    type="file"
-    accept="image/*"
-    capture="environment"
-    class="is-hidden"
-    aria-label="Tirar foto com a câmera"
-    aria-hidden="true"
-    tabindex="-1"
-    (change)="aoSelecionarArquivos($event)"
-  />
 </div>

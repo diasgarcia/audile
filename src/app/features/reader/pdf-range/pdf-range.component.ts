@@ -9,10 +9,11 @@ import {
 } from '@angular/core';
 import { PdfInfo, PdfPageRange } from '../../../core/models/reading.model';
 import { MAX_PAGINAS_OCR_PDF } from '../../../core/services/pdf/pdf.service';
+import { IconComponent } from '../../../shared/icon/icon.component';
 
 @Component({
   selector: 'app-pdf-range',
-  standalone: true,
+  imports: [IconComponent],
   templateUrl: './pdf-range.component.html',
   styleUrl: './pdf-range.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

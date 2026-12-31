@@ -1,0 +1,63 @@
+@use '../toolbar-shared' as shared;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@include shared.v-drawer;
+
+button {
+  @include shared.icon-button;
+}
+
+@include shared.scrollable-list;
+
+.translate-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 2px 6px;
+}
+
+.translate-arrow {
+  color: var(--text-muted);
+}
+
+button.translate-select {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--hover-bg);
+  justify-content: flex-start;
+
+  &::before {
+    content: attr(data-name);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+button.translate-run {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  background: var(--accent-bg);
+  color: var(--accent);
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+    background: transparent;
+    color: var(--icon-default);
+  }
+}

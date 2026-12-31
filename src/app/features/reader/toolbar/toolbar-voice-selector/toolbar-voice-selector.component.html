@@ -1,0 +1,29 @@
+<button
+  id="btn-voice"
+  type="button"
+  class="voice-option"
+  [class.is-active]="aberto()"
+  [attr.data-name]="nomeVozAtiva()"
+  [attr.data-count]="contadorVoz()"
+  [attr.tabindex]="menuPreferenciasAberto() ? null : -1"
+  (click)="alternar.emit()"
+>
+  <app-icon name="mic" [size]="15" />
+</button>
+
+<div class="voice-drawer v-drawer" [class.is-open]="aberto()">
+  <div class="voice-drawer-inner v-drawer-inner">
+    <div class="voice-list">
+      @for (voz of vozesDisponiveis(); track voz.voiceURI || voz.name) {
+        <button
+          type="button"
+          class="voice-item"
+          [class.is-selected]="ehVozAtiva(voz)"
+          [attr.data-name]="formatarVoz(voz)"
+          [attr.tabindex]="aberto() ? null : -1"
+          (click)="selecionarVoz(voz)"
+        ></button>
+      }
+    </div>
+  </div>
+</div>

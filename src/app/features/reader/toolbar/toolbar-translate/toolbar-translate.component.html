@@ -1,0 +1,66 @@
+<div class="translate-drawer v-drawer" [class.is-open]="aberto()">
+  <div class="translate-drawer-inner v-drawer-inner">
+    <div class="translate-row">
+      <button
+        id="btn-translate-from"
+        type="button"
+        class="translate-select"
+        [class.is-active]="listaAberta() === 'origem'"
+        [attr.data-name]="nomeOrigem()"
+        [attr.tabindex]="aberto() ? null : -1"
+        (click)="alternarLista('origem')"
+      ></button>
+
+      <app-icon class="translate-arrow" name="arrow-right" [size]="14" />
+
+      <button
+        id="btn-translate-to"
+        type="button"
+        class="translate-select"
+        [class.is-active]="listaAberta() === 'destino'"
+        [attr.data-name]="nomeDestino()"
+        [attr.tabindex]="aberto() ? null : -1"
+        (click)="alternarLista('destino')"
+      ></button>
+
+      <button
+        id="btn-translate-run"
+        type="button"
+        class="translate-run"
+        [disabled]="!podeTraduzir()"
+        [attr.tabindex]="aberto() ? null : -1"
+        (click)="confirmar()"
+      >
+        <app-icon name="check" [size]="15" [strokeWidth]="2" />
+      </button>
+    </div>
+
+    <div class="translate-list-drawer v-drawer" [class.is-open]="listaAberta() !== null">
+      <div class="translate-drawer-inner v-drawer-inner">
+        <div class="voice-list">
+          @if (listaAberta() === 'origem') {
+            @for (item of idiomasOrigem; track item.codigo) {
+              <button
+                type="button"
+                class="voice-item translate-lang-item"
+                [class.is-selected]="item.codigo === origem()"
+                [attr.data-name]="item.nome"
+                (click)="selecionarOrigem(item.codigo)"
+              ></button>
+            }
+          } @else if (listaAberta() === 'destino') {
+            @for (item of idiomas; track item.codigo) {
+              <button
+                type="button"
+                class="voice-item translate-lang-item"
+                [class.is-selected]="item.codigo === destino()"
+                [attr.data-name]="item.nome"
+                (click)="selecionarDestino(item.codigo)"
+              ></button>
+            }
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

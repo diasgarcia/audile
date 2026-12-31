@@ -20,6 +20,8 @@ import {
   RECORTE_COMPLETO,
   rotacionarRecorte90
 } from '../../../core/utils/image-crop/image-crop.util';
+import { IconComponent } from '../../../shared/icon/icon.component';
+import { CropQueueComponent, CropQueueItem } from './crop-queue/crop-queue.component';
 
 type WindowComUrl = Window & { readonly URL: typeof URL };
 
@@ -37,6 +39,22 @@ interface ItemFilaCrop {
   readonly rotacao: number;
 }
 
+interface AlcaCrop {
+  readonly handle: Exclude<CropHandle, 'move'>;
+  readonly classe: string;
+}
+
+const ALCAS_CROP: readonly AlcaCrop[] = [
+  { handle: 'n', classe: 'edge edge-n' },
+  { handle: 's', classe: 'edge edge-s' },
+  { handle: 'w', classe: 'edge edge-w' },
+  { handle: 'e', classe: 'edge edge-e' },
+  { handle: 'nw', classe: 'handle handle-nw' },
+  { handle: 'ne', classe: 'handle handle-ne' },
+  { handle: 'sw', classe: 'handle handle-sw' },
+  { handle: 'se', classe: 'handle handle-se' }
+];
+
 function foiEditado(item: ItemFilaCrop): boolean {
   return (
     item.rotacao !== 0 ||
@@ -49,7 +67,7 @@ function foiEditado(item: ItemFilaCrop): boolean {
 
 @Component({
   selector: 'app-image-cropper',
-  standalone: true,
+  imports: [CropQueueComponent, IconComponent],
   templateUrl: './image-cropper.component.html',
   styleUrl: './image-cropper.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,12 +84,20 @@ export class ImageCropperComponent {
   readonly confirmado = output<readonly Blob[]>();
   readonly cancelado = output<void>();
 
+  protected readonly alcas = ALCAS_CROP;
   protected readonly itens = signal<readonly ItemFilaCrop[]>([]);
   protected readonly indiceAtivo = signal(0);
   protected readonly pronta = signal(false);
   protected readonly processando = signal(false);
 
   protected readonly temFila = computed(() => this.itens().length > 1);
+  protected readonly itensFila = computed<readonly CropQueueItem[]>(() =>
+    this.itens().map((item) => ({
+      url: item.url,
+      rotacao: item.rotacao,
+      editado: foiEditado(item)
+    }))
+  );
   protected readonly itemAtivo = computed(() => this.itens()[this.indiceAtivo()] ?? null);
   protected readonly recorte = computed(() => this.itemAtivo()!.recorte);
   protected readonly rotacao = computed(() => this.itemAtivo()!.rotacao);
@@ -133,10 +159,6 @@ export class ImageCropperComponent {
       this.imgCarregada = null;
     });
   });
-
-  protected ehEditado(item: ItemFilaCrop): boolean {
-    return foiEditado(item);
-  }
 
   protected selecionarImagem(indice: number): void {
     if (this.processando() || indice === this.indiceAtivo()) return;

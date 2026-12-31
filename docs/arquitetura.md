@@ -19,8 +19,9 @@ flowchart LR
   Speech --> SpeechText["speech-text.util.ts<br/>(normalização de pronúncia + offsets)"]
   App --> Translation["TranslationService<br/>(Bergamot WASM Worker + Cache API)"]
   Translation --> TranslationUtil["translation.util.ts<br/>(pares / pivô EN / cache HF)"]
-  App --> Pdf["PdfService<br/>(pdfjs-dist v6 lazy + fallback OCR)"]
-  App --> Ocr["OcrService<br/>(Web Worker + PaddleOCR ONNX lazy)"]
+  App --> Import["ImportService<br/>(arquivos, clipboard, fila OCR e PDF)"]
+  Import --> Pdf["PdfService<br/>(pdfjs-dist v6 lazy + fallback OCR)"]
+  Import --> Ocr["OcrService<br/>(Web Worker + PaddleOCR ONNX lazy)"]
   Pdf --> Ocr
   Ocr --> Preproc["image-preprocessor.util.ts<br/>(canvas + flat-field + faixas)"]
   Ocr --> Paddle["paddle-ocr.util.ts<br/>(DBNet + CTC + SHA-256)"]
@@ -53,9 +54,14 @@ flowchart LR
     ├── index.html
     ├── main.ts
     ├── styles.scss
+    ├── styles/
+    │   └── _tokens.scss
     └── app/
         ├── app.config.ts
         ├── app.{ts,html,spec.ts}
+        ├── shared/
+        │   ├── icon/icon.component.{ts,spec.ts}
+        │   └── repo-link/repo-link.component.{ts,html,scss,spec.ts}
         ├── core/
         │   ├── models/reading.model.ts
         │   ├── tokens/browser.tokens.{ts,spec.ts}
@@ -71,6 +77,7 @@ flowchart LR
         │   │   ├── text/text.util.{ts,spec.ts}
         │   │   └── translation/translation.util.{ts,spec.ts}
         │   └── services/
+        │       ├── import/import.service.{ts,spec.ts}
         │       ├── ocr/ocr.service.{ts,spec.ts}
         │       ├── pdf/pdf.service.{ts,spec.ts}
         │       ├── speech/speech.service.{ts,spec.ts}
@@ -79,10 +86,18 @@ flowchart LR
         │       └── translation/translation.service.{ts,spec.ts}
         └── features/reader/
             ├── editor/editor.component.{ts,html,scss,spec.ts}
-            ├── image-cropper/image-cropper.component.{ts,html,scss,spec.ts}
+            ├── image-cropper/
+            │   ├── image-cropper.component.{ts,html,scss,spec.ts}
+            │   └── crop-queue/crop-queue.component.{ts,html,scss,spec.ts}
             ├── pdf-range/pdf-range.component.{ts,html,scss,spec.ts}
             ├── status-bar/status-bar.component.{ts,html,scss,spec.ts}
-            └── toolbar/toolbar.component.{ts,html,scss,spec.ts}
+            └── toolbar/
+                ├── _toolbar-shared.scss
+                ├── toolbar.component.{ts,html,scss,spec.ts}
+                ├── toolbar-actions/toolbar-actions.component.{ts,html,scss,spec.ts}
+                ├── toolbar-settings/toolbar-settings.component.{ts,html,scss,spec.ts}
+                ├── toolbar-translate/toolbar-translate.component.{ts,html,scss,spec.ts}
+                └── toolbar-voice-selector/toolbar-voice-selector.component.{ts,html,scss,spec.ts}
 ```
 
 ## Isolamento de APIs do navegador (`browser.tokens.ts`)

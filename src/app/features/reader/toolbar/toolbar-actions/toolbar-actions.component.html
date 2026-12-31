@@ -1,0 +1,110 @@
+<div class="toolbar-extra">
+  <div class="toolbar-drawer" [class.is-open]="menuAberto()">
+    <div class="toolbar-drawer-inner">
+      <button
+        id="btn-settings"
+        type="button"
+        [class.is-active]="menuPreferenciasAberto()"
+        data-tooltip="Preferências"
+        [attr.tabindex]="menuAberto() ? null : -1"
+        (click)="alternarPreferencias.emit()"
+      >
+        <app-icon name="settings" />
+      </button>
+
+      <button
+        id="btn-paste"
+        type="button"
+        data-tooltip="Colar (Ctrl + V)"
+        [attr.tabindex]="menuAberto() ? null : -1"
+        (click)="colar.emit()"
+      >
+        <app-icon name="paste" />
+      </button>
+
+      <button
+        id="btn-image"
+        type="button"
+        data-tooltip="Ler imagem, PDF ou texto"
+        [attr.tabindex]="menuAberto() ? null : -1"
+        (click)="acionarSeletorArquivo(inputImagem)"
+      >
+        <app-icon name="image" />
+      </button>
+
+      @if (mostrarCamera()) {
+        <button
+          id="btn-camera"
+          type="button"
+          data-tooltip="Tirar foto"
+          [attr.tabindex]="menuAberto() ? null : -1"
+          (click)="acionarSeletorArquivo(inputCamera)"
+        >
+          <app-icon name="camera" />
+        </button>
+      }
+
+      <button
+        id="btn-share"
+        type="button"
+        data-tooltip="Compartilhar"
+        [attr.tabindex]="menuAberto() ? null : -1"
+        (click)="compartilhar.emit()"
+      >
+        <app-icon name="share" />
+      </button>
+
+      <button
+        id="btn-clear"
+        type="button"
+        class="btn-danger"
+        data-tooltip="Limpar (Esc)"
+        [attr.tabindex]="menuAberto() ? null : -1"
+        (click)="limpar.emit()"
+      >
+        <app-icon name="trash" />
+      </button>
+    </div>
+  </div>
+
+  <div class="more-toggle" [class.is-collapsed]="menuAberto()">
+    <div class="more-toggle-inner">
+      <button
+        id="btn-more"
+        type="button"
+        class="btn-more"
+        data-tooltip="Mais opções"
+        [attr.tabindex]="menuAberto() ? -1 : null"
+        (click)="abrirMenu.emit()"
+      >
+        <app-icon name="more-vertical" />
+      </button>
+    </div>
+  </div>
+</div>
+
+<input
+  #inputImagem
+  id="input-image"
+  type="file"
+  accept="image/*,application/pdf,.pdf,text/plain,text/markdown,.txt,.md"
+  multiple
+  class="is-hidden"
+  aria-label="Selecionar imagem, PDF ou texto"
+  aria-hidden="true"
+  tabindex="-1"
+  (change)="aoSelecionarArquivos($event)"
+/>
+
+<input
+  #inputCamera
+  id="input-camera"
+  type="file"
+  accept="image/*"
+  capture="environment"
+  class="is-hidden"
+  aria-label="Tirar foto com a câmera"
+  aria-hidden="true"
+  tabindex="-1"
+  (change)="aoSelecionarArquivos($event)"
+/>

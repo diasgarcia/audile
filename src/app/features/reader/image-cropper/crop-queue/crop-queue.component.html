@@ -1,0 +1,16 @@
+<div class="cropper-queue" role="list" aria-label="Fila de imagens">
+  @for (item of itens(); track item.url; let i = $index) {
+    <button
+      type="button"
+      class="queue-thumb"
+      [class.is-active]="i === indiceAtivo()"
+      [class.is-edited]="item.editado"
+      [disabled]="desabilitado()"
+      [attr.aria-label]="'Imagem ' + (i + 1) + ' de ' + itens().length"
+      [attr.aria-current]="i === indiceAtivo() ? 'true' : null"
+      (click)="selecionar.emit(i)"
+    >
+      <img [src]="item.url" alt="" [style.transform]="'rotate(' + item.rotacao + 'deg)'" />
+    </button>
+  }
+</div>

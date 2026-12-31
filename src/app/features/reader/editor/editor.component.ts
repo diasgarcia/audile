@@ -94,7 +94,6 @@ function lerTextoElemento(el: HTMLElement): string {
 
 @Component({
   selector: 'app-editor',
-  standalone: true,
   templateUrl: './editor.component.html',
   styleUrl: './editor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush

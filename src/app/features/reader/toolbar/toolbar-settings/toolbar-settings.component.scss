@@ -1,0 +1,98 @@
+@use '../toolbar-shared' as shared;
+
+:host {
+  display: block;
+  width: 0;
+  min-width: 100%;
+}
+
+@include shared.v-drawer;
+
+button {
+  @include shared.icon-button;
+
+  &.font-option {
+    width: auto;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 8px;
+    border-radius: 10px;
+    letter-spacing: -0.01em;
+
+    &::before {
+      content: attr(data-label);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+  }
+}
+
+.settings-drawer {
+  width: 100%;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 6px;
+}
+
+.settings-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.settings-divider {
+  height: 1px;
+  background: var(--divider);
+  margin: 0 4px 5px;
+  flex-shrink: 0;
+}
+
+.lang-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding: 1px 0 6px;
+}
+
+button.lang-option {
+  width: 100%;
+  height: auto;
+  justify-content: flex-start;
+  padding: 7px 9px;
+  gap: 8px;
+  border-radius: 8px;
+
+  &::before {
+    content: attr(data-code);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    min-width: 20px;
+    text-align: left;
+  }
+
+  &::after {
+    content: attr(data-name);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  &.is-selected {
+    background: var(--accent-bg);
+    color: var(--accent);
+
+    &::before {
+      color: var(--accent);
+    }
+  }
+}
