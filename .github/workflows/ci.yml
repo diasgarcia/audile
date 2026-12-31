@@ -1,4 +1,4 @@
-name: CI e SonarQube Cloud
+name: CI e Testes
 
 on:
   pull_request:
@@ -52,11 +52,22 @@ jobs:
       - name: Validar tipagem e executar todos os testes E2E (offline + modelos WASM reais)
         run: npm run typecheck:e2e && npm run test:e2e && npm run test:e2e:models
 
+      - name: Remover artefatos E2E de execuções anteriores
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ids=$(gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "playwright-e2e-artifacts" or .name == "playwright-report") | .id')
+          for id in $ids; do
+            gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id"
+          done
+
       - name: Enviar artefatos E2E (relatório, vídeos e screenshots)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-e2e-pr-${{ github.run_id }}
+          name: playwright-e2e-artifacts
           path: |
             playwright-report/
             test-results/

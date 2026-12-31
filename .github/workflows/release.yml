@@ -1,4 +1,4 @@
-name: Gerar Release
+name: Publicar e Gerar Release
 
 on:
   workflow_dispatch:
@@ -15,9 +15,14 @@ on:
 
 permissions:
   contents: write
+  deployments: write
+
+concurrency:
+  group: release-audile
+  cancel-in-progress: false
 
 jobs:
-  release:
+  publicar-e-release:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -36,24 +41,43 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
-      - name: Validar testes unitários (100% de cobertura) e build
-        run: npm run test:ci && npm run build:pages
+      - name: Incrementar versão do pacote
+        id: versao
+        run: |
+          NOVA_VERSAO=$(npm version "${{ inputs.tipo }}" --no-git-tag-version | tr -d 'v')
+          echo "numero=${NOVA_VERSAO}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${NOVA_VERSAO}" >> "$GITHUB_OUTPUT"
 
-      - name: Atualizar versão do pacote, criar tag e publicar GitHub Release
+      - name: Gerar build estático
+        run: npm run build:pages
+
+      - name: Garantir projeto no Cloudflare Pages
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create audile --production-branch=main
+
+      - name: Publicar no Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist/audile/browser --project-name=audile --branch=main
+
+      - name: Commitar versão, criar tag e publicar GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          NOVA_VERSAO=$(npm version "${{ inputs.tipo }}" --no-git-tag-version | tr -d 'v')
-          TAG="v${NOVA_VERSAO}"
-
           git add package.json package-lock.json
-          git commit -m "chore(release): atualiza versão do pacote para ${NOVA_VERSAO}"
-          git tag -a "${TAG}" -m "audile ${NOVA_VERSAO}"
-          git push origin main "${TAG}"
+          git commit -m "chore(release): atualiza versão do pacote para ${{ steps.versao.outputs.numero }}"
+          git tag -a "${{ steps.versao.outputs.tag }}" -m "audile ${{ steps.versao.outputs.numero }}"
+          git push origin main "${{ steps.versao.outputs.tag }}"
 
-          gh release create "${TAG}" \
-            --title "audile ${NOVA_VERSAO}" \
+          gh release create "${{ steps.versao.outputs.tag }}" \
+            --title "audile ${{ steps.versao.outputs.numero }}" \
             --generate-notes
