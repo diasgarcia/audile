@@ -1,9 +1,10 @@
 <div class="toolbar-extra">
-  <div class="toolbar-drawer" [class.is-open]="menuAberto()">
+  <div class="toolbar-drawer" data-testid="actions-drawer" [class.is-open]="menuAberto()">
     <div class="toolbar-drawer-inner">
       @if (speechSuportado()) {
         <button
           id="btn-speed"
+          data-testid="speed-button"
           type="button"
           class="btn-speed"
           [attr.data-label]="labelVelocidade()"
@@ -15,6 +16,7 @@
 
       <button
         id="btn-settings"
+        data-testid="settings-button"
         type="button"
         [class.is-active]="menuPreferenciasAberto()"
         data-tooltip="Preferências"
@@ -26,6 +28,7 @@
 
       <button
         id="btn-paste"
+        data-testid="paste-button"
         type="button"
         data-tooltip="Colar (Ctrl + V)"
         [attr.tabindex]="menuAberto() ? null : -1"
@@ -36,6 +39,7 @@
 
       <button
         id="btn-image"
+        data-testid="file-button"
         type="button"
         data-tooltip="Ler imagem, PDF ou texto"
         [attr.tabindex]="menuAberto() ? null : -1"
@@ -47,6 +51,7 @@
       @if (mostrarCamera()) {
         <button
           id="btn-camera"
+          data-testid="camera-button"
           type="button"
           data-tooltip="Tirar foto"
           [attr.tabindex]="menuAberto() ? null : -1"
@@ -58,6 +63,7 @@
 
       <button
         id="btn-share"
+        data-testid="share-button"
         type="button"
         data-tooltip="Compartilhar"
         [attr.tabindex]="menuAberto() ? null : -1"
@@ -68,6 +74,7 @@
 
       <button
         id="btn-clear"
+        data-testid="clear-button"
         type="button"
         class="btn-danger"
         data-tooltip="Limpar (Esc)"
@@ -83,6 +90,7 @@
     <div class="more-toggle-inner">
       <button
         id="btn-more"
+        data-testid="more-button"
         type="button"
         class="btn-more"
         data-tooltip="Mais opções"
@@ -98,6 +106,7 @@
 <input
   #inputImagem
   id="input-image"
+  data-testid="file-input"
   type="file"
   accept="image/*,application/pdf,.pdf,text/plain,text/markdown,.txt,.md"
   multiple
@@ -111,6 +120,7 @@
 <input
   #inputCamera
   id="input-camera"
+  data-testid="camera-input"
   type="file"
   accept="image/*"
   capture="environment"

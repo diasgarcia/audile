@@ -1,8 +1,9 @@
-<div class="cropper-queue" role="list" aria-label="Fila de imagens">
+<div class="cropper-queue" data-testid="cropper-queue" role="list" aria-label="Fila de imagens">
   @for (item of itens(); track item.url; let i = $index) {
     <button
       type="button"
       class="queue-thumb"
+      [attr.data-testid]="'cropper-queue-item-' + i"
       [class.is-active]="i === indiceAtivo()"
       [class.is-edited]="item.editado"
       [disabled]="desabilitado()"

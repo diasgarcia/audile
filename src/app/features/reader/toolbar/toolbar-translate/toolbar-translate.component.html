@@ -1,8 +1,9 @@
-<div class="translate-drawer v-drawer" [class.is-open]="aberto()">
+<div class="translate-drawer v-drawer" data-testid="translate-drawer" [class.is-open]="aberto()">
   <div class="translate-drawer-inner v-drawer-inner">
     <div class="translate-row">
       <button
         id="btn-translate-from"
+        data-testid="translate-source-button"
         type="button"
         class="translate-select"
         [class.is-active]="listaAberta() === 'origem'"
@@ -15,6 +16,7 @@
 
       <button
         id="btn-translate-to"
+        data-testid="translate-target-button"
         type="button"
         class="translate-select"
         [class.is-active]="listaAberta() === 'destino'"
@@ -25,6 +27,7 @@
 
       <button
         id="btn-translate-run"
+        data-testid="translate-confirm-button"
         type="button"
         class="translate-run"
         [disabled]="!podeTraduzir()"
@@ -35,7 +38,11 @@
       </button>
     </div>
 
-    <div class="translate-list-drawer v-drawer" [class.is-open]="listaAberta() !== null">
+    <div
+      class="translate-list-drawer v-drawer"
+      data-testid="translate-list-drawer"
+      [class.is-open]="listaAberta() !== null"
+    >
       <div class="translate-drawer-inner v-drawer-inner">
         <div class="voice-list">
           @if (listaAberta() === 'origem') {
@@ -43,6 +50,7 @@
               <button
                 type="button"
                 class="voice-item translate-lang-item"
+                [attr.data-testid]="'translate-source-option-' + item.codigo"
                 [class.is-selected]="item.codigo === origem()"
                 [attr.data-name]="item.nome"
                 (click)="selecionarOrigem(item.codigo)"
@@ -53,6 +61,7 @@
               <button
                 type="button"
                 class="voice-item translate-lang-item"
+                [attr.data-testid]="'translate-target-option-' + item.codigo"
                 [class.is-selected]="item.codigo === destino()"
                 [attr.data-name]="item.nome"
                 (click)="selecionarDestino(item.codigo)"

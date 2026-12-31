@@ -1,0 +1,51 @@
+import { test } from '../../fixtures/e2e.fixture';
+
+test.describe('audile — modelos WASM reais', () => {
+  test(
+    'deve extrair texto real de imagem via PaddleOCR ONNX em Web Worker',
+    { tag: ['@e2e', '@external-dependency', '@wasm', '@ocr'] },
+    async ({ readerPage, wasmModelsData }) => {
+      await readerPage.goto(wasmModelsData.homeRoute);
+      await readerPage.expectLoaded();
+      await readerPage.toolbar.clear();
+      await readerPage.editor.expectEmpty();
+
+      await readerPage.toolbar.uploadFilePaths(wasmModelsData.ocr.imagePath);
+      await readerPage.cropper.expectOpen();
+      await readerPage.cropper.confirm();
+
+      await readerPage.editor.expectMatchesText(
+        wasmModelsData.ocr.expectedPattern,
+        wasmModelsData.inferenceTimeoutMs
+      );
+    }
+  );
+
+  test(
+    'deve traduzir texto real de inglês para português via Bergamot WASM e atualizar idioma do leitor',
+    { tag: ['@e2e', '@external-dependency', '@wasm', '@translation'] },
+    async ({ readerPage, wasmModelsData }) => {
+      await readerPage.goto(wasmModelsData.homeRoute);
+      await readerPage.expectLoaded();
+      await readerPage.editor.replaceContent(wasmModelsData.translation.englishInput);
+
+      await readerPage.toolbar.toggleSettings();
+      await readerPage.settings.expectOpen();
+      await readerPage.settings.selectLanguage(wasmModelsData.translation.initialLanguage);
+      await readerPage.settings.toggleTranslateDrawer();
+      await readerPage.settings.selectTranslateSource(wasmModelsData.translation.source);
+      await readerPage.settings.selectTranslateTarget(wasmModelsData.translation.target);
+      await readerPage.settings.confirmTranslation();
+
+      await readerPage.statusBar.expectToast(
+        wasmModelsData.translation.doneToast,
+        wasmModelsData.inferenceTimeoutMs
+      );
+      await readerPage.editor.expectMatchesText(
+        wasmModelsData.translation.expectedPattern,
+        wasmModelsData.inferenceTimeoutMs
+      );
+      await readerPage.settings.expectLanguage(wasmModelsData.translation.target);
+    }
+  );
+});

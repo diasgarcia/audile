@@ -1,0 +1,59 @@
+name: Gerar Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tipo:
+        description: 'Tipo de incremento semântico (SemVer)'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Validar testes unitários (100% de cobertura) e build
+        run: npm run test:ci && npm run build:pages
+
+      - name: Atualizar versão do pacote, criar tag e publicar GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          NOVA_VERSAO=$(npm version "${{ inputs.tipo }}" --no-git-tag-version | tr -d 'v')
+          TAG="v${NOVA_VERSAO}"
+
+          git add package.json package-lock.json
+          git commit -m "chore(release): atualiza versão do pacote para ${NOVA_VERSAO}"
+          git tag -a "${TAG}" -m "audile ${NOVA_VERSAO}"
+          git push origin main "${TAG}"
+
+          gh release create "${TAG}" \
+            --title "audile ${NOVA_VERSAO}" \
+            --generate-notes

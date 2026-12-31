@@ -7,3 +7,5 @@
 .DS_Store
 Thumbs.db
 .ai-memory.toml
+/playwright-report
+/test-results

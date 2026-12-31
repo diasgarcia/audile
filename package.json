@@ -9,7 +9,15 @@
     "build": "ng build",
     "build:pages": "ng build --base-href /",
     "test": "ng test",
-    "test:ci": "ng test --watch=false --coverage"
+    "test:ci": "ng test --watch=false --coverage",
+    "typecheck:e2e": "tsc -p tsconfig.e2e.json",
+    "test:e2e": "playwright test --grep-invert @external-dependency",
+    "test:e2e:desktop": "playwright test --project=desktop --grep-invert @external-dependency",
+    "test:e2e:mobile": "playwright test --project=mobile --grep-invert @external-dependency",
+    "test:e2e:models": "playwright test --project=desktop --grep @external-dependency",
+    "test:e2e:all": "playwright test",
+    "test:e2e:report": "playwright show-report",
+    "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
     "@angular/common": "^22.3.3",
@@ -26,6 +34,8 @@
     "@angular/build": "^22.3.1",
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.3",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^26.0.0",
     "typescript": "~6.0.0",

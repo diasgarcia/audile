@@ -1,5 +1,6 @@
 <div
   id="page-scrubber"
+  data-testid="page-scrubber"
   class="scrubber"
   [class.is-dragging]="arrastando()"
   [class.is-locked]="travado()"
@@ -9,13 +10,15 @@
   (pointerup)="encerrarArraste($event)"
   (pointercancel)="encerrarArraste($event)"
 >
-  <div #trackEl class="scrubber-track">
+  <div #trackEl class="scrubber-track" data-testid="page-scrubber-track">
     <div
       class="scrubber-fill"
+      data-testid="page-scrubber-fill"
       [style.width.%]="progressoPercentual()"
     ></div>
     <span
       class="scrubber-badge"
+      data-testid="page-scrubber-badge"
       [style.left.%]="progressoPercentual()"
       [attr.data-label]="rotulo()"
     ></span>

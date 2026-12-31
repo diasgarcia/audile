@@ -62,6 +62,7 @@ npm install
 npm start            # Servidor local em http://localhost:4200
 npm run test:ci      # Testes Vitest com 100% de cobertura obrigatória
 npm run build:pages  # Build estático em dist/audile/browser
+npm run typecheck:e2e && npm run test:e2e  # Suíte Playwright E2E (Desktop + Mobile)
 ```
 
 ## Documentação

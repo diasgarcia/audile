@@ -1,4 +1,4 @@
-<div class="toolbar" aria-hidden="true">
+<div class="toolbar" data-testid="toolbar" aria-hidden="true">
   <app-toolbar-settings
     [aberto]="menuPreferenciasAberto()"
     [idioma]="idioma()"
@@ -20,6 +20,7 @@
     @if (speechSuportado()) {
       <button
         id="btn-play"
+        data-testid="play-button"
         type="button"
         [class.is-active]="leituraAtiva()"
         [attr.data-tooltip]="tooltipPlay()"
@@ -31,6 +32,7 @@
       @if (leituraAtiva()) {
         <button
           id="btn-stop"
+          data-testid="stop-button"
           type="button"
           data-tooltip="Parar"
           (click)="pararLeitura.emit()"

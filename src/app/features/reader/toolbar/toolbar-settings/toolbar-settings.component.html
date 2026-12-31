@@ -1,9 +1,10 @@
-<div class="settings-drawer v-drawer" [class.is-open]="aberto()">
+<div class="settings-drawer v-drawer" data-testid="settings-drawer" [class.is-open]="aberto()">
   <div class="settings-drawer-inner v-drawer-inner">
     <div class="settings-row">
       <div class="settings-actions">
         <button
           id="btn-font"
+          data-testid="font-size-button"
           type="button"
           class="font-option"
           [attr.data-label]="labelFonte()"
@@ -14,6 +15,7 @@
 
         <button
           id="btn-translate"
+          data-testid="translate-toggle-button"
           type="button"
           [class.is-active]="painelTraducaoAberto()"
           data-tooltip="Traduzir"
@@ -25,6 +27,7 @@
 
         <button
           id="btn-layout"
+          data-testid="layout-toggle-button"
           type="button"
           [class.is-active]="layout() === 'paged'"
           [attr.data-tooltip]="tooltipLayout()"
@@ -37,6 +40,7 @@
 
       <button
         id="btn-theme"
+        data-testid="theme-toggle-button"
         type="button"
         [attr.data-tooltip]="tooltipTema()"
         [attr.tabindex]="aberto() ? null : -1"
@@ -68,11 +72,12 @@
       <span class="settings-divider"></span>
     }
 
-    <div class="lang-grid">
+    <div class="lang-grid" data-testid="language-grid">
       @for (item of idiomas; track item.codigo) {
         <button
           type="button"
           class="lang-option"
+          [attr.data-testid]="'language-option-' + item.codigo"
           [class.is-selected]="item.codigo === idioma()"
           [attr.data-code]="item.sigla"
           [attr.data-name]="item.nome"

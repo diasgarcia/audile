@@ -1,5 +1,6 @@
 <button
   id="btn-voice"
+  data-testid="voice-toggle-button"
   type="button"
   class="voice-option"
   [class.is-active]="aberto()"
@@ -11,13 +12,14 @@
   <app-icon name="mic" [size]="15" />
 </button>
 
-<div class="voice-drawer v-drawer" [class.is-open]="aberto()">
+<div class="voice-drawer v-drawer" data-testid="voice-drawer" [class.is-open]="aberto()">
   <div class="voice-drawer-inner v-drawer-inner">
-    <div class="voice-list">
-      @for (voz of vozesDisponiveis(); track voz.voiceURI || voz.name) {
+    <div class="voice-list" data-testid="voice-list">
+      @for (voz of vozesDisponiveis(); track voz.voiceURI || voz.name; let i = $index) {
         <button
           type="button"
           class="voice-item"
+          [attr.data-testid]="'voice-option-' + i"
           [class.is-selected]="ehVozAtiva(voz)"
           [attr.data-name]="formatarVoz(voz)"
           [attr.tabindex]="aberto() ? null : -1"

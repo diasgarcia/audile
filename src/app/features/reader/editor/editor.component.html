@@ -1,11 +1,13 @@
 <main
   class="page"
+  data-testid="editor-page"
   [class.modo-paginado]="paginado()"
   [style.--page-active-cols]="paginado() ? colunasFocoAtivas() : null"
 >
   <div
     #viewportEl
     class="page-viewport"
+    data-testid="editor-viewport"
     [class.is-locked]="travarPaginacao()"
     [class.is-scrubbing]="arrastandoScrubber()"
     (scroll)="aoRolarPaginas()"
@@ -14,6 +16,7 @@
     <div
       #trackEl
       class="page-track"
+      data-testid="editor-track"
       [style.width.px]="paginado() ? larguraTrilha() : null"
       [style.padding-left.px]="paginado() ? recuoEsquerdo() : null"
     >
@@ -29,6 +32,7 @@
       <div
         #editorEl
         id="editor"
+        data-testid="editor-input"
         [attr.contenteditable]="modoLeitura() ? 'false' : 'true'"
         [class.modo-leitura]="modoLeitura()"
         [class.vazio]="vazio() && !ocultarPlaceholder()"
@@ -46,6 +50,7 @@
   @if (paginado()) {
     <button
       id="btn-page-prev"
+      data-testid="page-prev-button"
       type="button"
       class="page-fade page-fade-left"
       [class.is-clickable]="!travarPaginacao() && posicaoAtual() > 0"
@@ -55,6 +60,7 @@
     ></button>
     <button
       id="btn-page-next"
+      data-testid="page-next-button"
       type="button"
       class="page-fade page-fade-right"
       [class.is-clickable]="!travarPaginacao() && posicaoAtual() < maxPosicao()"
