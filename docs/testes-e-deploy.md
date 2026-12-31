@@ -39,26 +39,24 @@ Além dos testes unitários no Vitest, o projeto mantém uma suíte **Playwright
   - `npm run test:e2e:models` — executa os testes E2E com modelos reais (`@external-dependency`, `@wasm`, `@ocr`, `@translation`) no Chromium Desktop.
   - `npm run test:e2e:report` — abre o relatório HTML com screenshots e vídeos gravados.
 
-## CI e análise estática (SonarQube Cloud)
+## CI e testes em Pull Request ([`ci.yml`](../.github/workflows/ci.yml))
 
 O workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) executa em toda `pull_request` direcionada à `main` (ou via `workflow_dispatch`):
 
 1. Roda `npm run test:ci`, validando o threshold de 100% e gerando o relatório `coverage/audile/lcov.info`.
-2. Envia a análise estática e a cobertura `lcov` para o **SonarQube Cloud** (`diasgarcia_audile`) via `SonarSource/sonarqube-scan-action` usando [`sonar-project.properties`](../sonar-project.properties) e o secret `SONAR_TOKEN` (pulando apenas em PRs de forks externos onde o secret não está disponível).
-3. Gera o build estático (`npm run build:pages`), instala o Chromium e executa **todos os testes E2E** (`npm run typecheck:e2e && npm run test:e2e && npm run test:e2e:models`), publicando relatório, vídeos e screenshots como artefato.
+2. Envia a análise estática e a cobertura `lcov` para o **SonarQube Cloud** (`diasgarcia_audile`) via `SonarSource/sonarqube-scan-action` usando [`sonar-project.properties`](../sonar-project.properties) e o secret `SONAR_TOKEN` (pulando apenas em PRs de forks externos).
+3. Gera o build estático (`npm run build:pages`), instala o Chromium e executa **todos os testes E2E** (`npm run typecheck:e2e && npm run test:e2e && npm run test:e2e:models`), limpando artefatos antigos e publicando `playwright-e2e-artifacts` (relatório, vídeos e screenshots, retenção de 7 dias).
 
-## Deploy contínuo (Cloudflare Pages)
+## Build da `main` ([`build.yml`](../.github/workflows/build.yml))
 
-O workflow [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) dispara a cada `push` em `main` (ou `workflow_dispatch`):
+O workflow [`.github/workflows/build.yml`](../.github/workflows/build.yml) dispara a cada `push` em `main`: executa `npm run test:ci`, atualiza o painel da `main` no **SonarQube Cloud** e gera o build estático (`npm run build:pages`), sem publicar em produção.
 
-1. Executa `npm ci` e `npm run test:ci` (falha o deploy se qualquer arquivo cair abaixo de 100% de cobertura).
-2. Atualiza o painel da `main` no **SonarQube Cloud**.
-3. Gera o artefato estático com `npm run build:pages`.
-4. Instala o Chromium e executa `npm run typecheck:e2e && npm run test:e2e` (Desktop + Mobile, 4 workers no CI), limpando artefatos `playwright-e2e-artifacts` antigos e publicando relatório, vídeos e screenshots (`if: always()`, retenção de 7 dias).
-5. Publica `dist/audile/browser` no **Cloudflare Pages** (`audile`).
+## Deploy e Release manuais ([`release.yml`](../.github/workflows/release.yml))
 
-## Release manual (GitHub Releases)
+O workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) é acionado manualmente em **Actions → Publicar e Gerar Release** escolhendo `patch`, `minor` ou `major`:
 
-O workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) é acionado manualmente via `workflow_dispatch` escolhendo `patch`, `minor` ou `major`: valida testes e build, atualiza `package.json`/`package-lock.json`, cria e envia a tag `vX.Y.Z` na `main` e publica a GitHub Release com notas geradas automaticamente.
+1. Incrementa a versão em `package.json` e `package-lock.json`.
+2. Gera o build estático (`npm run build:pages`) e publica `dist/audile/browser` no **Cloudflare Pages** (`audile`).
+3. Cria o commit de versão, a tag `vX.Y.Z` na `main` e a **GitHub Release** com notas geradas automaticamente.
 
 Arquivos em `docs/` e `e2e/` ficam versionados apenas no repositório e não entram no bundle publicado.
