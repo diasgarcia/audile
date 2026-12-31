@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   signal,
   viewChild
@@ -16,6 +17,7 @@ import {
   PdfPageRange,
   ReadingLanguageCode,
   ReadingLayout,
+  SpeechSegment,
   TAMANHO_FONTE_PADRAO,
   TEXTO_BOAS_VINDAS,
   TranslationRequest,
@@ -36,6 +38,7 @@ import {
 import { limparParametroCompartilhamento } from './core/utils/share-target/share-target.util';
 import {
   calcularEstatisticas,
+  dividirEmSegmentos,
   formatarNomeVoz,
   obterConfigIdioma,
   tratarTexto
@@ -84,6 +87,12 @@ export class AppComponent implements AfterViewInit {
   protected readonly tamanhoFonte = signal<FontSizePreset>(TAMANHO_FONTE_PADRAO);
   protected readonly layout = signal<ReadingLayout>(LAYOUT_PADRAO);
   protected readonly paginacao = signal<PageProgress | null>(null);
+  private readonly posicaoSalva = signal(0);
+  protected readonly marcadorSalvo = computed<SpeechSegment | null>(() => {
+    const pos = this.posicaoSalva();
+    if (this.speech.estado() !== 'idle' || pos <= 0) return null;
+    return dividirEmSegmentos(this.texto()).find((seg) => seg.fim > pos) ?? null;
+  });
   protected readonly estatisticas = computed(() => {
     const base = calcularEstatisticas(this.texto(), this.speech.velocidade()).textoFormatado;
     const pag = this.paginacao();
@@ -98,6 +107,19 @@ export class AppComponent implements AfterViewInit {
   private readonly inserirNoEditor = (texto: string): void => {
     this.editor().inserirTexto(texto);
   };
+
+  private readonly sincronizarPosicaoLeitura = effect(() => {
+    const frase = this.speech.fraseAtual();
+    if (frase) {
+      this.atualizarPosicaoSalva(frase.inicio);
+    }
+  });
+
+  private readonly sincronizarConclusaoLeitura = effect(() => {
+    if (this.speech.leiturasConcluidas() > 0) {
+      this.atualizarPosicaoSalva(0);
+    }
+  });
 
   ngAfterViewInit(): void {
     const velocidadeSalva = this.storage.carregarVelocidade();
@@ -128,8 +150,20 @@ export class AppComponent implements AfterViewInit {
       this.texto.set(textoInicial);
       this.editor().definirTexto(textoInicial);
     }
+    if (textoSalvo && !payloadHash) {
+      const posicao = this.storage.carregarPosicao();
+      if (posicao > 0 && posicao < textoSalvo.length) {
+        this.posicaoSalva.set(posicao);
+      } else if (posicao > 0) {
+        this.storage.salvarPosicao(0);
+      }
+    }
 
     this.editor().focar();
+    const marcadorInicial = this.marcadorSalvo();
+    if (marcadorInicial) {
+      this.editor().rolarParaTrecho(marcadorInicial);
+    }
     if (temCompartilhamento) {
       void this.receberCompartilhamento();
     } else if (payloadHash) {
@@ -140,6 +174,10 @@ export class AppComponent implements AfterViewInit {
   protected aoAlterarTexto(novoTexto: string): void {
     this.texto.set(novoTexto);
     this.storage.salvarTexto(novoTexto);
+    const limite = novoTexto.trim() ? novoTexto.length : 0;
+    if (this.posicaoSalva() > 0 && this.posicaoSalva() >= limite) {
+      this.atualizarPosicaoSalva(0);
+    }
   }
 
   protected aoAlternarLeitura(): void {
@@ -149,11 +187,18 @@ export class AppComponent implements AfterViewInit {
         this.status.mostrar('Cole um texto antes de reproduzir', 2000);
         return;
       }
-      this.speech.iniciar(
+      const selecao = this.editor().obterOffsetSelecao();
+      const retomarSalvo = selecao === null && this.posicaoSalva() > 0;
+      const offsetInicial =
+        selecao ?? (retomarSalvo ? this.posicaoSalva() : this.editor().obterOffsetCursor());
+      const iniciou = this.speech.iniciar(
         atual,
         (msg) => this.status.mostrar(msg, 3000),
-        this.editor().obterOffsetCursor()
+        offsetInicial
       );
+      if (iniciou && retomarSalvo) {
+        this.status.mostrar('Retomando de onde parou', 2000);
+      }
     } else {
       this.speech.pausarOuRetomar();
     }
@@ -223,6 +268,7 @@ export class AppComponent implements AfterViewInit {
         (mensagem) => this.status.mostrar(mensagem)
       );
       this.editor().substituirTexto(traduzido);
+      this.atualizarPosicaoSalva(0);
       if (this.speech.idioma() !== pedido.destino) {
         this.speech.definirIdioma(pedido.destino, this.storage.carregarVoz(pedido.destino));
         this.storage.salvarIdioma(pedido.destino);
@@ -238,6 +284,7 @@ export class AppComponent implements AfterViewInit {
 
   protected limparTudo(): void {
     this.speech.parar();
+    this.atualizarPosicaoSalva(0);
     this.editor().limpar();
   }
 
@@ -283,8 +330,26 @@ export class AppComponent implements AfterViewInit {
     if (event.key === 'Escape') {
       if (this.speech.estado() !== 'idle') {
         this.speech.parar();
+      } else if (this.posicaoSalva() > 0) {
+        this.atualizarPosicaoSalva(0);
+        this.editor().voltarAoInicio();
+        this.status.mostrar('Posição de leitura reiniciada', 1800);
       } else {
         this.limparTudo();
+      }
+      return;
+    }
+
+    if (
+      this.speech.estado() !== 'idle' &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      event.key === ' '
+    ) {
+      event.preventDefault();
+      if (!event.repeat) {
+        this.speech.pausarOuRetomar();
       }
       return;
     }
@@ -379,7 +444,14 @@ export class AppComponent implements AfterViewInit {
     this.texto.set(limpo);
     this.editor().definirTexto(limpo);
     this.storage.salvarTexto(limpo);
+    this.atualizarPosicaoSalva(0);
     this.status.mostrar('Texto recebido via link', 2000);
+  }
+
+  private atualizarPosicaoSalva(offset: number): void {
+    const normalizado = offset > 0 ? Math.floor(offset) : 0;
+    this.posicaoSalva.set(normalizado);
+    this.storage.salvarPosicao(normalizado);
   }
 
   private async receberCompartilhamento(): Promise<void> {

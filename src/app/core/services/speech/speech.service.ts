@@ -65,6 +65,7 @@ export class SpeechService implements OnDestroy {
   private readonly _fraseAtual = signal<SpeechSegment | null>(null);
   private readonly _vozesDisponiveis = signal<readonly SpeechSynthesisVoice[]>([]);
   private readonly _vozAtiva = signal<SpeechSynthesisVoice | null>(null);
+  private readonly _leiturasConcluidas = signal(0);
 
   private filasSegmentos: SpeechSegment[] = [];
   private indiceAtual = 0;
@@ -99,6 +100,7 @@ export class SpeechService implements OnDestroy {
   readonly fraseAtual = this._fraseAtual.asReadonly();
   readonly vozesDisponiveis = this._vozesDisponiveis.asReadonly();
   readonly vozAtiva = this._vozAtiva.asReadonly();
+  readonly leiturasConcluidas = this._leiturasConcluidas.asReadonly();
   private readonly UtteranceCtor = this.win.SpeechSynthesisUtterance;
   readonly suportado = Boolean(this.synth && typeof this.UtteranceCtor === 'function');
 
@@ -454,6 +456,7 @@ export class SpeechService implements OnDestroy {
       const proximo = indice + 1;
       if (proximo >= this.filasSegmentos.length) {
         this.finalizarLeitura();
+        this._leiturasConcluidas.update((total) => total + 1);
         return;
       }
       this.indiceAtual = proximo;

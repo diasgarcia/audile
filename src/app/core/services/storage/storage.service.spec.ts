@@ -33,6 +33,19 @@ describe('StorageService', () => {
     service.salvarTexto('   ');
     expect(service.carregarTexto()).toBe('');
 
+    expect(service.carregarPosicao()).toBe(0);
+    service.salvarPosicao(142.8);
+    expect(service.carregarPosicao()).toBe(142);
+    dados.set('audile:posicao', 'abc');
+    expect(service.carregarPosicao()).toBe(0);
+    dados.set('audile:posicao', '-5');
+    expect(service.carregarPosicao()).toBe(0);
+    service.salvarPosicao(Number.NaN);
+    expect(service.carregarPosicao()).toBe(0);
+    service.salvarPosicao(80);
+    service.salvarPosicao(0);
+    expect(service.carregarPosicao()).toBe(0);
+
     service.salvarVelocidade(1.5);
     expect(service.carregarVelocidade()).toBe(1.5);
 
@@ -78,6 +91,7 @@ describe('StorageService', () => {
     const serviceSemStorage = TestBed.inject(StorageService);
 
     serviceSemStorage.salvarTexto('abc');
+    serviceSemStorage.salvarPosicao(40);
     serviceSemStorage.salvarVelocidade(2);
     serviceSemStorage.salvarIdioma('es-ES');
     serviceSemStorage.salvarVoz('es-ES', 'uri-elvira');
@@ -85,6 +99,7 @@ describe('StorageService', () => {
     serviceSemStorage.salvarTamanhoFonte('sm');
     serviceSemStorage.salvarLayout('paged');
     expect(serviceSemStorage.carregarTexto()).toBe('');
+    expect(serviceSemStorage.carregarPosicao()).toBe(0);
     expect(serviceSemStorage.carregarVelocidade()).toBe(1);
     expect(serviceSemStorage.carregarIdioma()).toBe('pt-BR');
     expect(serviceSemStorage.carregarVoz('es-ES')).toBeNull();
@@ -112,6 +127,7 @@ describe('StorageService', () => {
     const serviceComErro = TestBed.inject(StorageService);
 
     expect(() => serviceComErro.salvarTexto('abc')).not.toThrow();
+    expect(() => serviceComErro.salvarPosicao(40)).not.toThrow();
     expect(() => serviceComErro.salvarVelocidade(1.25)).not.toThrow();
     expect(() => serviceComErro.salvarIdioma('fr-FR')).not.toThrow();
     expect(() => serviceComErro.salvarVoz('fr-FR', 'uri-denise')).not.toThrow();
@@ -119,6 +135,7 @@ describe('StorageService', () => {
     expect(() => serviceComErro.salvarTamanhoFonte('lg')).not.toThrow();
     expect(() => serviceComErro.salvarLayout('paged')).not.toThrow();
     expect(serviceComErro.carregarTexto()).toBe('');
+    expect(serviceComErro.carregarPosicao()).toBe(0);
     expect(serviceComErro.carregarVelocidade()).toBe(1);
     expect(serviceComErro.carregarIdioma()).toBe('pt-BR');
     expect(serviceComErro.carregarVoz('fr-FR')).toBeNull();

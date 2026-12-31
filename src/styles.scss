@@ -18,6 +18,10 @@ body {
   touch-action: pan-y pinch-zoom;
 }
 
+::highlight(audile-marcador) {
+  background-color: var(--bookmark-bg);
+}
+
 ::highlight(audile-frase) {
   color: var(--text-primary);
 }

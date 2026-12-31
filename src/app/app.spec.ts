@@ -11,6 +11,7 @@ import {
   ReadingLanguageCode,
   ReadingSpeed,
   SharedContent,
+  SpeechSegment,
   SpeechState,
   TEXTO_BOAS_VINDAS
 } from './core/models/reading.model';
@@ -27,6 +28,7 @@ import { PdfRangeComponent } from './features/reader/pdf-range/pdf-range.compone
 
 function criarSetupApp(opcoes?: {
   textoSalvo?: string;
+  posicaoSalva?: number;
   primeiraVisita?: boolean;
   velocidadeSalva?: ReadingSpeed;
   idiomaSalvo?: ReadingLanguageCode;
@@ -44,6 +46,8 @@ function criarSetupApp(opcoes?: {
   const storageMock = {
     carregarTexto: vi.fn(() => opcoes?.textoSalvo ?? ''),
     salvarTexto: vi.fn(),
+    carregarPosicao: vi.fn(() => opcoes?.posicaoSalva ?? 0),
+    salvarPosicao: vi.fn(),
     carregarVelocidade: vi.fn(() => opcoes?.velocidadeSalva ?? 1),
     salvarVelocidade: vi.fn(),
     carregarIdioma: vi.fn(() => opcoes?.idiomaSalvo ?? 'pt-BR'),
@@ -64,6 +68,8 @@ function criarSetupApp(opcoes?: {
   const idiomaSignal = signal<ReadingLanguageCode>('pt-BR');
   const vozesDisponiveisSignal = signal<readonly SpeechSynthesisVoice[]>([]);
   const vozAtivaSignal = signal<SpeechSynthesisVoice | null>(null);
+  const fraseAtualSignal = signal<SpeechSegment | null>(null);
+  const leiturasConcluidasSignal = signal(0);
   let ultimoOnError: ((msg: string) => void) | undefined;
 
   const speechMock = {
@@ -74,7 +80,8 @@ function criarSetupApp(opcoes?: {
     vozesDisponiveis: vozesDisponiveisSignal.asReadonly(),
     vozAtiva: vozAtivaSignal.asReadonly(),
     segmentoAtual: signal(null).asReadonly(),
-    fraseAtual: signal(null).asReadonly(),
+    fraseAtual: fraseAtualSignal.asReadonly(),
+    leiturasConcluidas: leiturasConcluidasSignal.asReadonly(),
     iniciar: vi.fn((_texto: string, onError?: (msg: string) => void, _offset?: number) => {
       ultimoOnError = onError;
       estadoSignal.set('playing');
@@ -234,6 +241,8 @@ function criarSetupApp(opcoes?: {
     estadoSignal,
     vozesDisponiveisSignal,
     vozAtivaSignal,
+    fraseAtualSignal,
+    leiturasConcluidasSignal,
     dispararErroSpeech: (msg: string) => ultimoOnError?.(msg)
   };
 }
@@ -1371,5 +1380,151 @@ describe('AppComponent', () => {
     expect(statsPagina2).toContain('Pág. 2/3 • ');
     expect(statsDuasPaginas).toContain('Págs. 1–2/3 • ');
     expect(statsRolagem).not.toContain('Pág');
+  });
+
+  it('deve persistir posição por frase, retomar ao reproduzir, ignorar clique solto, priorizar seleção e zerar ao concluir ou encurtar texto', () => {
+    // Arrange
+    const texto = 'Primeira frase completa. Segunda frase completa. Terceira frase.';
+    const {
+      fixture,
+      storageMock,
+      speechMock,
+      statusMock,
+      estadoSignal,
+      fraseAtualSignal,
+      leiturasConcluidasSignal
+    } = criarSetupApp({
+      textoSalvo: texto,
+      posicaoSalva: 25
+    });
+    const playBtn = fixture.nativeElement.querySelector('#btn-play') as HTMLButtonElement;
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    document.body.appendChild(fixture.nativeElement);
+
+    try {
+      // Act — clique solto (cursor colapsado) NÃO cancela retomada salva
+      const textNode = editorEl.firstChild!;
+      const colapsado = document.createRange();
+      colapsado.setStart(textNode, 3);
+      colapsado.collapse(true);
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(colapsado);
+
+      playBtn.click();
+      fixture.detectChanges();
+
+      expect(speechMock.iniciar).toHaveBeenLastCalledWith(texto, expect.any(Function), 25);
+      expect(statusMock.mostrar).toHaveBeenCalledWith('Retomando de onde parou', 2000);
+
+      // Act — Espaço pausa e retoma durante a fala (ignorando repeat)
+      const espacoRepetido = new KeyboardEvent('keydown', {
+        key: ' ',
+        repeat: true,
+        cancelable: true
+      });
+      document.dispatchEvent(espacoRepetido);
+      expect(espacoRepetido.defaultPrevented).toBe(true);
+      expect(speechMock.pausarOuRetomar).not.toHaveBeenCalled();
+
+      const espacoPausa = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+      document.dispatchEvent(espacoPausa);
+      fixture.detectChanges();
+      expect(espacoPausa.defaultPrevented).toBe(true);
+      expect(speechMock.pausarOuRetomar).toHaveBeenCalledTimes(1);
+      expect(estadoSignal()).toBe('paused');
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', cancelable: true }));
+      fixture.detectChanges();
+      expect(estadoSignal()).toBe('playing');
+
+      // Act — avança frase na fala: salva novo offset no storage
+      fraseAtualSignal.set({ texto: 'Terceira frase.', inicio: 49, fim: 64 });
+      fixture.detectChanges();
+      expect(storageMock.salvarPosicao).toHaveBeenCalledWith(49);
+
+      // Act — 1º Esc para a fala mantendo texto e posição; 2º Esc limpa posição e volta ao início sem apagar texto
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fraseAtualSignal.set(null);
+      fixture.detectChanges();
+      expect(estadoSignal()).toBe('idle');
+      expect(editorEl.textContent).toBe(texto);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(storageMock.salvarPosicao).toHaveBeenLastCalledWith(0);
+      expect(statusMock.mostrar).toHaveBeenCalledWith('Posição de leitura reiniciada', 1800);
+      expect(editorEl.textContent).toBe(texto);
+
+      // Act — conclui leitura naturalmente: zera posição salva
+      fraseAtualSignal.set({ texto: 'Terceira frase.', inicio: 49, fim: 64 });
+      fixture.detectChanges();
+      estadoSignal.set('idle');
+      fraseAtualSignal.set(null);
+      leiturasConcluidasSignal.set(1);
+      fixture.detectChanges();
+      expect(storageMock.salvarPosicao).toHaveBeenLastCalledWith(0);
+
+      // Act — nova frase salva offset e usuário SELECIONA texto no início: seleção tem prioridade
+      fraseAtualSignal.set({ texto: 'Segunda frase completa.', inicio: 25, fim: 48 });
+      fixture.detectChanges();
+      fraseAtualSignal.set(null);
+      fixture.detectChanges();
+
+      const selecao = document.createRange();
+      selecao.setStart(textNode, 0);
+      selecao.setEnd(textNode, 8);
+      sel.removeAllRanges();
+      sel.addRange(selecao);
+
+      playBtn.click();
+      fixture.detectChanges();
+      expect(speechMock.iniciar).toHaveBeenLastCalledWith(texto, expect.any(Function), 0);
+
+      // Act — encurtar texto para menos que a posição salva ou apagar tudo invalida audile:posicao
+      sel.removeAllRanges();
+      estadoSignal.set('idle');
+      fraseAtualSignal.set({ texto: 'Terceira frase.', inicio: 49, fim: 64 });
+      fixture.detectChanges();
+      fraseAtualSignal.set(null);
+      editorEl.textContent = 'Curto.';
+      editorEl.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(storageMock.salvarPosicao).toHaveBeenLastCalledWith(0);
+
+      // Também invalida quando texto vira apenas espaços
+      fraseAtualSignal.set({ texto: 'x', inicio: 2, fim: 3 });
+      fixture.detectChanges();
+      fraseAtualSignal.set(null);
+      editorEl.textContent = '   ';
+      editorEl.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(storageMock.salvarPosicao).toHaveBeenLastCalledWith(0);
+    } finally {
+      window.getSelection()?.removeAllRanges();
+      fixture.nativeElement.remove();
+    }
+  });
+
+  it('deve limpar posição salva inválida ao carregar texto menor que o offset salvo e ignorar marcador fora de segmento', () => {
+    // Arrange & Act — offset além do texto é descartado
+    const { storageMock, speechMock, fixture } = criarSetupApp({
+      textoSalvo: 'Texto curto.',
+      posicaoSalva: 500
+    });
+
+    (fixture.nativeElement.querySelector('#btn-play') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(storageMock.salvarPosicao).toHaveBeenCalledWith(0);
+    expect(speechMock.iniciar).toHaveBeenCalledWith('Texto curto.', expect.any(Function), 0);
+
+    // Arrange & Act — offset em espaços finais (sem segmento correspondente) não gera marcador
+    TestBed.resetTestingModule();
+    const setupEspacos = criarSetupApp({
+      textoSalvo: 'Curto.     ',
+      posicaoSalva: 8
+    });
+    expect(setupEspacos.storageMock.carregarPosicao).toHaveBeenCalled();
   });
 });

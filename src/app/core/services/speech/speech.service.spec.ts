@@ -289,11 +289,16 @@ describe('SpeechService', () => {
     // Inicia a partir de um offset no meio do texto e outro além do fim
     expect(service.iniciar('Primeira frase. Segunda frase.', undefined, 18)).toBe(true);
     expect(service.fraseAtual()?.texto).toBe('Segunda frase.');
+    expect(service.leiturasConcluidas()).toBe(0);
     utterances.at(-1)?.onend?.();
     expect(service.estado()).toBe('idle');
     expect(service.fraseAtual()).toBeNull();
     expect(service.segmentoAtual()).toBeNull();
+    expect(service.leiturasConcluidas()).toBe(1);
 
+    expect(service.iniciar('Primeira frase. Segunda frase.', undefined, 999)).toBe(true);
+    service.parar();
+    expect(service.leiturasConcluidas()).toBe(1);
     expect(service.iniciar('Primeira frase. Segunda frase.', undefined, 999)).toBe(true);
     expect(service.fraseAtual()?.texto).toBe('Primeira frase.');
     expect(synth.cancel).toHaveBeenCalled();

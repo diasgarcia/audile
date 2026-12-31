@@ -4,6 +4,7 @@
   #editor
   [destaque]="speech.segmentoAtual()"
   [fraseAtiva]="speech.fraseAtual()"
+  [marcador]="marcadorSalvo()"
   [modoLeitura]="speech.estado() !== 'idle'"
   [travarPaginacao]="speech.estado() === 'playing'"
   [layout]="layout()"

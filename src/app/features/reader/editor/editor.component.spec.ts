@@ -957,4 +957,122 @@ describe('EditorComponent', () => {
     fixture.detectChanges();
     expect(editorEl.classList.contains('vazio')).toBe(true);
   });
+
+  it('deve obter offset apenas quando houver seleção real, aplicar marcador salvo e rolar para trecho', () => {
+    // Arrange
+    const highlights = new Map<string, unknown>();
+    class HighlightMock {
+      constructor(public readonly range: Range) {}
+    }
+    const scrollTo = vi.fn();
+    let rafCb: FrameRequestCallback | null = null;
+    const fakeWin = {
+      getSelection: () => window.getSelection(),
+      CSS: { highlights },
+      Highlight: HighlightMock,
+      innerHeight: 600,
+      scrollY: 0,
+      scrollTo,
+      requestAnimationFrame: vi.fn((cb: FrameRequestCallback) => {
+        rafCb = cb;
+        return 1;
+      }),
+      cancelAnimationFrame: vi.fn()
+    } as unknown as Window;
+
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: WINDOW_TOKEN, useValue: fakeWin }
+      ]
+    });
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    try {
+      // Sem seleção -> null
+      window.getSelection()?.removeAllRanges();
+      expect(component.obterOffsetSelecao()).toBeNull();
+
+      component.definirTexto('Primeira frase. Segunda frase.');
+      const textNode = editorEl.firstChild!;
+
+      // Cursor colapsado (clique simples) -> null
+      const colapsado = document.createRange();
+      colapsado.setStart(textNode, 10);
+      colapsado.collapse(true);
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(colapsado);
+      expect(component.obterOffsetSelecao()).toBeNull();
+
+      // Seleção real -> retorna offset inicial
+      const selecionado = document.createRange();
+      selecionado.setStart(textNode, 16);
+      selecionado.setEnd(textNode, 23);
+      sel.removeAllRanges();
+      sel.addRange(selecionado);
+      expect(component.obterOffsetSelecao()).toBe(16);
+
+      // Marcador aplica highlight audile-marcador e limpa ao destruir
+      const seg = { texto: 'Segunda frase.', inicio: 16, fim: 30 };
+      fixture.componentRef.setInput('marcador', seg);
+      fixture.detectChanges();
+      expect(highlights.has('audile-marcador')).toBe(true);
+
+      // Rolar para trecho via rAF (modo rolagem e modo paginado)
+      const originalCreateRange = document.createRange.bind(document);
+      const spyRange = vi.spyOn(document, 'createRange').mockImplementation(() => {
+        const range = originalCreateRange();
+        range.getBoundingClientRect = () =>
+          ({ left: 0, top: 800, right: 100, bottom: 820, width: 100, height: 20 }) as DOMRect;
+        return range;
+      });
+      try {
+        component.rolarParaTrecho(seg);
+        (rafCb as FrameRequestCallback | null)?.(0);
+        expect(scrollTo).toHaveBeenCalled();
+
+        fixture.componentRef.setInput('layout', 'paged');
+        fixture.detectChanges();
+        component.rolarParaTrecho(seg);
+        (rafCb as FrameRequestCallback | null)?.(0);
+      } finally {
+        spyRange.mockRestore();
+      }
+
+      // Sem requestAnimationFrame e range inexistente (editor vazio)
+      (fakeWin as unknown as { requestAnimationFrame?: unknown }).requestAnimationFrame = undefined;
+      component.definirTexto('');
+      component.rolarParaTrecho(seg);
+
+      // Voltar ao início em modo paginado (sem e com métricas) e em modo rolagem (com e sem scrollTo)
+      component.voltarAoInicio();
+      const viewportEl = fixture.nativeElement.querySelector('.page-viewport') as HTMLDivElement;
+      viewportEl.scrollTo = vi.fn();
+      Object.defineProperty(editorEl, 'clientWidth', { configurable: true, value: 600 });
+      Object.defineProperty(editorEl, 'scrollWidth', { configurable: true, value: 1800 });
+      Object.defineProperty(viewportEl, 'clientWidth', { configurable: true, value: 1000 });
+      component.voltarAoInicio();
+      expect(viewportEl.scrollTo).toHaveBeenCalled();
+
+      fixture.componentRef.setInput('layout', 'scroll');
+      fixture.detectChanges();
+      scrollTo.mockClear();
+      component.voltarAoInicio();
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+
+      (fakeWin as unknown as { scrollTo?: unknown }).scrollTo = undefined;
+      component.voltarAoInicio();
+
+      fixture.destroy();
+      expect(highlights.has('audile-marcador')).toBe(false);
+    } finally {
+      fixture.nativeElement.remove();
+    }
+  });
 });

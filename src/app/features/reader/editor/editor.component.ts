@@ -24,6 +24,7 @@ import { PageScrubberComponent } from './page-scrubber/page-scrubber.component';
 
 const NOME_HIGHLIGHT_LEITURA = 'audile-leitura';
 const NOME_HIGHLIGHT_FRASE = 'audile-frase';
+const NOME_HIGHLIGHT_MARCADOR = 'audile-marcador';
 const MARGEM_SUPERIOR_SCROLL = 64;
 const MARGEM_INFERIOR_SCROLL = 112;
 const FATOR_POSICAO_LEITURA = 0.38;
@@ -263,6 +264,7 @@ export class EditorComponent {
 
   readonly destaque = input<SpeechSegment | null>(null);
   readonly fraseAtiva = input<SpeechSegment | null>(null);
+  readonly marcador = input<SpeechSegment | null>(null);
   readonly modoLeitura = input(false);
   readonly travarPaginacao = input(false);
   readonly layout = input<ReadingLayout>(LAYOUT_PADRAO);
@@ -311,6 +313,14 @@ export class EditorComponent {
       this.aplicarHighlight(NOME_HIGHLIGHT_LEITURA, palavra, true);
     });
     onCleanup(() => this.limparDestaque());
+  });
+
+  private readonly sincronizarMarcador = effect((onCleanup) => {
+    const marcador = this.marcador();
+    untracked(() => {
+      this.aplicarHighlight(NOME_HIGHLIGHT_MARCADOR, marcador, false);
+    });
+    onCleanup(() => this.win.CSS?.highlights?.delete(NOME_HIGHLIGHT_MARCADOR));
   });
 
   private readonly sincronizarPaginacao = effect((onCleanup) => {
@@ -366,6 +376,53 @@ export class EditorComponent {
     if (!el.contains(range.startContainer)) return 0;
 
     return this.calcularOffsetNoElemento(el, range.startContainer, range.startOffset);
+  }
+
+  obterOffsetSelecao(): number | null {
+    const el = this.editorEl().nativeElement;
+    const sel = this.win.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+
+    const range = sel.getRangeAt(0);
+    if (range.collapsed || !el.contains(range.startContainer)) return null;
+
+    return this.calcularOffsetNoElemento(el, range.startContainer, range.startOffset);
+  }
+
+  rolarParaTrecho(segmento: SpeechSegment): void {
+    const executar = (): void => {
+      if (this.paginado()) {
+        this.medirPaginas(false);
+      }
+      const range = this.criarRangePorOffsets(
+        this.editorEl().nativeElement,
+        segmento.inicio,
+        segmento.fim
+      );
+      if (range) {
+        this.rolarParaTrechoSeNecessario(range);
+      }
+    };
+
+    if (typeof this.win.requestAnimationFrame === 'function') {
+      this.win.requestAnimationFrame(executar);
+    } else {
+      executar();
+    }
+  }
+
+  voltarAoInicio(): void {
+    if (this.paginado()) {
+      const metrics = this.obterMetricasPaginacao();
+      if (metrics) {
+        this.irParaPosicao(0, metrics.passo);
+      }
+      return;
+    }
+
+    if (typeof this.win.scrollTo === 'function') {
+      this.win.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   definirTexto(texto: string): void {

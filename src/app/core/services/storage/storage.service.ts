@@ -19,6 +19,7 @@ import {
 } from '../../utils/text/text.util';
 
 const STORAGE_TEXT_KEY = 'audile:texto';
+const STORAGE_POSITION_KEY = 'audile:posicao';
 const STORAGE_SPEED_KEY = 'audile:velocidade';
 const STORAGE_LANG_KEY = 'audile:idioma';
 const STORAGE_VOICE_PREFIX = 'audile:voz:';
@@ -47,6 +48,30 @@ export class StorageService {
         this.storage.setItem(STORAGE_TEXT_KEY, texto);
       } else {
         this.storage.removeItem(STORAGE_TEXT_KEY);
+      }
+    } catch {
+      // Ignora falhas de storage em modo privado restrito.
+    }
+  }
+
+  carregarPosicao(): number {
+    if (!this.storage) return 0;
+    try {
+      const salvo = Number(this.storage.getItem(STORAGE_POSITION_KEY));
+      return Number.isInteger(salvo) && salvo > 0 ? salvo : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  salvarPosicao(offset: number): void {
+    if (!this.storage) return;
+    try {
+      const normalizado = Number.isFinite(offset) ? Math.floor(offset) : 0;
+      if (normalizado > 0) {
+        this.storage.setItem(STORAGE_POSITION_KEY, String(normalizado));
+      } else {
+        this.storage.removeItem(STORAGE_POSITION_KEY);
       }
     } catch {
       // Ignora falhas de storage em modo privado restrito.
