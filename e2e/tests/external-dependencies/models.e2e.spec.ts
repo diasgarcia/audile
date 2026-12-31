@@ -1,8 +1,8 @@
 import { test } from '../../fixtures/e2e.fixture';
 
-test.describe('audile — modelos WASM reais', () => {
+test.describe('audile — real WASM models', () => {
   test(
-    'deve extrair texto real de imagem via PaddleOCR ONNX em Web Worker',
+    'should extract real text from image using PaddleOCR ONNX in Web Worker',
     { tag: ['@e2e', '@external-dependency', '@wasm', '@ocr'] },
     async ({ readerPage, wasmModelsData }) => {
       await readerPage.goto(wasmModelsData.homeRoute);
@@ -22,7 +22,7 @@ test.describe('audile — modelos WASM reais', () => {
   );
 
   test(
-    'deve traduzir texto real de inglês para português via Bergamot WASM e atualizar idioma do leitor',
+    'should translate real text from English to Portuguese using Bergamot WASM and switch reader language',
     { tag: ['@e2e', '@external-dependency', '@wasm', '@translation'] },
     async ({ readerPage, wasmModelsData }) => {
       await readerPage.goto(wasmModelsData.homeRoute);

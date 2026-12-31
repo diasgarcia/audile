@@ -1,4 +1,10 @@
 import path from 'node:path';
+import {
+  E2E_LANGUAGES,
+  E2E_TRANSLATE_SOURCES,
+  type E2eLanguage,
+  type E2eTranslateSource
+} from './options.data';
 
 const DATA_FILES_DIR = path.resolve(process.cwd(), 'e2e', 'data', 'files');
 
@@ -25,9 +31,9 @@ export interface ImportData {
     readonly expectedPage3: string;
   };
   readonly translation: {
-    readonly sourceEnglish: 'en';
-    readonly sourcePortuguese: 'pt';
-    readonly targetPortuguese: 'pt-BR';
+    readonly sourceEnglish: E2eTranslateSource;
+    readonly sourcePortuguese: E2eTranslateSource;
+    readonly targetPortuguese: E2eLanguage;
   };
 }
 
@@ -62,9 +68,9 @@ export function createImportData(): ImportData {
       expectedPage3: 'Pagina 3 do PDF de teste E2E.'
     },
     translation: {
-      sourceEnglish: 'en',
-      sourcePortuguese: 'pt',
-      targetPortuguese: 'pt-BR'
+      sourceEnglish: E2E_TRANSLATE_SOURCES.en,
+      sourcePortuguese: E2E_TRANSLATE_SOURCES.pt,
+      targetPortuguese: E2E_LANGUAGES.ptBr
     }
   };
 }

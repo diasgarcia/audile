@@ -1,6 +1,13 @@
 import { expect, Locator, Page } from '@playwright/test';
+import {
+  type E2eFontLabel,
+  type E2eLanguage,
+  type E2eTheme,
+  type E2eTranslateSource
+} from '../../data/options.data';
 
 export class SettingsSection {
+  readonly htmlRoot: Locator;
   readonly drawer: Locator;
   readonly fontSizeButton: Locator;
   readonly translateToggleButton: Locator;
@@ -12,8 +19,13 @@ export class SettingsSection {
   readonly translateSourceButton: Locator;
   readonly translateTargetButton: Locator;
   readonly translateConfirmButton: Locator;
+  readonly languageOption: (code: string) => Locator;
+  readonly voiceOption: (index: number) => Locator;
+  readonly translateSourceOption: (code: string) => Locator;
+  readonly translateTargetOption: (code: string) => Locator;
 
-  constructor(private readonly page: Page) {
+  constructor(page: Page) {
+    this.htmlRoot = page.locator('html');
     this.drawer = page.getByTestId('settings-drawer');
     this.fontSizeButton = page.getByTestId('font-size-button');
     this.translateToggleButton = page.getByTestId('translate-toggle-button');
@@ -25,6 +37,12 @@ export class SettingsSection {
     this.translateSourceButton = page.getByTestId('translate-source-button');
     this.translateTargetButton = page.getByTestId('translate-target-button');
     this.translateConfirmButton = page.getByTestId('translate-confirm-button');
+    this.languageOption = (code: string) => this.drawer.getByTestId(`language-option-${code}`);
+    this.voiceOption = (index: number) => this.voiceDrawer.getByTestId(`voice-option-${index}`);
+    this.translateSourceOption = (code: string) =>
+      this.translateDrawer.getByTestId(`translate-source-option-${code}`);
+    this.translateTargetOption = (code: string) =>
+      this.translateDrawer.getByTestId(`translate-target-option-${code}`);
   }
 
   async expectOpen(): Promise<void> {
@@ -43,8 +61,8 @@ export class SettingsSection {
     await this.fontSizeButton.click();
   }
 
-  async selectLanguage(code: 'pt-BR' | 'en-US' | 'es-ES' | 'fr-FR' | 'de-DE' | 'it-IT'): Promise<void> {
-    await this.page.getByTestId(`language-option-${code}`).click();
+  async selectLanguage(code: E2eLanguage): Promise<void> {
+    await this.languageOption(code).click();
   }
 
   async selectVoiceByIndex(index: number): Promise<void> {
@@ -53,7 +71,7 @@ export class SettingsSection {
       await this.voiceToggleButton.click();
       await expect(this.voiceDrawer).toHaveClass(/\bis-open\b/);
     }
-    await this.page.getByTestId(`voice-option-${index}`).click();
+    await this.voiceOption(index).click();
   }
 
   async toggleTranslateDrawer(): Promise<void> {
@@ -61,30 +79,30 @@ export class SettingsSection {
     await expect(this.translateDrawer).toHaveClass(/\bis-open\b/);
   }
 
-  async selectTranslateSource(code: string): Promise<void> {
+  async selectTranslateSource(code: E2eTranslateSource): Promise<void> {
     await this.translateSourceButton.click();
-    await this.page.getByTestId(`translate-source-option-${code}`).click();
+    await this.translateSourceOption(code).click();
   }
 
-  async selectTranslateTarget(code: 'pt-BR' | 'en-US' | 'es-ES' | 'fr-FR' | 'de-DE' | 'it-IT'): Promise<void> {
+  async selectTranslateTarget(code: E2eLanguage): Promise<void> {
     await this.translateTargetButton.click();
-    await this.page.getByTestId(`translate-target-option-${code}`).click();
+    await this.translateTargetOption(code).click();
   }
 
   async confirmTranslation(): Promise<void> {
     await this.translateConfirmButton.click();
   }
 
-  async expectTheme(theme: 'dark' | 'light'): Promise<void> {
-    await expect(this.page.locator('html')).toHaveAttribute('data-theme', theme);
+  async expectTheme(theme: E2eTheme): Promise<void> {
+    await expect(this.htmlRoot).toHaveAttribute('data-theme', theme);
   }
 
-  async expectLanguage(code: 'pt-BR' | 'en-US' | 'es-ES' | 'fr-FR' | 'de-DE' | 'it-IT'): Promise<void> {
-    await expect(this.page.locator('html')).toHaveAttribute('lang', code);
-    await expect(this.page.getByTestId(`language-option-${code}`)).toHaveClass(/\bis-selected\b/);
+  async expectLanguage(code: E2eLanguage): Promise<void> {
+    await expect(this.htmlRoot).toHaveAttribute('lang', code);
+    await expect(this.languageOption(code)).toHaveClass(/\bis-selected\b/);
   }
 
-  async expectFontLabel(label: 'A-' | 'A' | 'A+'): Promise<void> {
+  async expectFontLabel(label: E2eFontLabel): Promise<void> {
     await expect(this.fontSizeButton).toHaveAttribute('data-label', label);
   }
 

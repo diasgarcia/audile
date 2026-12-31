@@ -1,6 +1,8 @@
+import { E2E_LANGUAGES, E2E_THEMES, type E2eLanguage, type E2eTheme } from './options.data';
+
 export interface MockVoice {
   readonly name: string;
-  readonly lang: string;
+  readonly lang: E2eLanguage;
   readonly voiceURI: string;
   readonly default: boolean;
   readonly localService: boolean;
@@ -8,8 +10,8 @@ export interface MockVoice {
 
 export interface ReadingData {
   readonly homeRoute: string;
-  readonly defaultTheme: 'dark';
-  readonly defaultLanguage: 'pt-BR';
+  readonly defaultTheme: E2eTheme;
+  readonly defaultLanguage: E2eLanguage;
   readonly fullText: string;
   readonly firstSentence: string;
   readonly resumedSentence: string;
@@ -37,28 +39,28 @@ export interface ReadingData {
 export const DEFAULT_MOCK_VOICES: readonly MockVoice[] = [
   {
     name: 'Microsoft Francisca Online (Natural)',
-    lang: 'pt-BR',
+    lang: E2E_LANGUAGES.ptBr,
     voiceURI: 'pt-francisca',
     default: true,
     localService: false
   },
   {
     name: 'Microsoft Antonio Online (Natural)',
-    lang: 'pt-BR',
+    lang: E2E_LANGUAGES.ptBr,
     voiceURI: 'pt-antonio',
     default: false,
     localService: false
   },
   {
     name: 'Microsoft Aria Online (Natural)',
-    lang: 'en-US',
+    lang: E2E_LANGUAGES.enUs,
     voiceURI: 'en-aria',
     default: false,
     localService: false
   },
   {
     name: 'Microsoft Guy Online (Natural)',
-    lang: 'en-US',
+    lang: E2E_LANGUAGES.enUs,
     voiceURI: 'en-guy',
     default: false,
     localService: false
@@ -68,8 +70,8 @@ export const DEFAULT_MOCK_VOICES: readonly MockVoice[] = [
 export function createReadingData(): ReadingData {
   return {
     homeRoute: '/',
-    defaultTheme: 'dark',
-    defaultLanguage: 'pt-BR',
+    defaultTheme: E2E_THEMES.dark,
+    defaultLanguage: E2E_LANGUAGES.ptBr,
     fullText: [
       'Capítulo de teste.',
       'Segunda frase para validar continuidade e retomada automática.',
