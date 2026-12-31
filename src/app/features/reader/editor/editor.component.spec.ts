@@ -481,4 +481,436 @@ describe('EditorComponent', () => {
       fixture.nativeElement.remove();
     }
   });
+
+  it('deve paginar horizontalmente para 1, 2 e 3 páginas responsivas, respeitar foco no TTS e virar página ao dar Enter', () => {
+    // Arrange
+    vi.useFakeTimers();
+    const resizeListeners: (() => void)[] = [];
+    const rafQueue: FrameRequestCallback[] = [];
+    let rafId = 0;
+    const cancelRaf = vi.fn();
+
+    const fakeWin = {
+      getSelection: () => window.getSelection(),
+      getComputedStyle: vi.fn(() => ({ columnGap: '72px' })),
+      addEventListener: vi.fn((evento: string, cb: () => void) => {
+        if (evento === 'resize') resizeListeners.push(cb);
+      }),
+      removeEventListener: vi.fn(),
+      requestAnimationFrame: vi.fn((cb: FrameRequestCallback) => {
+        rafQueue.push(cb);
+        rafId += 1;
+        return rafId;
+      }),
+      cancelAnimationFrame: cancelRaf
+    } as unknown as Window;
+
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: WINDOW_TOKEN, useValue: fakeWin }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    const viewportEl = fixture.nativeElement.querySelector('.page-viewport') as HTMLDivElement;
+    const paginacoes: ({ readonly inicio: number; readonly fim: number; readonly total: number } | null)[] = [];
+    component.paginacaoAlterada.subscribe((p) => paginacoes.push(p));
+    document.body.appendChild(fixture.nativeElement);
+    let createRangeSpy: ReturnType<typeof vi.spyOn> | null = null;
+
+    try {
+      // Fora do modo paginado, navegarPagina retorna false e eventos são ignorados
+      fixture.detectChanges();
+      expect(component.navegarPagina(1)).toBe(false);
+      viewportEl.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true }));
+      viewportEl.dispatchEvent(new Event('scroll'));
+      editorEl.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+
+      // Dimensões zeradas ignoram medição/navegação
+      fixture.componentRef.setInput('layout', 'paged');
+      fixture.detectChanges();
+      expect(component.navegarPagina(1)).toBe(false);
+      viewportEl.dispatchEvent(new Event('scroll'));
+
+      // Tela de 1 página em foco (< 1280px): 3 páginas (colWidth=600, gap=72 -> passo=672, scrollWidth=1944)
+      Object.defineProperty(editorEl, 'clientWidth', { configurable: true, value: 600 });
+      Object.defineProperty(editorEl, 'scrollWidth', { configurable: true, value: 1944 });
+      Object.defineProperty(viewportEl, 'clientWidth', { configurable: true, value: 1000 });
+      editorEl.getBoundingClientRect = () =>
+        ({ left: 200, top: 0, right: 2144, bottom: 800, width: 1944, height: 800 }) as DOMRect;
+
+      const scrollToSpy = vi.fn((opts: ScrollToOptions) => {
+        viewportEl.scrollLeft = opts.left ?? 0;
+      });
+      viewportEl.scrollTo = scrollToSpy as unknown as typeof viewportEl.scrollTo;
+
+      component.definirTexto('Primeira pagina texto longo Segunda pagina Terceira pagina');
+      fixture.detectChanges();
+      component.definirTexto('Primeira pagina texto longo Segunda pagina Terceira pagina!');
+      fixture.detectChanges();
+      expect(cancelRaf).toHaveBeenCalled();
+      while (rafQueue.length > 0) {
+        rafQueue.shift()!(0);
+      }
+      fixture.detectChanges();
+
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 1, total: 3 });
+
+      // Roda horizontal ou deltaY=0 é ignorada
+      viewportEl.dispatchEvent(new WheelEvent('wheel', { deltaX: 50, deltaY: 10, cancelable: true }));
+      viewportEl.dispatchEvent(new WheelEvent('wheel', { deltaX: 0, deltaY: 0, cancelable: true }));
+
+      // Roda vertical avança 1 página; segunda imediata entra no cooldown
+      vi.setSystemTime(new Date(1000));
+      viewportEl.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, cancelable: true }));
+      viewportEl.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, cancelable: true }));
+      expect(paginacoes.at(-1)).toEqual({ inicio: 2, fim: 2, total: 3 });
+      expect(scrollToSpy).toHaveBeenCalledWith({ left: 672, behavior: 'smooth' });
+
+      vi.setSystemTime(new Date(1400));
+      viewportEl.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, cancelable: true }));
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 1, total: 3 });
+      expect(component.navegarPagina(-1)).toBe(false);
+
+      // Botões laterais de fade avançam e voltam; frames intermediários de scroll animado não fazem a barra voltar
+      (fixture.nativeElement.querySelector('#btn-page-next') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 2, fim: 2, total: 3 });
+
+      viewportEl.scrollLeft = 40; // frame intermediário do scrollTo(672)
+      viewportEl.dispatchEvent(new Event('scroll'));
+      expect(paginacoes.at(-1)).toEqual({ inicio: 2, fim: 2, total: 3 });
+
+      viewportEl.scrollLeft = 672; // chegada no destino limpa o alvo programático
+      viewportEl.dispatchEvent(new Event('scroll'));
+
+      (fixture.nativeElement.querySelector('#btn-page-prev') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 1, total: 3 });
+      vi.advanceTimersByTime(500); // expiração de segurança do timer programático
+
+      // Scroll manual atualiza posição sem disparar novo scrollTo concorrente
+      const chamadasAntesScroll = scrollToSpy.mock.calls.length;
+      viewportEl.scrollLeft = 710;
+      viewportEl.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 2, fim: 2, total: 3 });
+      expect(scrollToSpy.mock.calls.length).toBe(chamadasAntesScroll);
+      expect(fixture.nativeElement.querySelectorAll('.page-snap-anchor')).toHaveLength(3);
+
+      // Resize com dimensões zeradas e depois reais realinha scroll
+      Object.defineProperty(editorEl, 'clientWidth', { configurable: true, value: 0 });
+      resizeListeners.forEach((cb) => cb());
+      Object.defineProperty(editorEl, 'clientWidth', { configurable: true, value: 600 });
+      resizeListeners.forEach((cb) => cb());
+      expect(viewportEl.scrollLeft).toBe(672);
+
+      // TTS na página 3 vira automaticamente; trava manual ativa bloqueia navegação
+      const originalCreateRange = document.createRange.bind(document);
+      let rectRetornado = { left: 1600, top: 100, right: 1680, bottom: 120, width: 80, height: 20 } as DOMRect;
+      createRangeSpy = vi.spyOn(document, 'createRange').mockImplementation(() => {
+        const range = originalCreateRange();
+        range.getBoundingClientRect = () => rectRetornado;
+        return range;
+      });
+
+      fixture.componentRef.setInput('modoLeitura', true);
+      fixture.componentRef.setInput('travarPaginacao', true);
+      fixture.componentRef.setInput('destaque', { texto: 'Terceira', inicio: 43, fim: 51 });
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 3, fim: 3, total: 3 });
+      expect(viewportEl.classList.contains('is-locked')).toBe(true);
+      expect(component.navegarPagina(-1)).toBe(false);
+      viewportEl.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, cancelable: true }));
+      viewportEl.dispatchEvent(new Event('scroll'));
+      editorEl.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight' }));
+
+      // Scrubber interativo aparece com >1 stop e respeita trava durante fala
+      const scrubber = fixture.nativeElement.querySelector('#page-scrubber') as HTMLDivElement;
+      expect(scrubber).not.toBeNull();
+      expect(scrubber.classList.contains('is-locked')).toBe(true);
+
+      // Chamada direta ao handler de scrubber enquanto travado ou sem métricas é ignorada
+      const compInterno = component as unknown as {
+        aoSelecionarScrubber: (pos: number) => void;
+        aoAlterarArrasteScrubber: (v: boolean) => void;
+      };
+      compInterno.aoSelecionarScrubber(0);
+      expect(paginacoes.at(-1)).toEqual({ inicio: 3, fim: 3, total: 3 });
+
+      // Libera trava e testa seleção instantânea pelo scrubber
+      fixture.componentRef.setInput('travarPaginacao', false);
+      fixture.detectChanges();
+      compInterno.aoAlterarArrasteScrubber(true);
+      fixture.detectChanges();
+      expect(viewportEl.classList.contains('is-scrubbing')).toBe(true);
+      viewportEl.dispatchEvent(new Event('scroll')); // ignorado enquanto arrasta scrubber
+      compInterno.aoSelecionarScrubber(0);
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 1, total: 3 });
+      compInterno.aoAlterarArrasteScrubber(false);
+      compInterno.aoSelecionarScrubber(2);
+      expect(paginacoes.at(-1)).toEqual({ inicio: 3, fim: 3, total: 3 });
+
+      // Métricas zeradas no scrubber são ignoradas
+      Object.defineProperty(editorEl, 'clientWidth', { configurable: true, value: 0 });
+      compInterno.aoSelecionarScrubber(0);
+      Object.defineProperty(editorEl, 'clientWidth', { configurable: true, value: 600 });
+
+      // Tela 1080p (2 páginas em foco): [1] -> [1|2] -> [2|3] -> [3|4] -> [4]
+      Object.defineProperty(viewportEl, 'clientWidth', { configurable: true, value: 1920 });
+      Object.defineProperty(editorEl, 'scrollWidth', { configurable: true, value: 2616 }); // 4 páginas
+      fixture.componentRef.setInput('travarPaginacao', false);
+      fixture.componentRef.setInput('destaque', null);
+      resizeListeners.forEach((cb) => cb());
+      // Volta até o início: página 1 sozinha no centro
+      component.navegarPagina(-1);
+      component.navegarPagina(-1);
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 1, total: 4 });
+
+      // Avança 1 passo: [1 | 2]
+      component.navegarPagina(1);
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 2, total: 4 });
+
+      // TTS na pág 2 não move; na pág 3 desliza 1 para [2 | 3]
+      const callsAntesFoco = scrollToSpy.mock.calls.length;
+      rectRetornado = { left: 900, top: 100, right: 980, bottom: 120, width: 80, height: 20 } as DOMRect; // pág 2
+      fixture.componentRef.setInput('destaque', { texto: 'Segunda', inicio: 28, fim: 35 });
+      fixture.detectChanges();
+      expect(scrollToSpy.mock.calls.length).toBe(callsAntesFoco);
+
+      rectRetornado = { left: 1600, top: 100, right: 1680, bottom: 120, width: 80, height: 20 } as DOMRect; // pág 3
+      fixture.componentRef.setInput('destaque', { texto: 'Terceira', inicio: 43, fim: 51 });
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 2, fim: 3, total: 4 });
+
+      // Avança até a última página sozinha no centro [ 4 ] e volta via TTS para pág 1
+      component.navegarPagina(1); // [3 | 4]
+      component.navegarPagina(1); // [4]
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 4, fim: 4, total: 4 });
+
+      rectRetornado = { left: 220, top: 100, right: 300, bottom: 120, width: 80, height: 20 } as DOMRect; // pág 1
+      fixture.componentRef.setInput('destaque', { texto: 'Primeira', inicio: 0, fim: 8 });
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 2, total: 4 });
+
+      // Salto direto de [1 | 2] para pág 4 percorre múltiplos stops à frente -> [3 | 4]
+      rectRetornado = { left: 2300, top: 100, right: 2380, bottom: 120, width: 80, height: 20 } as DOMRect; // pág 4
+      fixture.componentRef.setInput('destaque', { texto: 'Terceira', inicio: 43, fim: 51 });
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 3, fim: 4, total: 4 });
+
+      // Tela 2560px (3 páginas visíveis com foco de leitura sempre na página do meio)
+      Object.defineProperty(viewportEl, 'clientWidth', { configurable: true, value: 2560 });
+      resizeListeners.forEach((cb) => cb());
+      while (component.navegarPagina(-1)) {
+        // volta ao início
+      }
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 1, total: 4 });
+
+      rectRetornado = { left: 900, top: 100, right: 980, bottom: 120, width: 80, height: 20 } as DOMRect; // pág 2 vai pro meio
+      fixture.componentRef.setInput('destaque', { texto: 'Segunda', inicio: 28, fim: 35 });
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 2, fim: 2, total: 4 });
+
+      rectRetornado = { left: 1600, top: 100, right: 1680, bottom: 120, width: 80, height: 20 } as DOMRect; // pág 3 vai pro meio
+      fixture.componentRef.setInput('destaque', { texto: 'pagina', inicio: 52, fim: 58 });
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 3, fim: 3, total: 4 });
+
+      // Documento de 1 página única centraliza com 1 stop
+      Object.defineProperty(editorEl, 'scrollWidth', { configurable: true, value: 600 });
+      component.definirTexto('Primeira pagina texto longo Segunda pagina Terceira pagina!');
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 1, total: 1 });
+      Object.defineProperty(editorEl, 'scrollWidth', { configurable: true, value: 2616 });
+      resizeListeners.forEach((cb) => cb());
+
+      // Rect 0x0 é ignorado sem mover
+      const callsAntesZero = scrollToSpy.mock.calls.length;
+      rectRetornado = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
+      fixture.componentRef.setInput('destaque', { texto: 'Primeira', inicio: 0, fim: 8 });
+      fixture.detectChanges();
+      expect(scrollToSpy.mock.calls.length).toBe(callsAntesZero);
+
+      // Volta para tela de 1 página e modo edição: testar Enter e sonda em TEXT_NODE
+      createRangeSpy.mockRestore();
+      createRangeSpy = null;
+      Object.defineProperty(viewportEl, 'clientWidth', { configurable: true, value: 1000 });
+      Object.defineProperty(editorEl, 'scrollWidth', { configurable: true, value: 1944 });
+      fixture.componentRef.setInput('modoLeitura', false);
+      fixture.componentRef.setInput('destaque', null);
+      resizeListeners.forEach((cb) => cb());
+      fixture.detectChanges();
+
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      editorEl.dispatchEvent(new Event('input'));
+
+      // Seleção fora do editor é ignorada
+      const noFora = document.createElement('span');
+      noFora.textContent = 'fora';
+      document.body.appendChild(noFora);
+      const rangeFora = document.createRange();
+      rangeFora.setStart(noFora.firstChild!, 0);
+      rangeFora.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(rangeFora);
+      editorEl.dispatchEvent(new Event('input'));
+      noFora.remove();
+
+      // Sonda de TEXT_NODE quando range colapsado retorna 0x0 ao digitar no fim da página
+      let sondaRect: DOMRect | null = {
+        left: 900,
+        top: 60,
+        right: 910,
+        bottom: 80,
+        width: 10,
+        height: 20
+      } as DOMRect;
+      createRangeSpy = vi.spyOn(document, 'createRange').mockImplementation(() => {
+        const r = originalCreateRange();
+        (r as unknown as { getBoundingClientRect?: unknown }).getBoundingClientRect = sondaRect
+          ? () => sondaRect!
+          : undefined;
+        return r;
+      });
+      const rangeTextoColapsado = originalCreateRange();
+      rangeTextoColapsado.setStart(editorEl.firstChild!, 5);
+      rangeTextoColapsado.collapse(true);
+      rangeTextoColapsado.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+      sel.removeAllRanges();
+      sel.addRange(rangeTextoColapsado);
+      editorEl.dispatchEvent(new Event('input'));
+      expect(paginacoes.at(-1)).toEqual({ inicio: 2, fim: 2, total: 3 });
+
+      // Sonda retornando 0x0 e depois sem getBoundingClientRect não gera erro
+      sondaRect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
+      editorEl.dispatchEvent(new Event('input'));
+      sondaRect = null;
+      editorEl.dispatchEvent(new Event('input'));
+      createRangeSpy.mockRestore();
+      createRangeSpy = null;
+
+      // Simula Enter criando <br> na página 3 com range.getBoundingClientRect() zerado (bug de Enter no fim da folha)
+      const brNovaPagina = document.createElement('br');
+      brNovaPagina.getBoundingClientRect = () =>
+        ({ left: 1620, top: 40, right: 1620, bottom: 60, width: 0, height: 20 }) as DOMRect;
+      editorEl.appendChild(brNovaPagina);
+      const rangeEnterBr = document.createRange();
+      rangeEnterBr.setStart(editorEl, editorEl.childNodes.length);
+      rangeEnterBr.collapse(true);
+      rangeEnterBr.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+      sel.removeAllRanges();
+      sel.addRange(rangeEnterBr);
+      editorEl.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+      expect(paginacoes.at(-1)).toEqual({ inicio: 3, fim: 3, total: 3 });
+
+      // Simula Enter dentro de <div> vazio na página 1 (fallback para rect do container !== editorEl)
+      const divLinha = document.createElement('div');
+      const brZerado = document.createElement('br');
+      brZerado.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+      divLinha.appendChild(brZerado);
+      divLinha.getBoundingClientRect = () =>
+        ({ left: 210, top: 40, right: 810, bottom: 60, width: 600, height: 20 }) as DOMRect;
+      editorEl.appendChild(divLinha);
+      const rangeDiv = document.createRange();
+      rangeDiv.setStart(divLinha, 0);
+      rangeDiv.collapse(true);
+      (rangeDiv as unknown as { getBoundingClientRect?: unknown }).getBoundingClientRect = undefined;
+      sel.removeAllRanges();
+      sel.addRange(rangeDiv);
+      editorEl.dispatchEvent(new Event('input'));
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 1, total: 3 });
+
+      // Container com rect zerado e editorEl sem filhos visíveis retornam null sem mover página
+      divLinha.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+      editorEl.dispatchEvent(new Event('input'));
+
+      const rangeEditorVazio = document.createRange();
+      rangeEditorVazio.setStart(editorEl, 0);
+      rangeEditorVazio.collapse(true);
+      rangeEditorVazio.getBoundingClientRect = () =>
+        ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }) as DOMRect;
+      sel.removeAllRanges();
+      sel.addRange(rangeEditorVazio);
+      editorEl.dispatchEvent(new Event('input'));
+      expect(paginacoes.at(-1)).toEqual({ inicio: 1, fim: 1, total: 3 });
+
+      // Fallback quando scrollTo e getComputedStyle não existem
+      viewportEl.scrollTo = undefined as unknown as typeof viewportEl.scrollTo;
+      (fakeWin as unknown as { getComputedStyle?: unknown }).getComputedStyle = undefined;
+      Object.defineProperty(editorEl, 'scrollWidth', { configurable: true, value: 1800 });
+      component.definirTexto('Texto recalculado sem computedStyle');
+      fixture.detectChanges();
+      expect(component.navegarPagina(1)).toBe(true);
+      expect(viewportEl.scrollLeft).toBe(600);
+
+      // Alternar de volta para scroll limpa estado e timers
+      fixture.componentRef.setInput('layout', 'scroll');
+      fixture.detectChanges();
+      expect(paginacoes.at(-1)).toBeNull();
+    } finally {
+      createRangeSpy?.mockRestore();
+      vi.useRealTimers();
+      fixture.nativeElement.remove();
+    }
+  });
+
+  it('deve lidar com ambiente sem requestAnimationFrame, addEventListener e métricas no destaque paginado', () => {
+    // Arrange
+    const fakeWin = {
+      getSelection: () => null
+    } as unknown as Window;
+
+    TestBed.configureTestingModule({
+      imports: [EditorComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: WINDOW_TOKEN, useValue: fakeWin }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(EditorComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('layout', 'paged');
+    fixture.detectChanges();
+
+    // Act — texto + destaque paginado com métricas zeradas (com e sem getBoundingClientRect)
+    component.definirTexto('Texto curto');
+    const originalCreateRange = document.createRange.bind(document);
+    let incluirRect = true;
+    const spyRange = vi.spyOn(document, 'createRange').mockImplementation(() => {
+      const range = originalCreateRange();
+      (range as unknown as { getBoundingClientRect?: unknown }).getBoundingClientRect = incluirRect
+        ? () => ({ left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10 }) as DOMRect
+        : undefined;
+      return range;
+    });
+    try {
+      fixture.componentRef.setInput('destaque', { texto: 'Texto', inicio: 0, fim: 5 });
+      fixture.detectChanges();
+
+      incluirRect = false;
+      fixture.componentRef.setInput('destaque', { texto: 'curto', inicio: 6, fim: 11 });
+      fixture.detectChanges();
+    } finally {
+      spyRange.mockRestore();
+    }
+    fixture.destroy();
+
+    // Assert
+    expect(component.obterTexto()).toBe('Texto curto');
+  });
 });

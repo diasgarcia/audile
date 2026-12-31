@@ -3,13 +3,16 @@ import {
   AppTheme,
   FontSizePreset,
   IDIOMA_PADRAO,
+  LAYOUT_PADRAO,
   ReadingLanguageCode,
+  ReadingLayout,
   ReadingSpeed,
   TAMANHO_FONTE_PADRAO
 } from '../../models/reading.model';
 import { LOCAL_STORAGE_TOKEN } from '../../tokens/browser.tokens';
 import {
   ehIdiomaValido,
+  ehLayoutValido,
   ehTamanhoFonteValido,
   ehTemaValido,
   ehVelocidadeValida
@@ -21,6 +24,7 @@ const STORAGE_LANG_KEY = 'audile:idioma';
 const STORAGE_VOICE_PREFIX = 'audile:voz:';
 const STORAGE_THEME_KEY = 'audile:tema';
 const STORAGE_FONT_KEY = 'audile:fonte';
+const STORAGE_LAYOUT_KEY = 'audile:layout';
 const STORAGE_VISITED_KEY = 'audile:visitado';
 
 @Injectable({ providedIn: 'root' })
@@ -144,6 +148,25 @@ export class StorageService {
     if (!this.storage) return;
     try {
       this.storage.setItem(STORAGE_FONT_KEY, tamanho);
+    } catch {
+      // Ignora falhas de storage em modo privado restrito.
+    }
+  }
+
+  carregarLayout(): ReadingLayout {
+    if (!this.storage) return LAYOUT_PADRAO;
+    try {
+      const salvo = this.storage.getItem(STORAGE_LAYOUT_KEY) ?? '';
+      return ehLayoutValido(salvo) ? salvo : LAYOUT_PADRAO;
+    } catch {
+      return LAYOUT_PADRAO;
+    }
+  }
+
+  salvarLayout(layout: ReadingLayout): void {
+    if (!this.storage) return;
+    try {
+      this.storage.setItem(STORAGE_LAYOUT_KEY, layout);
     } catch {
       // Ignora falhas de storage em modo privado restrito.
     }

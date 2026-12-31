@@ -1,13 +1,75 @@
-<main class="page">
+<main
+  class="page"
+  [class.modo-paginado]="paginado()"
+  [style.--page-active-cols]="paginado() ? colunasFocoAtivas() : null"
+>
   <div
-    #editorEl
-    id="editor"
-    [attr.contenteditable]="modoLeitura() ? 'false' : 'true'"
-    [class.modo-leitura]="modoLeitura()"
-    [class.vazio]="vazio()"
-    spellcheck="false"
-    data-placeholder="Cole o texto ou um print aqui (Ctrl + V)…"
-    (input)="aoDigitar()"
-    (click)="aoClicar($event)"
-  ></div>
+    #viewportEl
+    class="page-viewport"
+    [class.is-locked]="travarPaginacao()"
+    [class.is-scrubbing]="arrastandoScrubber()"
+    (scroll)="aoRolarPaginas()"
+    (wheel)="aoUsarRoda($event)"
+  >
+    <div
+      #trackEl
+      class="page-track"
+      [style.width.px]="paginado() ? larguraTrilha() : null"
+      [style.padding-left.px]="paginado() ? recuoEsquerdo() : null"
+    >
+      @if (paginado()) {
+        @for (offset of offsetsAncoras(); track $index) {
+          <span
+            class="page-snap-anchor"
+            aria-hidden="true"
+            [style.left.px]="offset"
+          ></span>
+        }
+      }
+      <div
+        #editorEl
+        id="editor"
+        [attr.contenteditable]="modoLeitura() ? 'false' : 'true'"
+        [class.modo-leitura]="modoLeitura()"
+        [class.vazio]="vazio()"
+        spellcheck="false"
+        data-placeholder="Cole o texto ou um print aqui (Ctrl + V)…"
+        (input)="aoDigitar()"
+        (keyup)="aoSoltarTecla()"
+        (click)="aoClicar($event)"
+      ></div>
+    </div>
+  </div>
+
+  @if (paginado()) {
+    <button
+      id="btn-page-prev"
+      type="button"
+      class="page-fade page-fade-left"
+      [class.is-clickable]="!travarPaginacao() && posicaoAtual() > 0"
+      aria-hidden="true"
+      tabindex="-1"
+      (click)="navegarPagina(-1)"
+    ></button>
+    <button
+      id="btn-page-next"
+      type="button"
+      class="page-fade page-fade-right"
+      [class.is-clickable]="!travarPaginacao() && posicaoAtual() < maxPosicao()"
+      aria-hidden="true"
+      tabindex="-1"
+      (click)="navegarPagina(1)"
+    ></button>
+
+    @if (maxPosicao() > 0) {
+      <app-page-scrubber
+        [posicao]="posicaoAtual()"
+        [maxPosicao]="maxPosicao()"
+        [rotulo]="rotuloScrubber()"
+        [travado]="travarPaginacao()"
+        (selecionar)="aoSelecionarScrubber($event)"
+        (arrastandoAlterado)="aoAlterarArrasteScrubber($event)"
+      />
+    }
+  }
 </main>

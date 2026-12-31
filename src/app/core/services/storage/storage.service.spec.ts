@@ -63,6 +63,12 @@ describe('StorageService', () => {
     expect(service.carregarTamanhoFonte()).toBe('lg');
     dados.set('audile:fonte', 'xl');
     expect(service.carregarTamanhoFonte()).toBe('md');
+
+    expect(service.carregarLayout()).toBe('scroll');
+    service.salvarLayout('paged');
+    expect(service.carregarLayout()).toBe('paged');
+    dados.set('audile:layout', 'grid');
+    expect(service.carregarLayout()).toBe('scroll');
   });
 
   it('deve operar sem falhar quando storage for nulo ou lançar exceção', () => {
@@ -77,12 +83,14 @@ describe('StorageService', () => {
     serviceSemStorage.salvarVoz('es-ES', 'uri-elvira');
     serviceSemStorage.salvarTema('light');
     serviceSemStorage.salvarTamanhoFonte('sm');
+    serviceSemStorage.salvarLayout('paged');
     expect(serviceSemStorage.carregarTexto()).toBe('');
     expect(serviceSemStorage.carregarVelocidade()).toBe(1);
     expect(serviceSemStorage.carregarIdioma()).toBe('pt-BR');
     expect(serviceSemStorage.carregarVoz('es-ES')).toBeNull();
     expect(serviceSemStorage.carregarTema('light')).toBe('light');
     expect(serviceSemStorage.carregarTamanhoFonte()).toBe('md');
+    expect(serviceSemStorage.carregarLayout()).toBe('scroll');
     expect(serviceSemStorage.ehPrimeiraVisita()).toBe(false);
 
     TestBed.resetTestingModule();
@@ -109,12 +117,14 @@ describe('StorageService', () => {
     expect(() => serviceComErro.salvarVoz('fr-FR', 'uri-denise')).not.toThrow();
     expect(() => serviceComErro.salvarTema('light')).not.toThrow();
     expect(() => serviceComErro.salvarTamanhoFonte('lg')).not.toThrow();
+    expect(() => serviceComErro.salvarLayout('paged')).not.toThrow();
     expect(serviceComErro.carregarTexto()).toBe('');
     expect(serviceComErro.carregarVelocidade()).toBe(1);
     expect(serviceComErro.carregarIdioma()).toBe('pt-BR');
     expect(serviceComErro.carregarVoz('fr-FR')).toBeNull();
     expect(serviceComErro.carregarTema()).toBe('dark');
     expect(serviceComErro.carregarTamanhoFonte()).toBe('md');
+    expect(serviceComErro.carregarLayout()).toBe('scroll');
     expect(serviceComErro.ehPrimeiraVisita()).toBe(false);
   });
 });

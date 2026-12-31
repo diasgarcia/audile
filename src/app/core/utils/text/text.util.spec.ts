@@ -6,6 +6,7 @@ import {
   ehArquivoMarkdown,
   ehArquivoTexto,
   ehIdiomaValido,
+  ehLayoutValido,
   ehVelocidadeValida,
   formatarNomeVoz,
   lerTextoArquivo,
@@ -37,6 +38,10 @@ describe('text.util', () => {
       const en = obterConfigIdioma('en-US');
       expect(en.sigla).toBe('EN');
       expect(en.prefixoBcp47).toBe('en');
+
+      expect(ehLayoutValido('scroll')).toBe(true);
+      expect(ehLayoutValido('paged')).toBe(true);
+      expect(ehLayoutValido('grid')).toBe(false);
     });
   });
 

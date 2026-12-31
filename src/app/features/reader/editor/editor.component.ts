@@ -1,28 +1,60 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   ElementRef,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild
 } from '@angular/core';
-import { SpeechSegment } from '../../../core/models/reading.model';
+import {
+  FontSizePreset,
+  LAYOUT_PADRAO,
+  PageProgress,
+  ReadingLayout,
+  SpeechSegment,
+  TAMANHO_FONTE_PADRAO
+} from '../../../core/models/reading.model';
 import { WINDOW_TOKEN } from '../../../core/tokens/browser.tokens';
+import { PageScrubberComponent } from './page-scrubber/page-scrubber.component';
 
 const NOME_HIGHLIGHT_LEITURA = 'audile-leitura';
 const NOME_HIGHLIGHT_FRASE = 'audile-frase';
 const MARGEM_SUPERIOR_SCROLL = 64;
 const MARGEM_INFERIOR_SCROLL = 112;
 const FATOR_POSICAO_LEITURA = 0.38;
+const COOLDOWN_RODA_MS = 260;
+const DURACAO_SCROLL_PROGRAMATICO_MS = 450;
+const TOLERANCIA_CHEGADA_SCROLL_PX = 2;
+const MAX_PAGINAS_VISIVEIS = 3;
+const LARGURA_MIN_DUAS_PAGINAS = 1280;
+const LARGURA_MIN_TRES_PAGINAS = 1980;
 const TAGS_BLOCO = new Set(['DIV', 'P', 'LI', 'BLOCKQUOTE']);
 
 interface ParteTextoDom {
   readonly node: Text;
   readonly inicio: number;
   readonly fim: number;
+}
+
+interface StopPaginacao {
+  readonly offsetPassos: number;
+  readonly inicio: number;
+  readonly fim: number;
+  readonly colunasFoco: number;
+}
+
+interface MetricasPaginacao {
+  readonly colWidth: number;
+  readonly colGap: number;
+  readonly passo: number;
+  readonly viewportWidth: number;
+  readonly scrollWidth: number;
+  readonly capacidade: number;
 }
 
 type WindowComHighlight = Window & {
@@ -92,8 +124,133 @@ function lerTextoElemento(el: HTMLElement): string {
   return percorrerDomTexto(el).texto;
 }
 
+function calcularCapacidadeTela(viewportWidth: number): number {
+  if (viewportWidth >= LARGURA_MIN_TRES_PAGINAS) return MAX_PAGINAS_VISIVEIS;
+  if (viewportWidth >= LARGURA_MIN_DUAS_PAGINAS) return 2;
+  return 1;
+}
+
+function gerarStopsPaginacao(total: number, capacidade: number): readonly StopPaginacao[] {
+  if (total <= 1) {
+    return [{ offsetPassos: 0, inicio: 1, fim: 1, colunasFoco: 1 }];
+  }
+
+  if (capacidade === 2) {
+    const stops: StopPaginacao[] = [{ offsetPassos: 0, inicio: 1, fim: 1, colunasFoco: 1 }];
+    for (let k = 1; k < total; k += 1) {
+      stops.push({ offsetPassos: k - 0.5, inicio: k, fim: k + 1, colunasFoco: 2 });
+    }
+    stops.push({ offsetPassos: total - 1, inicio: total, fim: total, colunasFoco: 1 });
+    return stops;
+  }
+
+  if (capacidade === 3) {
+    return Array.from({ length: total }, (_, i) => ({
+      offsetPassos: i,
+      inicio: i + 1,
+      fim: i + 1,
+      colunasFoco: 3
+    }));
+  }
+
+  return Array.from({ length: total }, (_, i) => ({
+    offsetPassos: i,
+    inicio: i + 1,
+    fim: i + 1,
+    colunasFoco: 1
+  }));
+}
+
+function encontrarStopMaisProximo(
+  scrollLeft: number,
+  stops: readonly StopPaginacao[],
+  passo: number
+): number {
+  let melhorIndice = 0;
+  let menorDistancia = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < stops.length; i += 1) {
+    const distancia = Math.abs(scrollLeft - stops[i]!.offsetPassos * passo);
+    if (distancia < menorDistancia) {
+      menorDistancia = distancia;
+      melhorIndice = i;
+    }
+  }
+  return melhorIndice;
+}
+
+function encontrarStopParaPagina(
+  paginaAlvo: number,
+  posicaoAtual: number,
+  stops: readonly StopPaginacao[]
+): number {
+  const atual = stops[posicaoAtual]!;
+  if (paginaAlvo >= atual.inicio && paginaAlvo <= atual.fim) {
+    return posicaoAtual;
+  }
+
+  if (paginaAlvo > atual.fim) {
+    let i = posicaoAtual + 1;
+    while (i < stops.length - 1 && stops[i]!.fim < paginaAlvo) {
+      i += 1;
+    }
+    return i;
+  }
+
+  let i = posicaoAtual - 1;
+  while (i > 0 && stops[i]!.inicio > paginaAlvo) {
+    i -= 1;
+  }
+  return i;
+}
+
+function obterRectVisivelRange(range: Range, editorEl: HTMLElement): DOMRect | null {
+  if (typeof range.getBoundingClientRect === 'function') {
+    const rect = range.getBoundingClientRect();
+    if (rect.width > 0 || rect.height > 0) {
+      return rect;
+    }
+  }
+
+  if (range.collapsed && range.startContainer.nodeType === Node.TEXT_NODE && range.startOffset > 0) {
+    const sonda = editorEl.ownerDocument.createRange();
+    sonda.setStart(range.startContainer, range.startOffset - 1);
+    sonda.setEnd(range.startContainer, range.startOffset);
+    if (typeof sonda.getBoundingClientRect === 'function') {
+      const rect = sonda.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        return rect;
+      }
+    }
+  }
+
+  if (range.collapsed && range.startContainer.nodeType === Node.ELEMENT_NODE) {
+    const container = range.startContainer as HTMLElement;
+    const candidatos: (Node | undefined)[] = [
+      container.childNodes[range.startOffset],
+      container.childNodes[range.startOffset - 1]
+    ];
+    for (const no of candidatos) {
+      if (no && no.nodeType === Node.ELEMENT_NODE) {
+        const rect = (no as HTMLElement).getBoundingClientRect();
+        if (rect.width > 0 || rect.height > 0) {
+          return rect;
+        }
+      }
+    }
+    if (container !== editorEl) {
+      const rect = container.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        return rect;
+      }
+    }
+  }
+
+  return null;
+}
+
 @Component({
   selector: 'app-editor',
+  imports: [PageScrubberComponent],
   templateUrl: './editor.component.html',
   styleUrl: './editor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -101,21 +258,98 @@ function lerTextoElemento(el: HTMLElement): string {
 export class EditorComponent {
   private readonly win = inject(WINDOW_TOKEN) as WindowComHighlight;
   private readonly editorEl = viewChild.required<ElementRef<HTMLDivElement>>('editorEl');
+  private readonly viewportEl = viewChild.required<ElementRef<HTMLDivElement>>('viewportEl');
+  private readonly trackEl = viewChild.required<ElementRef<HTMLDivElement>>('trackEl');
 
   readonly destaque = input<SpeechSegment | null>(null);
   readonly fraseAtiva = input<SpeechSegment | null>(null);
   readonly modoLeitura = input(false);
+  readonly travarPaginacao = input(false);
+  readonly layout = input<ReadingLayout>(LAYOUT_PADRAO);
+  readonly tamanhoFonte = input<FontSizePreset>(TAMANHO_FONTE_PADRAO);
+
   readonly textoAlterado = output<string>();
   readonly pularLeitura = output<number>();
+  readonly paginacaoAlterada = output<PageProgress | null>();
 
   protected readonly vazio = signal(true);
+  protected readonly paginado = computed(() => this.layout() === 'paged');
+  protected readonly larguraTrilha = signal<number | null>(null);
+  protected readonly recuoEsquerdo = signal<number | null>(null);
+  protected readonly posicaoAtual = signal(0);
+  protected readonly totalPaginas = signal(1);
+  protected readonly stopsPaginacao = signal<readonly StopPaginacao[]>([
+    { offsetPassos: 0, inicio: 1, fim: 1, colunasFoco: 1 }
+  ]);
+  protected readonly offsetsAncoras = signal<readonly number[]>([0]);
+
+  protected readonly maxPosicao = computed(() => Math.max(0, this.stopsPaginacao().length - 1));
+  protected readonly colunasFocoAtivas = computed(
+    () => this.stopsPaginacao()[this.posicaoAtual()]!.colunasFoco
+  );
+  protected readonly arrastandoScrubber = signal(false);
+  protected readonly rotuloScrubber = computed(() => {
+    const stop = this.stopsPaginacao()[this.posicaoAtual()]!;
+    const total = this.totalPaginas();
+    return stop.inicio === stop.fim
+      ? `${stop.inicio}/${total}`
+      : `${stop.inicio}–${stop.fim}/${total}`;
+  });
+
   private emEdicaoNativa = false;
+  private ultimaRodaMs = 0;
+  private frameMedicao: number | null = null;
+  private alvoScrollProgramatico: number | null = null;
+  private timerScrollProgramatico: ReturnType<typeof setTimeout> | null = null;
 
   private readonly sincronizarDestaque = effect((onCleanup) => {
     const palavra = this.destaque();
-    this.aplicarHighlight(NOME_HIGHLIGHT_FRASE, this.fraseAtiva(), !palavra);
-    this.aplicarHighlight(NOME_HIGHLIGHT_LEITURA, palavra, true);
+    const frase = this.fraseAtiva();
+    untracked(() => {
+      this.aplicarHighlight(NOME_HIGHLIGHT_FRASE, frase, !palavra);
+      this.aplicarHighlight(NOME_HIGHLIGHT_LEITURA, palavra, true);
+    });
     onCleanup(() => this.limparDestaque());
+  });
+
+  private readonly sincronizarPaginacao = effect((onCleanup) => {
+    const emPaginas = this.paginado();
+    this.tamanhoFonte();
+
+    if (!emPaginas) {
+      this.cancelarTimersPaginacao();
+      this.larguraTrilha.set(null);
+      this.recuoEsquerdo.set(null);
+      this.posicaoAtual.set(0);
+      this.totalPaginas.set(1);
+      this.stopsPaginacao.set([{ offsetPassos: 0, inicio: 1, fim: 1, colunasFoco: 1 }]);
+      this.offsetsAncoras.set([0]);
+      this.arrastandoScrubber.set(false);
+      this.paginacaoAlterada.emit(null);
+      return;
+    }
+
+    untracked(() => this.agendarMedicaoPaginas(false));
+
+    const aoRedimensionar = (): void => {
+      this.medirPaginas(false);
+      const metrics = this.obterMetricasPaginacao();
+      if (metrics) {
+        this.ajustarScrollInstantaneo(this.posicaoAtual(), metrics.passo);
+      }
+    };
+
+    const temResizeEvent = typeof this.win.addEventListener === 'function';
+    if (temResizeEvent) {
+      this.win.addEventListener('resize', aoRedimensionar);
+    }
+
+    onCleanup(() => {
+      this.cancelarTimersPaginacao();
+      if (temResizeEvent) {
+        this.win.removeEventListener('resize', aoRedimensionar);
+      }
+    });
   });
 
   obterTexto(): string {
@@ -136,10 +370,23 @@ export class EditorComponent {
   definirTexto(texto: string): void {
     this.editorEl().nativeElement.textContent = texto;
     this.vazio.set(!texto.trim());
+    this.agendarMedicaoPaginas(false);
   }
 
   focar(): void {
     this.editorEl().nativeElement.focus();
+  }
+
+  navegarPagina(delta: -1 | 1): boolean {
+    if (!this.paginado() || this.travarPaginacao()) return false;
+    const metrics = this.obterMetricasPaginacao();
+    if (!metrics) return false;
+
+    const destino = Math.max(0, Math.min(this.maxPosicao(), this.posicaoAtual() + delta));
+    if (destino === this.posicaoAtual()) return false;
+
+    this.irParaPosicao(destino, metrics.passo);
+    return true;
   }
 
   limpar(): void {
@@ -153,7 +400,7 @@ export class EditorComponent {
       el.textContent = '';
     }
 
-    this.emitirTexto(el);
+    this.emitirTexto(el, false);
   }
 
   substituirTexto(texto: string): void {
@@ -167,7 +414,7 @@ export class EditorComponent {
       el.textContent = texto;
     }
 
-    this.emitirTexto(el);
+    this.emitirTexto(el, false);
   }
 
   inserirTexto(textoLimpo: string): void {
@@ -197,7 +444,7 @@ export class EditorComponent {
 
     el.focus();
     if (this.executarComandoEdicao(el, sel, range, 'insertText', conteudo)) {
-      this.emitirTexto(el);
+      this.emitirTexto(el, true);
       return;
     }
 
@@ -214,17 +461,70 @@ export class EditorComponent {
     }
 
     el.normalize();
-    this.emitirTexto(el);
+    this.emitirTexto(el, true);
   }
 
   protected aoDigitar(): void {
     if (this.emEdicaoNativa) return;
-    this.emitirTexto(this.editorEl().nativeElement);
+    this.emitirTexto(this.editorEl().nativeElement, true);
+  }
+
+  protected aoSoltarTecla(): void {
+    if (!this.paginado() || this.modoLeitura()) return;
+    this.agendarMedicaoPaginas(true);
   }
 
   protected aoClicar(event: MouseEvent): void {
     if (!this.modoLeitura()) return;
     this.pularLeitura.emit(this.obterOffsetPorPonto(event.clientX, event.clientY));
+  }
+
+  protected aoUsarRoda(event: WheelEvent): void {
+    if (!this.paginado() || this.travarPaginacao()) return;
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.deltaY === 0) return;
+
+    event.preventDefault();
+    const agora = Date.now();
+    if (agora - this.ultimaRodaMs < COOLDOWN_RODA_MS) return;
+
+    this.ultimaRodaMs = agora;
+    this.navegarPagina(event.deltaY > 0 ? 1 : -1);
+  }
+
+  protected aoRolarPaginas(): void {
+    if (!this.paginado() || this.travarPaginacao() || this.arrastandoScrubber()) return;
+    const viewport = this.viewportEl().nativeElement;
+    if (this.alvoScrollProgramatico !== null) {
+      if (Math.abs(viewport.scrollLeft - this.alvoScrollProgramatico) <= TOLERANCIA_CHEGADA_SCROLL_PX) {
+        this.limparScrollProgramatico();
+      }
+      return;
+    }
+
+    const metrics = this.obterMetricasPaginacao();
+    if (!metrics) return;
+
+    const posicao = encontrarStopMaisProximo(
+      viewport.scrollLeft,
+      this.stopsPaginacao(),
+      metrics.passo
+    );
+    this.atualizarPosicaoAtual(posicao, this.totalPaginas());
+  }
+
+  protected aoSelecionarScrubber(posicao: number): void {
+    if (!this.paginado() || this.travarPaginacao()) return;
+    const metrics = this.obterMetricasPaginacao();
+    if (!metrics) return;
+
+    this.limparScrollProgramatico();
+    const destino = Math.max(0, Math.min(this.maxPosicao(), posicao));
+    this.atualizarPosicaoAtual(destino, this.totalPaginas());
+    this.ajustarScrollInstantaneo(destino, metrics.passo);
+  }
+
+  protected aoAlterarArrasteScrubber(arrastando: boolean): void {
+    this.arrastandoScrubber.set(arrastando);
   }
 
   private aplicarHighlight(
@@ -260,9 +560,17 @@ export class EditorComponent {
   }
 
   private rolarParaTrechoSeNecessario(range: Range): void {
+    if (this.paginado()) {
+      const metrics = this.obterMetricasPaginacao();
+      if (metrics) {
+        this.acompanharRangePaginado(range, metrics, this.totalPaginas());
+      }
+      return;
+    }
+
     if (
-      typeof this.win.scrollTo !== 'function' ||
       typeof range.getBoundingClientRect !== 'function' ||
+      typeof this.win.scrollTo !== 'function' ||
       this.win.innerHeight <= 0
     ) {
       return;
@@ -281,6 +589,155 @@ export class EditorComponent {
       this.win.scrollY + rect.top - this.win.innerHeight * FATOR_POSICAO_LEITURA
     );
     this.win.scrollTo({ top: destino, behavior: 'smooth' });
+  }
+
+  private acompanharRangePaginado(
+    range: Range,
+    metrics: MetricasPaginacao,
+    total: number
+  ): void {
+    const editor = this.editorEl().nativeElement;
+    const rect = obterRectVisivelRange(range, editor);
+    if (!rect) return;
+
+    const editorRect = editor.getBoundingClientRect();
+    const relLeft = Math.max(0, rect.left - editorRect.left);
+    const paginaAlvo = Math.max(1, Math.min(total, Math.floor(relLeft / metrics.passo) + 1));
+
+    const stops = this.stopsPaginacao();
+    const novoPos = encontrarStopParaPagina(paginaAlvo, this.posicaoAtual(), stops);
+    const alvoLeft = stops[novoPos]!.offsetPassos * metrics.passo;
+    const viewport = this.viewportEl().nativeElement;
+
+    if (novoPos !== this.posicaoAtual() || Math.abs(viewport.scrollLeft - alvoLeft) > 4) {
+      this.irParaPosicao(novoPos, metrics.passo);
+    }
+  }
+
+  private acompanharCursorPaginado(metrics: MetricasPaginacao, total: number): void {
+    const el = this.editorEl().nativeElement;
+    const sel = this.win.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+
+    const range = sel.getRangeAt(0);
+    if (!el.contains(range.startContainer)) return;
+
+    this.acompanharRangePaginado(range, metrics, total);
+  }
+
+  private agendarMedicaoPaginas(acompanharCursor: boolean): void {
+    if (!this.paginado()) return;
+
+    this.medirPaginas(acompanharCursor);
+    if (typeof this.win.requestAnimationFrame !== 'function') return;
+
+    if (this.frameMedicao !== null && typeof this.win.cancelAnimationFrame === 'function') {
+      this.win.cancelAnimationFrame(this.frameMedicao);
+    }
+    this.frameMedicao = this.win.requestAnimationFrame(() => {
+      this.frameMedicao = null;
+      this.medirPaginas(acompanharCursor);
+    });
+  }
+
+  private medirPaginas(acompanharCursor: boolean): void {
+    const metrics = this.obterMetricasPaginacao();
+    if (!metrics) return;
+
+    const { colWidth, colGap, passo, viewportWidth, scrollWidth, capacidade } = metrics;
+    const total = Math.max(1, Math.round((scrollWidth + colGap) / passo));
+    const stops = gerarStopsPaginacao(total, capacidade);
+    const padEsquerdo = Math.max(0, Math.round((viewportWidth - colWidth) / 2));
+    const largura = Math.ceil(viewportWidth + (total - 1) * passo);
+
+    // Atualiza a largura da trilha no DOM de forma síncrona para evitar clamping em scrollTo imediato.
+    const track = this.trackEl().nativeElement;
+    track.style.width = `${largura}px`;
+    track.style.paddingLeft = `${padEsquerdo}px`;
+
+    this.recuoEsquerdo.set(padEsquerdo);
+    this.larguraTrilha.set(largura);
+    this.totalPaginas.set(total);
+    this.stopsPaginacao.set(stops);
+    this.offsetsAncoras.set(stops.map((s) => Math.round(s.offsetPassos * passo)));
+
+    const posicao = Math.min(this.posicaoAtual(), stops.length - 1);
+    this.atualizarPosicaoAtual(posicao, total);
+
+    if (acompanharCursor && !this.modoLeitura()) {
+      this.acompanharCursorPaginado(metrics, total);
+    }
+  }
+
+  private obterMetricasPaginacao(): MetricasPaginacao | null {
+    const viewport = this.viewportEl().nativeElement;
+    const editor = this.editorEl().nativeElement;
+    const colWidth = editor.clientWidth;
+    const viewportWidth = viewport.clientWidth;
+    if (colWidth <= 0 || viewportWidth <= 0) return null;
+
+    const estilo =
+      typeof this.win.getComputedStyle === 'function' ? this.win.getComputedStyle(editor) : null;
+    const colGap = Number.parseFloat(estilo?.columnGap ?? '0') || 0;
+    const passo = colWidth + colGap;
+
+    return {
+      colWidth,
+      colGap,
+      passo,
+      viewportWidth,
+      scrollWidth: Math.max(colWidth, editor.scrollWidth),
+      capacidade: calcularCapacidadeTela(viewportWidth)
+    };
+  }
+
+  private irParaPosicao(posicao: number, passo: number): void {
+    this.atualizarPosicaoAtual(posicao, this.totalPaginas());
+    const stop = this.stopsPaginacao()[posicao]!;
+    const viewport = this.viewportEl().nativeElement;
+    const left = Math.round(stop.offsetPassos * passo);
+    if (typeof viewport.scrollTo === 'function') {
+      this.marcarScrollProgramatico(left);
+      viewport.scrollTo({ left, behavior: 'smooth' });
+    } else {
+      viewport.scrollLeft = left;
+    }
+  }
+
+  private marcarScrollProgramatico(alvoLeft: number): void {
+    this.limparScrollProgramatico();
+    this.alvoScrollProgramatico = alvoLeft;
+    this.timerScrollProgramatico = setTimeout(() => {
+      this.alvoScrollProgramatico = null;
+      this.timerScrollProgramatico = null;
+    }, DURACAO_SCROLL_PROGRAMATICO_MS);
+  }
+
+  private limparScrollProgramatico(): void {
+    this.alvoScrollProgramatico = null;
+    if (this.timerScrollProgramatico !== null) {
+      clearTimeout(this.timerScrollProgramatico);
+      this.timerScrollProgramatico = null;
+    }
+  }
+
+  private ajustarScrollInstantaneo(posicao: number, passo: number): void {
+    const stop = this.stopsPaginacao()[posicao]!;
+    this.viewportEl().nativeElement.scrollLeft = Math.round(stop.offsetPassos * passo);
+  }
+
+  private atualizarPosicaoAtual(posicao: number, total: number): void {
+    this.posicaoAtual.set(posicao);
+    const stop = this.stopsPaginacao()[posicao]!;
+    this.paginacaoAlterada.emit({ inicio: stop.inicio, fim: stop.fim, total });
+  }
+
+  private cancelarTimersPaginacao(): void {
+    this.limparScrollProgramatico();
+    if (this.frameMedicao !== null && typeof this.win.cancelAnimationFrame === 'function') {
+      this.win.cancelAnimationFrame(this.frameMedicao);
+      this.frameMedicao = null;
+    }
   }
 
   private limparDestaque(): void {
@@ -371,10 +828,11 @@ export class EditorComponent {
     }
   }
 
-  private emitirTexto(el: HTMLElement): void {
+  private emitirTexto(el: HTMLElement, acompanharCursor: boolean): void {
     const texto = lerTextoElemento(el);
     this.vazio.set(!texto.trim());
     this.textoAlterado.emit(texto);
+    this.agendarMedicaoPaginas(acompanharCursor);
   }
 
   private estaNoFinal(el: HTMLElement, range: Range): boolean {

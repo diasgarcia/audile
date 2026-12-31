@@ -3,6 +3,11 @@
   margin: 0 auto;
 }
 
+.page-viewport,
+.page-track {
+  display: contents;
+}
+
 #editor {
   min-height: 100vh;
   padding: 48px 24px 96px;
@@ -22,6 +27,142 @@
   &.modo-leitura {
     color: var(--text-reading-dim);
     cursor: pointer;
+  }
+}
+
+.page.modo-paginado {
+  --page-col-width: min(640px, calc(100vw - 48px));
+  --page-col-gap: 64px;
+  --page-active-cols: 1;
+  --page-focus-width: calc(
+    var(--page-active-cols) * var(--page-col-width) +
+      (var(--page-active-cols) - 1) * var(--page-col-gap)
+  );
+  --page-side-pad: max(24px, calc((100vw - var(--page-focus-width)) / 2));
+
+  max-width: none;
+  margin: 0;
+
+  .page-viewport {
+    display: block;
+    position: fixed;
+    inset: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pinch-zoom;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    &.is-locked {
+      overflow-x: hidden;
+      scroll-snap-type: none;
+      touch-action: none;
+    }
+
+    &.is-scrubbing {
+      scroll-snap-type: none;
+    }
+  }
+
+  .page-track {
+    display: block;
+    position: relative;
+    height: 100%;
+    min-width: 100%;
+    padding: 56px 0 88px var(--page-side-pad);
+    transition: padding-left 0.22s ease;
+  }
+
+  .page-snap-anchor {
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    pointer-events: none;
+  }
+
+  #editor {
+    min-height: 0;
+    height: 100%;
+    width: var(--page-col-width);
+    padding: 0;
+    column-width: var(--page-col-width);
+    column-gap: var(--page-col-gap);
+    column-fill: auto;
+  }
+}
+
+.page-fade {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: max(0px, calc(var(--page-side-pad) - 12px));
+  padding: 0;
+  border: none;
+  z-index: 4;
+  pointer-events: none;
+  cursor: default;
+  transition: width 0.22s ease, opacity 0.2s ease;
+
+  &.is-clickable {
+    pointer-events: auto;
+    cursor: pointer;
+  }
+}
+
+.page-fade-left {
+  left: 0;
+  background: linear-gradient(
+    to left,
+    transparent 0px,
+    var(--fade-peek) 32px,
+    var(--bg-page) min(280px, 100%)
+  );
+}
+
+.page-fade-right {
+  right: 0;
+  background: linear-gradient(
+    to right,
+    transparent 0px,
+    var(--fade-peek) 32px,
+    var(--bg-page) min(280px, 100%)
+  );
+}
+
+@media (min-width: 1280px) {
+  .page.modo-paginado {
+    --page-col-width: 580px;
+    --page-col-gap: 56px;
+  }
+}
+
+@media (max-width: 760px) {
+  .page.modo-paginado {
+    --page-col-width: calc(100vw - 36px);
+    --page-col-gap: 36px;
+    --page-side-pad: 18px;
+
+    .page-track {
+      padding: 46px 0 92px var(--page-side-pad);
+    }
+  }
+
+  .page-fade {
+    display: none;
+  }
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  #editor.vazio::before {
+    content: 'Cole ou digite seu texto aqui…';
   }
 }
 

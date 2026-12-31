@@ -34,7 +34,7 @@ describe('ToolbarComponent', () => {
     expect(drawer.classList.contains('is-open')).toBe(false);
     expect(settingsDrawer.classList.contains('is-open')).toBe(false);
     expect(moreToggle.classList.contains('is-collapsed')).toBe(false);
-    expect(botoes).toHaveLength(20); // font + translate + theme + 3 controles traducao + 6 idiomas + play, speed, settings, paste, image, share, clear, more
+    expect(botoes).toHaveLength(21); // font + translate + layout + theme + 3 controles traducao + 6 idiomas + play, speed, settings, paste, image, share, clear, more
     for (const botao of botoes) {
       const clone = botao.cloneNode(true) as HTMLElement;
       clone.querySelectorAll('svg').forEach((svg) => svg.remove());
@@ -43,6 +43,7 @@ describe('ToolbarComponent', () => {
     expect(toolbar.querySelector('#btn-speed')?.getAttribute('data-label')).toBe('1.25x');
     expect(toolbar.querySelector('#btn-font')?.getAttribute('data-label')).toBe('A');
     expect(toolbar.querySelector('#btn-translate')?.getAttribute('data-tooltip')).toBe('Traduzir');
+    expect(toolbar.querySelector('#btn-layout')?.getAttribute('data-tooltip')).toBe('Modo páginas');
     expect(toolbar.querySelector('#btn-settings')?.getAttribute('data-tooltip')).toBe('Preferências');
     expect(toolbar.querySelector('#btn-theme')?.getAttribute('data-tooltip')).toBe('Tema claro');
     expect(toolbar.querySelector('#btn-more')?.getAttribute('data-tooltip')).toBe('Mais opções');

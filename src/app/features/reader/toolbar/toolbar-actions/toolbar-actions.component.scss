@@ -9,6 +9,22 @@
 button {
   @include shared.icon-button;
 
+  &.btn-speed {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+
+    &::before {
+      content: attr(data-label);
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+  }
+
   &.btn-danger:hover,
   &.btn-danger:focus-visible {
     background: var(--danger-bg);

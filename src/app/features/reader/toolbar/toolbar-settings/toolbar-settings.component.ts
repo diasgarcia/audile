@@ -11,7 +11,9 @@ import {
   AppTheme,
   FontSizePreset,
   IDIOMAS_LEITURA,
+  LAYOUT_PADRAO,
   ReadingLanguageCode,
+  ReadingLayout,
   TAMANHOS_FONTE,
   TranslationRequest
 } from '../../../../core/models/reading.model';
@@ -39,10 +41,12 @@ export class ToolbarSettingsComponent {
   readonly vozAtiva = input<SpeechSynthesisVoice | null>(null);
   readonly tema = input.required<AppTheme>();
   readonly tamanhoFonte = input.required<FontSizePreset>();
+  readonly layout = input<ReadingLayout>(LAYOUT_PADRAO);
   readonly traduzindo = input(false);
 
   readonly tamanhoFonteAlterado = output<FontSizePreset>();
   readonly alternarTema = output<void>();
+  readonly alternarLayout = output<void>();
   readonly idiomaAlterado = output<ReadingLanguageCode>();
   readonly vozAlterada = output<string>();
   readonly traduzirTexto = output<TranslationRequest>();
@@ -62,6 +66,9 @@ export class ToolbarSettingsComponent {
   protected readonly mostrarSeletorVoz = computed(() => this.vozesDisponiveis().length > 1);
   protected readonly tooltipTema = computed(() =>
     this.tema() === 'dark' ? 'Tema claro' : 'Tema escuro'
+  );
+  protected readonly tooltipLayout = computed(() =>
+    this.layout() === 'paged' ? 'Modo rolagem' : 'Modo páginas'
   );
 
   protected ciclarTamanhoFonte(): void {

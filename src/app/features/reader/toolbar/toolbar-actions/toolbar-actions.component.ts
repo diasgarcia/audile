@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ReadingSpeed } from '../../../../core/models/reading.model';
 import { IconComponent } from '../../../../shared/icon/icon.component';
 
 @Component({
@@ -9,17 +10,22 @@ import { IconComponent } from '../../../../shared/icon/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ToolbarActionsComponent {
+  readonly speechSuportado = input.required<boolean>();
+  readonly velocidade = input.required<ReadingSpeed>();
   readonly menuAberto = input.required<boolean>();
   readonly menuPreferenciasAberto = input.required<boolean>();
   readonly mostrarCamera = input.required<boolean>();
 
   readonly abrirMenu = output<void>();
   readonly fecharMenu = output<void>();
+  readonly alternarVelocidade = output<void>();
   readonly alternarPreferencias = output<void>();
   readonly colar = output<void>();
   readonly arquivosSelecionados = output<readonly File[]>();
   readonly compartilhar = output<void>();
   readonly limpar = output<void>();
+
+  protected readonly labelVelocidade = computed(() => `${this.velocidade()}x`);
 
   protected acionarSeletorArquivo(input: HTMLInputElement): void {
     this.fecharMenu.emit();

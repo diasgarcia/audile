@@ -85,7 +85,9 @@ flowchart LR
         │       ├── storage/storage.service.{ts,spec.ts}
         │       └── translation/translation.service.{ts,spec.ts}
         └── features/reader/
-            ├── editor/editor.component.{ts,html,scss,spec.ts}
+            ├── editor/
+            │   ├── editor.component.{ts,html,scss,spec.ts}
+            │   └── page-scrubber/page-scrubber.component.{ts,html,scss,spec.ts}
             ├── image-cropper/
             │   ├── image-cropper.component.{ts,html,scss,spec.ts}
             │   └── crop-queue/crop-queue.component.{ts,html,scss,spec.ts}

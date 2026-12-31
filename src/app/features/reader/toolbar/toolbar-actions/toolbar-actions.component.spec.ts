@@ -15,6 +15,7 @@ describe('ToolbarActionsComponent', () => {
 
     const onAbrir = vi.fn();
     const onFechar = vi.fn();
+    const onVelocidade = vi.fn();
     const onPreferencias = vi.fn();
     const onColar = vi.fn();
     const onCompartilhar = vi.fn();
@@ -23,18 +24,24 @@ describe('ToolbarActionsComponent', () => {
 
     comp.abrirMenu.subscribe(onAbrir);
     comp.fecharMenu.subscribe(onFechar);
+    comp.alternarVelocidade.subscribe(onVelocidade);
     comp.alternarPreferencias.subscribe(onPreferencias);
     comp.colar.subscribe(onColar);
     comp.compartilhar.subscribe(onCompartilhar);
     comp.limpar.subscribe(onLimpar);
     comp.arquivosSelecionados.subscribe((arquivos) => lotes.push(arquivos));
 
+    fixture.componentRef.setInput('speechSuportado', true);
+    fixture.componentRef.setInput('velocidade', 1.25);
     fixture.componentRef.setInput('menuAberto', false);
     fixture.componentRef.setInput('menuPreferenciasAberto', false);
     fixture.componentRef.setInput('mostrarCamera', false);
     fixture.detectChanges();
 
     // Act — fechado -> abre menu e aciona botões
+    const btnSpeed = fixture.nativeElement.querySelector('#btn-speed') as HTMLButtonElement;
+    expect(btnSpeed.getAttribute('tabindex')).toBe('-1');
+    expect(btnSpeed.getAttribute('data-label')).toBe('1.25x');
     (fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement).click();
 
     fixture.componentRef.setInput('menuAberto', true);
@@ -47,6 +54,7 @@ describe('ToolbarActionsComponent', () => {
     const clickImagem = vi.spyOn(inputImagem, 'click');
     const clickCamera = vi.spyOn(inputCamera, 'click');
 
+    btnSpeed.click();
     (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
     (fixture.nativeElement.querySelector('#btn-paste') as HTMLButtonElement).click();
     (fixture.nativeElement.querySelector('#btn-image') as HTMLButtonElement).click();
@@ -65,6 +73,7 @@ describe('ToolbarActionsComponent', () => {
     // Assert
     expect(onAbrir).toHaveBeenCalledTimes(1);
     expect(onFechar).toHaveBeenCalledTimes(2);
+    expect(onVelocidade).toHaveBeenCalledTimes(1);
     expect(onPreferencias).toHaveBeenCalledTimes(1);
     expect(onColar).toHaveBeenCalledTimes(1);
     expect(onCompartilhar).toHaveBeenCalledTimes(1);

@@ -11,7 +11,9 @@ import {
 import {
   AppTheme,
   FontSizePreset,
+  LAYOUT_PADRAO,
   ReadingLanguageCode,
+  ReadingLayout,
   ReadingSpeed,
   SpeechState,
   TranslationRequest
@@ -41,6 +43,7 @@ export class ToolbarComponent {
   readonly vozAtiva = input<SpeechSynthesisVoice | null>(null);
   readonly tema = input.required<AppTheme>();
   readonly tamanhoFonte = input.required<FontSizePreset>();
+  readonly layout = input<ReadingLayout>(LAYOUT_PADRAO);
   readonly mostrarCamera = input.required<boolean>();
   readonly traduzindo = input(false);
 
@@ -50,6 +53,7 @@ export class ToolbarComponent {
   readonly idiomaAlterado = output<ReadingLanguageCode>();
   readonly vozAlterada = output<string>();
   readonly alternarTema = output<void>();
+  readonly alternarLayout = output<void>();
   readonly tamanhoFonteAlterado = output<FontSizePreset>();
   readonly traduzirTexto = output<TranslationRequest>();
   readonly colar = output<void>();
@@ -62,7 +66,6 @@ export class ToolbarComponent {
 
   protected readonly estaLendo = computed(() => this.estadoLeitura() === 'playing');
   protected readonly leituraAtiva = computed(() => this.estadoLeitura() !== 'idle');
-  protected readonly labelVelocidade = computed(() => `${this.velocidade()}x`);
   protected readonly tooltipPlay = computed(() => {
     const estado = this.estadoLeitura();
     if (estado === 'playing') return 'Pausar';

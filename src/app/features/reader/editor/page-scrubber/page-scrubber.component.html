@@ -1,0 +1,23 @@
+<div
+  id="page-scrubber"
+  class="scrubber"
+  [class.is-dragging]="arrastando()"
+  [class.is-locked]="travado()"
+  aria-hidden="true"
+  (pointerdown)="iniciarArraste($event)"
+  (pointermove)="moverArraste($event)"
+  (pointerup)="encerrarArraste($event)"
+  (pointercancel)="encerrarArraste($event)"
+>
+  <div #trackEl class="scrubber-track">
+    <div
+      class="scrubber-fill"
+      [style.width.%]="progressoPercentual()"
+    ></div>
+    <span
+      class="scrubber-badge"
+      [style.left.%]="progressoPercentual()"
+      [attr.data-label]="rotulo()"
+    ></span>
+  </div>
+</div>

@@ -23,9 +23,11 @@ describe('ToolbarSettingsComponent', () => {
     const vozes: string[] = [];
     const pedidos: TranslationRequest[] = [];
     const onTema = vi.fn();
+    const onLayout = vi.fn();
 
     fixture.componentInstance.tamanhoFonteAlterado.subscribe((t) => fontes.push(t));
     fixture.componentInstance.alternarTema.subscribe(onTema);
+    fixture.componentInstance.alternarLayout.subscribe(onLayout);
     fixture.componentInstance.idiomaAlterado.subscribe((i) => idiomas.push(i));
     fixture.componentInstance.vozAlterada.subscribe((v) => vozes.push(v));
     fixture.componentInstance.traduzirTexto.subscribe((p) => pedidos.push(p));
@@ -39,6 +41,7 @@ describe('ToolbarSettingsComponent', () => {
     fixture.detectChanges();
 
     const btnFont = fixture.nativeElement.querySelector('#btn-font') as HTMLButtonElement;
+    const btnLayout = fixture.nativeElement.querySelector('#btn-layout') as HTMLButtonElement;
     const btnTheme = fixture.nativeElement.querySelector('#btn-theme') as HTMLButtonElement;
     const btnTranslate = fixture.nativeElement.querySelector('#btn-translate') as HTMLButtonElement;
     const btnVoice = fixture.nativeElement.querySelector('#btn-voice') as HTMLButtonElement;
@@ -48,6 +51,7 @@ describe('ToolbarSettingsComponent', () => {
 
     // Act
     btnFont.click();
+    btnLayout.click();
     btnTheme.click();
 
     btnVoice.click();
@@ -73,12 +77,15 @@ describe('ToolbarSettingsComponent', () => {
     (fixture.nativeElement.querySelector('#btn-translate-run') as HTMLButtonElement).click();
 
     fixture.componentRef.setInput('tema', 'light');
+    fixture.componentRef.setInput('layout', 'paged');
     fixture.componentRef.setInput('aberto', false);
     fixture.detectChanges();
 
     // Assert
     expect(fontes).toEqual(['lg']);
     expect(onTema).toHaveBeenCalledTimes(1);
+    expect(onLayout).toHaveBeenCalledTimes(1);
+    expect(btnLayout.getAttribute('data-tooltip')).toBe('Modo rolagem');
     expect(vozFechouAoAbrirTraducao).toBe(true);
     expect(traducaoFechouAoAbrirVoz).toBe(true);
     expect(vozes).toEqual(['uri-francisca']);

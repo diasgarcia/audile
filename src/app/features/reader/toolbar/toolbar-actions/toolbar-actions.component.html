@@ -1,6 +1,18 @@
 <div class="toolbar-extra">
   <div class="toolbar-drawer" [class.is-open]="menuAberto()">
     <div class="toolbar-drawer-inner">
+      @if (speechSuportado()) {
+        <button
+          id="btn-speed"
+          type="button"
+          class="btn-speed"
+          [attr.data-label]="labelVelocidade()"
+          data-tooltip="Velocidade"
+          [attr.tabindex]="menuAberto() ? null : -1"
+          (click)="alternarVelocidade.emit()"
+        ></button>
+      }
+
       <button
         id="btn-settings"
         type="button"

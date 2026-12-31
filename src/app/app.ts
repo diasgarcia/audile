@@ -11,8 +11,11 @@ import {
   AppTheme,
   FONT_SIZE_PX,
   FontSizePreset,
+  LAYOUT_PADRAO,
+  PageProgress,
   PdfPageRange,
   ReadingLanguageCode,
+  ReadingLayout,
   TAMANHO_FONTE_PADRAO,
   TEXTO_BOAS_VINDAS,
   TranslationRequest,
@@ -79,9 +82,18 @@ export class AppComponent implements AfterViewInit {
   protected readonly texto = signal('');
   protected readonly tema = signal<AppTheme>('dark');
   protected readonly tamanhoFonte = signal<FontSizePreset>(TAMANHO_FONTE_PADRAO);
-  protected readonly estatisticas = computed(
-    () => calcularEstatisticas(this.texto(), this.speech.velocidade()).textoFormatado
-  );
+  protected readonly layout = signal<ReadingLayout>(LAYOUT_PADRAO);
+  protected readonly paginacao = signal<PageProgress | null>(null);
+  protected readonly estatisticas = computed(() => {
+    const base = calcularEstatisticas(this.texto(), this.speech.velocidade()).textoFormatado;
+    const pag = this.paginacao();
+    if (!base || !pag) return base;
+    const rotulo =
+      pag.inicio === pag.fim
+        ? `Pág. ${pag.inicio}/${pag.total}`
+        : `Págs. ${pag.inicio}–${pag.fim}/${pag.total}`;
+    return `${rotulo} • ${base}`;
+  });
 
   private readonly inserirNoEditor = (texto: string): void => {
     this.editor().inserirTexto(texto);
@@ -102,6 +114,7 @@ export class AppComponent implements AfterViewInit {
         : 'dark';
     this.aplicarTema(this.storage.carregarTema(temaPadrao));
     this.aplicarTamanhoFonte(this.storage.carregarTamanhoFonte());
+    this.layout.set(this.storage.carregarLayout());
 
     const temCompartilhamento = limparParametroCompartilhamento(this.win);
     const payloadHash = extrairPayloadHashCompartilhado(this.win);
@@ -181,6 +194,17 @@ export class AppComponent implements AfterViewInit {
   protected aoAlterarTamanhoFonte(novoTamanho: FontSizePreset): void {
     this.aplicarTamanhoFonte(novoTamanho);
     this.storage.salvarTamanhoFonte(novoTamanho);
+  }
+
+  protected aoAlternarLayout(): void {
+    const proximo: ReadingLayout = this.layout() === 'paged' ? 'scroll' : 'paged';
+    this.layout.set(proximo);
+    this.storage.salvarLayout(proximo);
+    this.status.mostrar(proximo === 'paged' ? 'Modo páginas' : 'Modo rolagem', 1800);
+  }
+
+  protected aoAlterarPaginacao(pag: PageProgress | null): void {
+    this.paginacao.set(pag);
   }
 
   protected async aoTraduzirTexto(pedido: TranslationRequest): Promise<void> {
@@ -274,6 +298,19 @@ export class AppComponent implements AfterViewInit {
     ) {
       event.preventDefault();
       this.speech.navegarSegmento(event.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
+
+    if (
+      this.speech.estado() !== 'playing' &&
+      this.layout() === 'paged' &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      (event.key === 'PageDown' || event.key === 'PageUp')
+    ) {
+      event.preventDefault();
+      this.editor().navegarPagina(event.key === 'PageDown' ? 1 : -1);
     }
   }
 

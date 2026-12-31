@@ -38,7 +38,7 @@ Cole trechos de PDFs e e-books, importe arquivos `.pdf`, `.txt` ou `.md`, jogue 
 - **Leitura de PDF sob demanda (`pdfjs-dist`):** importa PDFs pesquisáveis diretamente (com seletor de intervalo para documentos longos) e aplica fallback automático para OCR em PDFs escaneados (até 20 páginas por vez).
 - **Leitura fluida com modo foco e controles nativos:** player via Web Speech API (`1x` a `2x`) com pré-enfileiramento de frases, omissão de pausa dupla no ponto final, normalização de pronúncia para abreviações e romanos contextuais, modo foco na frase ativa com sublinhado sincronizado palavra por palavra, auto-scroll suave, Screen Wake Lock (tela acesa), controles de mídia em fones Bluetooth/notificação (Media Session API) e interface isolada (`aria-hidden="true"`) para o leitor nativo do Edge (*Microsoft Francisca*).
 - **Tradução local 100% no navegador (Bergamot WASM em Web Worker):** traduz textos entre **52 idiomas de origem** e os 6 idiomas de leitura do site (`PT`, `EN`, `ES`, `FR`, `DE`, `IT`) direto no navegador via modelos do Mozilla Firefox Translations baixados sob demanda e cacheados na Cache API (`audile-bergamot-v1`), com pivô automático via inglês, preservação de parágrafos e `Ctrl + Z`, ajustando automaticamente a voz do leitor para o idioma traduzido.
-- **Personalização, PWA e compartilhamento sem backend:** tema claro/escuro, botão cíclico de tamanho de fonte (`A-` / `A` / `A+`), tradutor local, seletor de idioma (`PT`, `EN`, `ES`, `FR`, `DE`, `IT`) e de voz por idioma na sanfona de preferências; recebe imagens, PDFs e textos pelo menu **Compartilhar** do Android (Web Share Target) e compartilha textos por link comprimido `#t=...` (até `2.000` caracteres, compatível com Discord e Telegram) ou fallback automático em `.txt`.
+- **Personalização, modo páginas, PWA e compartilhamento sem backend:** modo de leitura em rolagem contínua ou paginado horizontal responsivo (1, 2 ou 3 páginas conforme a resolução, com barra discreta de navegação arrastável e `PageUp`/`PageDown`), tema claro/escuro, botão cíclico de tamanho de fonte (`A-` / `A` / `A+`), tradutor local, seletor de idioma (`PT`, `EN`, `ES`, `FR`, `DE`, `IT`) e de voz por idioma na sanfona de preferências; recebe imagens, PDFs e textos pelo menu **Compartilhar** do Android (Web Share Target) e compartilha textos por link comprimido `#t=...` (até `2.000` caracteres, compatível com Discord e Telegram) ou fallback automático em `.txt`.
 
 ## Uso rápido
 
@@ -48,8 +48,9 @@ Cole trechos de PDFs e e-books, importe arquivos `.pdf`, `.txt` ou `.md`, jogue 
 | Importar imagens, PDF ou texto | Arrastar na janela ou `⋮ → Imagem / Câmera` | Aceita 1 ou várias imagens (com fila no recorte), `.pdf`, `.txt` e `.md` |
 | Reproduzir / Pausar | `Ctrl + Enter` ou `▶` / `⏸` | Inicia (a partir do cursor/seleção) ou pausa o player embutido |
 | Navegar entre frases | `←` / `→` ou 1 toque no trecho | Volta/avança frase (também via botões do fone/teclado multimídia) |
-| Velocidade | `1x` .. `2x` | Ajusta o ritmo e reinicia a frase atual na nova taxa |
-| Preferências | `⋮ → ⚙` | Ajusta tamanho da fonte, tradução local, tema claro/escuro, idioma e voz TTS |
+| Velocidade | `⋮ → 1x` .. `2x` | Ajusta o ritmo e reinicia a frase atual na nova taxa |
+| Preferências | `⋮ → ⚙` | Alterna modo páginas/rolagem, tamanho da fonte, tradução local, tema, idioma e voz TTS |
+| Virar página (modo páginas) | Roda do mouse, deslize, barra inferior ou `PageUp` / `PageDown` | Navega entre páginas quando a narração está pausada ou parada |
 | Compartilhar | `⋮ → Compartilhar` | Gera/copia link `#t=...` (≤ 2.000 chars) ou compartilha/baixa `.txt` |
 | Parar leitura / Limpar | `Esc` (1º para, 2º limpa) ou `⋮ → Lixeira` | Para a fala mantendo o texto; pressionar `Esc` novamente limpa o editor |
 | Ler em voz alta (Edge) | `Ctrl + Shift + U` | Usa a voz neural nativa do Edge direto no texto |

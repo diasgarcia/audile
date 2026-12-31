@@ -22,6 +22,17 @@
         >
           <app-icon name="translate" />
         </button>
+
+        <button
+          id="btn-layout"
+          type="button"
+          [class.is-active]="layout() === 'paged'"
+          [attr.data-tooltip]="tooltipLayout()"
+          [attr.tabindex]="aberto() ? null : -1"
+          (click)="alternarLayout.emit()"
+        >
+          <app-icon [name]="layout() === 'paged' ? 'scroll-vertical' : 'pages'" />
+        </button>
       </div>
 
       <button

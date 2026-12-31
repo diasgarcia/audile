@@ -27,5 +27,10 @@ describe('IconComponent', () => {
       expect(svg.getAttribute('stroke-width')).toBe('2');
       expect(svg.children.length).toBeGreaterThan(0);
     }
+
+    // Fallback de nome fora da lista não renderiza paths
+    fixture.componentRef.setInput('name', 'inexistente' as unknown as (typeof ICON_NAMES)[number]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('svg')?.children.length).toBe(0);
   });
 });

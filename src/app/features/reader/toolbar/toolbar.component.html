@@ -6,9 +6,11 @@
     [vozAtiva]="vozAtiva()"
     [tema]="tema()"
     [tamanhoFonte]="tamanhoFonte()"
+    [layout]="layout()"
     [traduzindo]="traduzindo()"
     (tamanhoFonteAlterado)="tamanhoFonteAlterado.emit($event)"
     (alternarTema)="alternarTema.emit()"
+    (alternarLayout)="alternarLayout.emit()"
     (idiomaAlterado)="idiomaAlterado.emit($event)"
     (vozAlterada)="vozAlterada.emit($event)"
     (traduzirTexto)="aoTraduzirTexto($event)"
@@ -37,24 +39,18 @@
         </button>
       }
 
-      <button
-        id="btn-speed"
-        type="button"
-        class="btn-speed"
-        [attr.data-label]="labelVelocidade()"
-        data-tooltip="Velocidade"
-        (click)="alternarVelocidade.emit()"
-      ></button>
-
       <span class="toolbar-divider"></span>
     }
 
     <app-toolbar-actions
+      [speechSuportado]="speechSuportado()"
+      [velocidade]="velocidade()"
       [menuAberto]="menuAberto()"
       [menuPreferenciasAberto]="menuPreferenciasAberto()"
       [mostrarCamera]="mostrarCamera()"
       (abrirMenu)="abrirMenu()"
       (fecharMenu)="fecharTudo()"
+      (alternarVelocidade)="alternarVelocidade.emit()"
       (alternarPreferencias)="alternarMenuPreferencias()"
       (colar)="acionarColar()"
       (arquivosSelecionados)="arquivosSelecionados.emit($event)"

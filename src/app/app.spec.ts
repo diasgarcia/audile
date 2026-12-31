@@ -54,6 +54,8 @@ function criarSetupApp(opcoes?: {
     salvarTema: vi.fn(),
     carregarTamanhoFonte: vi.fn(() => opcoes?.fonteSalva ?? 'md'),
     salvarTamanhoFonte: vi.fn(),
+    carregarLayout: vi.fn(() => 'scroll' as const),
+    salvarLayout: vi.fn(),
     ehPrimeiraVisita: vi.fn(() => opcoes?.primeiraVisita ?? false)
   };
 
@@ -1316,5 +1318,58 @@ describe('AppComponent', () => {
     expect(link.getAttribute('aria-hidden')).toBe('true');
     expect(link.textContent?.trim()).toBe('');
     expect(link.querySelector('svg')).not.toBeNull();
+  });
+
+  it('deve alternar entre modo rolagem e páginas, persistir layout, exibir página nas estatísticas e navegar por PageDown/PageUp', () => {
+    // Arrange
+    const { fixture, storageMock, statusMock } = criarSetupApp({
+      textoSalvo: 'Primeiro parágrafo de exemplo para teste de paginação.'
+    });
+    const editorEl = fixture.nativeElement.querySelector('#editor') as HTMLDivElement;
+    const viewportEl = fixture.nativeElement.querySelector('.page-viewport') as HTMLDivElement;
+    Object.defineProperty(editorEl, 'clientWidth', { configurable: true, value: 600 });
+    Object.defineProperty(editorEl, 'scrollWidth', { configurable: true, value: 1800 });
+    Object.defineProperty(viewportEl, 'clientWidth', { configurable: true, value: 1000 });
+
+    // Act — abre preferências e alterna para modo páginas (1 página em foco)
+    (fixture.nativeElement.querySelector('#btn-more') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#btn-settings') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#btn-layout') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const statsPaginado = (fixture.nativeElement.querySelector('#stats') as HTMLElement).textContent;
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', cancelable: true }));
+    fixture.detectChanges();
+    const statsPagina2 = (fixture.nativeElement.querySelector('#stats') as HTMLElement).textContent;
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', cancelable: true }));
+    fixture.detectChanges();
+
+    // Em tela 1080p (2 páginas em foco): 1ª fica no centro (pos 0) e PageDown avança para Págs. 1–2/3
+    Object.defineProperty(viewportEl, 'clientWidth', { configurable: true, value: 1920 });
+    (fixture.nativeElement.querySelector('#btn-font') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', cancelable: true }));
+    fixture.detectChanges();
+    const statsDuasPaginas = (fixture.nativeElement.querySelector('#stats') as HTMLElement)
+      .textContent;
+
+    // Volta para modo rolagem
+    (fixture.nativeElement.querySelector('#btn-layout') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const statsRolagem = (fixture.nativeElement.querySelector('#stats') as HTMLElement).textContent;
+
+    // Assert
+    expect(storageMock.salvarLayout).toHaveBeenNthCalledWith(1, 'paged');
+    expect(storageMock.salvarLayout).toHaveBeenNthCalledWith(2, 'scroll');
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Modo páginas', 1800);
+    expect(statusMock.mostrar).toHaveBeenCalledWith('Modo rolagem', 1800);
+    expect(statsPaginado).toContain('Pág. 1/3 • ');
+    expect(statsPagina2).toContain('Pág. 2/3 • ');
+    expect(statsDuasPaginas).toContain('Págs. 1–2/3 • ');
+    expect(statsRolagem).not.toContain('Pág');
   });
 });

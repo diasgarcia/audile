@@ -6,6 +6,16 @@ export const VELOCIDADES_LEITURA: readonly ReadingSpeed[] = [1, 1.25, 1.5, 1.75,
 
 export type AppTheme = 'dark' | 'light';
 
+export type ReadingLayout = 'scroll' | 'paged';
+
+export const LAYOUT_PADRAO: ReadingLayout = 'scroll';
+
+export interface PageProgress {
+  readonly inicio: number;
+  readonly fim: number;
+  readonly total: number;
+}
+
 export type FontSizePreset = 'sm' | 'md' | 'lg';
 
 export const TAMANHOS_FONTE: readonly FontSizePreset[] = ['sm', 'md', 'lg'];
@@ -37,14 +47,14 @@ export interface ReadingLanguage {
 export const IDIOMA_PADRAO: ReadingLanguageCode = 'pt-BR';
 
 export const TEXTO_BOAS_VINDAS = [
-  'Ouvi contar, pois, que em Náucratis, no Egito, existiu um dos antigos deuses daquela região, aquele a quem pertence a ave sagrada chamada Íbis; o nome do próprio deus era Tote. Foi ele o primeiro a inventar o número e o cálculo, a geometria e a astronomia, além dos jogos de damas e de dados e, sobretudo, as letras.',
-  'Reinava então sobre todo o Egito Tamus, na grande cidade da região superior a que os gregos chamam Tebas egípcia, e ao próprio deus chamam Amon. Tote foi até ele, mostrou-lhe suas artes e disse que deveriam ser transmitidas aos outros egípcios. O rei perguntou qual era a utilidade de cada uma e, enquanto Tote explicava, o rei censurava o que lhe parecia mal dito e elogiava o que lhe parecia bem. Dizem que Tamus expôs a Tote muitas razões, a favor e contra, sobre cada arte — o que seria longo demais enumerar.',
-  'Quando chegaram às letras, disse Tote: "Este conhecimento, ó rei, tornará os egípcios mais sábios e com melhor memória; pois foi descoberto como um remédio tanto para a memória quanto para a sabedoria."',
-  'O rei respondeu: "Ó engenhosíssimo Tote, um é capaz de gerar as coisas da arte, outro de julgar que parte de dano ou de benefício elas trazem aos que delas vão fazer uso. E agora tu, sendo o pai das letras, por afeição, atribuíste a elas o oposto do que realmente podem fazer. Pois essa invenção produzirá o esquecimento na alma dos que a aprenderem, pela falta de exercício da memória: confiando na escrita, lembrarão de fora, por meio de sinais estranhos, e não de dentro, por si mesmos. Portanto, não descobriste um remédio para a memória, mas para a recordação.',
-  'Quanto à sabedoria, proporcionas aos discípulos a aparência dela, e não a verdade. Tornando-se ouvintes de muitas coisas sem instrução, parecerão ter muitos conhecimentos, quando, na maioria das vezes, são ignorantes e difíceis de conviver, tendo se tornado sábios na aparência em vez de sábios de verdade."',
-  'Pois a escrita, Fedro, tem algo de terrível e, nisso, é verdadeiramente semelhante à pintura. Os seres gerados pela pintura permanecem de pé como se estivessem vivos, mas, se lhes perguntas algo, guardam o mais solene silêncio.',
-  'O mesmo acontece com os discursos escritos: poderias pensar que falam como se tivessem inteligência; mas, se os interrogas, querendo aprender algo do que dizem, indicam sempre uma única e mesma coisa. E, uma vez escrito, todo discurso rola por toda parte, tanto entre os que entendem quanto entre aqueles a quem não convém, sem saber a quem deve falar e a quem não deve. Maltratado e insultado injustamente, precisa sempre da ajuda de seu pai, pois por si mesmo não é capaz nem de se defender nem de se socorrer.',
-  '— Platão, Fedro (370 a.C.)'
+  'Dizem que em Náucratis, no Egito, existiu um antigo deus ligado à ave sagrada Íbis, chamado Tote. Foi ele o primeiro a inventar os números e o cálculo, a geometria e a astronomia, além dos jogos de tabuleiro e de dados — e, acima de tudo, uma nova tecnologia.',
+  'Naquela época, quem governava todo o Egito era o rei Tamus, na grande cidade do sul que os gregos chamam de Tebas egípcia, e cujo deus chamam de Amon. Tote foi até ele, apresentou suas criações e disse que elas deveriam ser espalhadas entre todos os egípcios. O rei quis saber para que servia cada uma e, enquanto Tote explicava, criticava o que não lhe parecia bom e elogiava o que fazia sentido. Conta-se que Tamus levantou vários argumentos, a favor e contra, sobre cada invenção — seria longo demais repetir todos.',
+  'Quando chegaram a essa tecnologia, Tote disse: "Esta invenção, meu rei, vai tornar os egípcios mais sábios e com uma memória melhor; ela foi criada como um remédio tanto para a memória quanto para a sabedoria."',
+  'O rei respondeu: "Tote, você é muito engenhoso, mas uma pessoa é capaz de criar uma técnica e outra de julgar o bem ou o mal que ela traz para quem vai usá-la. Por ser o pai dessa tecnologia, e por carinho a ela, você enxerga exatamente o contrário do que ela realmente faz. Essa invenção vai gerar esquecimento em quem aprender a usá-la, porque as pessoas vão deixar de exercitar a memória: confiando nela, vão lembrar de fora, por meio de sinais externos, em vez de buscar o conhecimento dentro de si mesmas. Você não criou um remédio para a memória, mas apenas um apoio para a lembrança.',
+  'E, quanto à sabedoria, você oferece a quem aprende só a aparência dela, não a verdade. Com acesso fácil a muitas informações sem orientação de verdade, essas pessoas vão parecer cheias de conhecimento, quando na maioria das vezes não entendem de fato — tornando-se sábias na aparência, e não sábias de verdade."',
+  'Pois essa tecnologia, Fedro, tem algo de estranho e, nisso, parece muito com a pintura. As figuras pintadas ficam ali diante de nós como se estivessem vivas, mas, se você pergunta alguma coisa a elas, permanecem no mais completo silêncio.',
+  'A mesma coisa acontece com os discursos produzidos por ela: dá até para achar que falam como quem realmente pensa, mas, se você questiona querendo entender melhor o que dizem, eles devolvem sempre a mesma resposta. E, uma vez criado, todo discurso circula por toda parte, tanto entre quem entende quanto entre quem não tem nada a ver com o assunto, sem saber com quem deve ou não falar. Quando é mal compreendido ou distorcido, precisa sempre da ajuda do seu criador, porque sozinho não consegue nem se defender nem se explicar.',
+  '— Platão, Fedro (370 a.C.), sobre a escrita.'
 ].join('\n\n');
 
 export const IDIOMAS_LEITURA: readonly ReadingLanguage[] = [

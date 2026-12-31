@@ -5,6 +5,7 @@ import {
   IDIOMAS_LEITURA,
   ReadingLanguage,
   ReadingLanguageCode,
+  ReadingLayout,
   ReadingSpeed,
   SpeechSegment,
   TAMANHOS_FONTE,
@@ -42,6 +43,10 @@ export function ehTemaValido(valor: string): valor is AppTheme {
 
 export function ehTamanhoFonteValido(valor: string): valor is FontSizePreset {
   return (TAMANHOS_FONTE as readonly string[]).includes(valor);
+}
+
+export function ehLayoutValido(valor: string): valor is ReadingLayout {
+  return valor === 'scroll' || valor === 'paged';
 }
 
 export function formatarNomeVoz(nome: string): string {

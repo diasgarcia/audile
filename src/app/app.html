@@ -5,8 +5,12 @@
   [destaque]="speech.segmentoAtual()"
   [fraseAtiva]="speech.fraseAtual()"
   [modoLeitura]="speech.estado() !== 'idle'"
+  [travarPaginacao]="speech.estado() === 'playing'"
+  [layout]="layout()"
+  [tamanhoFonte]="tamanhoFonte()"
   (textoAlterado)="aoAlterarTexto($event)"
   (pularLeitura)="aoPularLeitura($event)"
+  (paginacaoAlterada)="aoAlterarPaginacao($event)"
 />
 
 <app-status-bar
@@ -23,6 +27,7 @@
   [vozAtiva]="speech.vozAtiva()"
   [tema]="tema()"
   [tamanhoFonte]="tamanhoFonte()"
+  [layout]="layout()"
   [mostrarCamera]="ehAndroid"
   [traduzindo]="translation.traduzindo()"
   (alternarLeitura)="aoAlternarLeitura()"
@@ -31,6 +36,7 @@
   (idiomaAlterado)="aoAlterarIdioma($event)"
   (vozAlterada)="aoAlterarVoz($event)"
   (alternarTema)="aoAlternarTema()"
+  (alternarLayout)="aoAlternarLayout()"
   (tamanhoFonteAlterado)="aoAlterarTamanhoFonte($event)"
   (traduzirTexto)="aoTraduzirTexto($event)"
   (colar)="colarViaBotao()"
