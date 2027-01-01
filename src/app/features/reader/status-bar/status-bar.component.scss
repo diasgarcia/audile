@@ -33,6 +33,7 @@
   text-overflow: ellipsis;
   pointer-events: none;
   user-select: none;
+  z-index: 6;
 }
 
 @media (max-width: 600px) {

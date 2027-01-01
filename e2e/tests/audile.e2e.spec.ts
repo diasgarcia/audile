@@ -138,6 +138,7 @@ test.describe('audile', () => {
       await readerPage.editor.expectPagedMode(true);
       await readerPage.settings.expectTheme(paginationData.lightTheme);
       await readerPage.statusBar.expectStatsContain(paginationData.pagePrefix);
+      await readerPage.statusBar.expectStatsUnoccluded();
       await readerPage.editor.expectScrubberVisible();
 
       await readerPage.toolbar.toggleSettings();

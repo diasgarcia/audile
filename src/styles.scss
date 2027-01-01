@@ -16,6 +16,7 @@ body {
   overflow-x: clip;
   overscroll-behavior-x: none;
   touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
 }
 
 ::highlight(audile-marcador) {
